@@ -71,9 +71,10 @@ through the local server. It needs `npm run build` and
 origin or any Content-Security-Policy violation.
 
 The CLI and MCP suites run a log-path analysis under
-`tests/helpers/deny-network.js`, which records and rejects every network call
-the process attempts. `tests/deny-network.test.js` proves the guard
-catches each call type it patches.
+`tests/helpers/deny-network.js`, which records and rejects each TCP, TLS,
+HTTP and `fetch` connection, UDP send and DNS lookup the process attempts.
+`tests/deny-network.test.js` proves the guard catches each call type it
+patches.
 
 `npm run test:core`, `test:cli` and `test:mcp` run with v8 coverage; CI
 uploads every suite's lcov to Coveralls. No coverage threshold is enforced

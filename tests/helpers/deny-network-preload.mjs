@@ -1,6 +1,7 @@
-// Loaded with `node --import`. Records every network call the process tries and
-// rejects it, so a test can prove a run made none. The attempts go to a file because
-// the process under test may swallow the thrown error.
+// Loaded with `node --import`. Records each socket connect, UDP send and DNS
+// lookup the process tries and rejects it, so a test can prove a run made none.
+// The attempts go to a file because the process under test may swallow the
+// thrown error.
 import dgram from 'node:dgram';
 import dns from 'node:dns';
 import net from 'node:net';

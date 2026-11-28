@@ -54,9 +54,9 @@ A log-path run writes nothing to `net.log`. Trace the installed command, not
 Start the MCP tools the same way, with `sparkforensics-mcp` as the command.
 
 The test suites run the same check on every change. The CLI and MCP suites
-install the packed package, analyze a log path with every network call
-recorded and rejected (`tests/helpers/deny-network.js`), and fail if the
-process attempts one.
+install the packed package, analyze a log path with TCP, TLS, HTTP and
+`fetch` connections, UDP sends and DNS lookups recorded and rejected
+(`tests/helpers/deny-network.js`), and fail if the process attempts one.
 
 ## No service in the middle
 
@@ -68,4 +68,8 @@ receives the log, and no provider keeps a copy.
 A model sees a run only if you connect an agent through MCP and choose to share
 its output. The app makes no model calls of its own.
 
+## `--redact` is not a network control
 
+`--redact` on the CLI and MCP tools pseudonymizes the application ID,
+application name and host names in the output, so you can share a report.
+It does not change which requests a mode makes.
