@@ -19,7 +19,7 @@ vi.mock('../src/comparison-output.ts', async (importOriginal) => {
   return { ...actual, buildComparisonOutput: vi.fn(actual.buildComparisonOutput) };
 });
 
-/** @typedef {Awaited<ReturnType<typeof compareRuns>>} CompareResult */
+/** @typedef {import('../src/mcp-tools.ts').CompareRunsOutput} CompareResult */
 
 const CORPUS = join(import.meta.dirname, '..', '..', '..', 'dev', 'log-corpus', 'logs');
 

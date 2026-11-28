@@ -14,6 +14,7 @@ export {
   parseRegressionBudgetFlag, loadBudgetsFile, combineRegressionBudgets, parseStageRegressionBudgetFlag, parseStageQualities,
 } from './cli/regression-budgets.ts';
 export { loadThresholdOverrides } from './cli/threshold-config.ts';
+export { findShsBaseline, redactBaselineSelection, type BaselineSelection } from './baseline-lookup.ts';
 export { resolveFromShs, isShsAttemptsError } from './shs-load.ts';
 export { validateShsRequest } from './shs-request.js';
 export { analyzeRun } from './analyzed-run.ts';

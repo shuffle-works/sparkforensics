@@ -915,6 +915,87 @@ function tmpEventLogWithDuration(appId, endTime) {
   return { dir, path };
 }
 
+describe('compareRuns with autoBaseline', () => {
+  const SHS = 'http://auto-baseline.example.test:18080';
+  const listing = [
+    { id: 'application_0_0001', name: 'nightly', attempts: [{ startTime: '2026-03-01T00:00:00.000GMT', completed: true }] },
+    { id: 'application_0_0002', name: 'nightly', attempts: [{ startTime: '2026-03-02T00:00:00.000GMT', completed: true }] },
+    { id: 'application_0_0003', name: 'weekly', attempts: [{ startTime: '2026-03-03T00:00:00.000GMT', completed: true }] },
+  ];
+  /** @type {Record<string, string>} */
+  const logOf = { application_0_0001: 'app-a', application_0_0002: 'app-b', application_0_0003: 'app-c' };
+
+  /** Serves the listing and, for a log request, the log whose duration is the application's number. */
+  function stubShs() {
+    const fetchStub = vi.fn(async (/** @type {string | URL | Request} */ url) => {
+      const { pathname } = new URL(String(url));
+      if (pathname === '/api/v1/applications') return Response.json(listing);
+      const appId = pathname.split('/')[4];
+      const dir = tmpEventLogWithDuration(logOf[appId], 1000 * Number(appId.slice(-1)));
+      try {
+        return await shsZipFetch(readFileSync(dir.path, 'utf8'))();
+      } finally {
+        rmSync(dir.dir, { recursive: true, force: true });
+      }
+    });
+    vi.stubGlobal('fetch', fetchStub);
+    return fetchStub;
+  }
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('compares sourceB against the most recent earlier run of the same name and names the pick', async () => {
+    stubShs();
+    const result = await compareRuns({}, { source: { shsBaseUrl: SHS, appId: 'application_0_0002' } }, { autoBaseline: true });
+    if ('run' in result) throw new Error('expected a comparison');
+    expect(result.baselineSelection?.baseline).toEqual({ shsBaseUrl: `${SHS}/`, appId: 'application_0_0001' });
+    expect(result.baselineApp?.id).toBe('app-a');
+    expect(result.candidateApp?.id).toBe('app-b');
+  });
+
+  it.each([
+    ['a baseline is found', 'application_0_0002', 'Baseline application_0_0001: '],
+    ['no baseline fits', 'application_0_0003', 'No baseline: '],
+  ])('starts the Markdown with the reason when %s', async (_label, appId, start) => {
+    stubShs();
+    const result = await compareRuns({}, { source: { shsBaseUrl: SHS, appId } }, { autoBaseline: true, markdown: true });
+    expect(result.markdown?.startsWith(start)).toBe(true);
+  });
+
+  it('analyzes sourceB alone, giving the reason, when no earlier run has the same name', async () => {
+    stubShs();
+    const result = await compareRuns({}, { source: { shsBaseUrl: SHS, appId: 'application_0_0003' } }, { autoBaseline: true });
+    if (!('run' in result)) throw new Error('expected the run analyzed alone');
+    expect(result.baselineSelection.baseline).toBeUndefined();
+    expect(result.baselineSelection.reason).toContain('named "weekly"');
+    expect(result).not.toHaveProperty('baselineRunId');
+    expect(result).not.toHaveProperty('verdict');
+    expect(result.run).toMatchObject({ runId: result.candidateRunId, view: 'compact', app: { id: 'app-c' } });
+  });
+
+  it.each([
+    ['a baseline is found', 'application_0_0002'],
+    ['no baseline fits', 'application_0_0003'],
+  ])('with redact, names no app id, job name, start time or server when %s', async (_label, appId) => {
+    stubShs();
+    const result = await compareRuns({}, { source: { shsBaseUrl: SHS, appId } }, { autoBaseline: true, redact: true });
+    const text = JSON.stringify(result);
+    for (const secret of ['application_0_000', '"nightly"', '"weekly"', '2026-03', 'auto-baseline.example.test']) {
+      expect(text).not.toContain(secret);
+    }
+  });
+
+  it.each([
+    ['a baseline source', { source: { path: '/x' } }, { source: { shsBaseUrl: SHS, appId: 'application_0_0002' } }],
+    ['a baseline run id', { runId: 'r' }, { source: { shsBaseUrl: SHS, appId: 'application_0_0002' } }],
+    ['a path candidate', {}, { source: { path: '/x' } }],
+    ['a run id candidate', {}, { runId: 'r' }],
+  ])('refuses %s', async (_label, a, b) => {
+    const fetchStub = stubShs();
+    await expect(compareRuns(a, b, { autoBaseline: true })).rejects.toMatchObject({ code: 'invalid-argument' });
+    expect(fetchStub).not.toHaveBeenCalled();
+  });
+});
+
 describe('compareRuns', () => {
   it('compares two path-sourced runs by wall-clock duration', async () => {
     const a = tmpEventLogWithDuration('app-a', 2000);

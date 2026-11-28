@@ -13,7 +13,7 @@ import { findingOfType } from './fixtures/present.js';
  * Output shape of each tool as the tests read it; the SDK types structuredContent as unknown.
  * @typedef {{
  *   diagnose_run: import('../src/mcp-tools.ts').DiagnoseRunResult,
- *   compare_runs: Awaited<ReturnType<typeof import('../src/mcp-tools.ts').compareRuns>>,
+ *   compare_runs: import('../src/mcp-tools.ts').CompareRunsOutput,
  *   get_run_summary: import('../src/mcp-tools.ts').RunSummary,
  *   get_finding_evidence: ReturnType<typeof import('../src/mcp-tools.ts').getFindingEvidence>,
  *   get_finding_documentation: import('../src/mcp-tools.ts').FindingDocumentation,
