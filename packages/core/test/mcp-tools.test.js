@@ -952,6 +952,15 @@ describe('compareRuns with autoBaseline', () => {
     expect(result.candidateApp?.id).toBe('app-b');
   });
 
+  it.each([
+    ['a baseline is found', 'application_0_0002', 'Baseline application_0_0001: '],
+    ['no baseline fits', 'application_0_0003', 'No baseline: '],
+  ])('starts the Markdown with the reason when %s', async (_label, appId, start) => {
+    stubShs();
+    const result = await compareRuns({}, { source: { shsBaseUrl: SHS, appId } }, { autoBaseline: true, markdown: true });
+    expect(result.markdown?.startsWith(start)).toBe(true);
+  });
+
   it('analyzes sourceB alone, giving the reason, when no earlier run has the same name', async () => {
     stubShs();
     const result = await compareRuns({}, { source: { shsBaseUrl: SHS, appId: 'application_0_0003' } }, { autoBaseline: true });

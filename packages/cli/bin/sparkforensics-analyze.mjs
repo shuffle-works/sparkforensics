@@ -98,8 +98,9 @@ Options:
                                     recent completed application on that server with the same
                                     application name that started before it. The report names the
                                     baseline and the reason (baselineSelection). With no such
-                                    application the run is analyzed alone, and a flag that
-                                    requires a baseline fails with exit code 5. Mutually exclusive
+                                    application the run is analyzed alone; with a flag that
+                                    requires a baseline, the report is still written and the exit
+                                    code is 5. Mutually exclusive
                                     with --baseline and --baseline-shs-base-url.
   --max-regression-pct <pct>        Requires a baseline. Fail if the regression metric (see
                                     --regression-metric) regressed by more than this percent.
@@ -762,6 +763,7 @@ async function runCli(argv, { fetchImpl } = {}) {
   const shsOpts = fetchImpl !== undefined ? { fetchImpl } : {};
   /** @type {import('@sparkforensics/core/node').BaselineSelection | undefined} */
   let baselineSelection;
+  let baselineMissingForFlags = false;
   if (autoBaseline) {
     const [{ appId, attemptId }] = shsCandidates;
     try {
@@ -782,8 +784,7 @@ async function runCli(argv, { fetchImpl } = {}) {
       usingBaseline = true;
     } else if (BASELINE_DEPENDENT_FLAGS.some((flag) => values[flag] !== undefined)) {
       process.stderr.write('A flag that requires a baseline was given, so the run is not checked against it.\n');
-      process.exitCode = EXIT.BASELINE_UNREADABLE;
-      return;
+      baselineMissingForFlags = true;
     }
   }
   const loadBaseline = () => (usingBaselineShs
@@ -904,7 +905,8 @@ async function runCli(argv, { fetchImpl } = {}) {
     else if (r.status === 'violation') process.stderr.write(`[violation] ${r.name}: ${r.detail}\n`);
   }
 
-  if (violated) process.exitCode = 1;
+  if (baselineMissingForFlags) process.exitCode = EXIT.BASELINE_UNREADABLE;
+  else if (violated) process.exitCode = 1;
   else if (inconclusive) process.exitCode = 3;
   else process.exitCode = 0;
 }

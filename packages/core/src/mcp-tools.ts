@@ -611,7 +611,7 @@ export async function compareRuns(a: RunRef, b: RunRef, opts?: CompareRunsOption
     ...output,
     ...(baselineSelection ? { baselineSelection } : {}),
     ...tunedField(opts?.thresholds),
-    ...(opts?.markdown ? { markdown: renderComparisonMarkdown(comparison, output.verdict, tunedDetectors(opts?.thresholds)) } : {}),
+    ...(opts?.markdown ? { markdown: withSelectionReason(baselineSelection, renderComparisonMarkdown(comparison, output.verdict, tunedDetectors(opts?.thresholds))) } : {}),
   };
 }
 
@@ -625,8 +625,12 @@ async function analyzeAlone(
   });
   return {
     candidateRunId: runId, baselineSelection, run,
-    ...(markdown !== undefined ? { markdown: `${baselineSelection.reason}\n\n${markdown}` } : {}),
+    ...(markdown !== undefined ? { markdown: withSelectionReason(baselineSelection, markdown) } : {}),
   };
+}
+
+function withSelectionReason(baselineSelection: BaselineSelection | undefined, markdown: string): string {
+  return baselineSelection ? `${baselineSelection.reason}\n\n${markdown}` : markdown;
 }
 
 // Both runs of a comparison use the same overrides, so a tuned delta compares like with like.

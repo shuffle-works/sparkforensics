@@ -39,7 +39,8 @@ Parameters:
   application the result has no comparison fields and no `baselineRunId`: it has
   `candidateRunId`, `baselineSelection` (only `reason`) and `run`, the candidate analyzed
   alone as `diagnose_run`'s compact view returns it. With `redact`, `baselineSelection`
-  names no application, job name, start time or server URL. `sourceA` and `baselineRunId`
+  names no application, job name, start time or server URL. With `format: "md"` the
+  Markdown starts with the reason. `sourceA` and `baselineRunId`
   must be left out.
 - `redact`: `boolean` (default `false`), pseudonymizes any app id, host name
   or user name embedded in free text (stage names and similar) in the

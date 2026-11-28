@@ -116,11 +116,15 @@ describe('--auto-baseline', () => {
     expect(envelope.comparison !== undefined).toBe(found);
   });
 
-  it('exits 5 when a flag that requires a baseline has none to use', async () => {
+  it('still writes the run alone, and exits 5, when a flag that requires a baseline has none to use', async () => {
     const { fetchImpl } = fakeShs();
-    const { status, stdout } = await run(autoBaseline(LONE_ID, '--max-regression-pct', '10'), { fetchImpl });
+    const { status, stdout, stderr } = await run(autoBaseline(LONE_ID, '--max-regression-pct', '10'), { fetchImpl });
     expect(status).toBe(5);
-    expect(stdout).toBe('');
+    expect(stderr).toContain('No baseline: the History Server lists no completed application named "weekly"');
+    const envelope = parseEnvelope(stdout);
+    expect(envelope.run.summary.app.id).toBe(LONE_ID);
+    expect(envelope.comparison).toBeUndefined();
+    expect(envelope.baselineSelection?.baseline).toBeUndefined();
   });
 
   it('applies a regression budget to the baseline it found', async () => {

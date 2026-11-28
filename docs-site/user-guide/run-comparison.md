@@ -178,7 +178,8 @@ is the only data that says two runs are the same job, so a job whose name change
 
 The CLI writes the choice and the reason to stderr, and the JSON output carries it as
 `baselineSelection` (`baseline` and `reason`, or only `reason` when nothing fit). When no
-application fits, the run is analyzed alone. A flag that requires a baseline, such as
-`--max-regression-pct`, then exits with code 5 instead of passing without a check.
+application fits, the run is analyzed alone. With a flag that requires a baseline, such as
+`--max-regression-pct`, the report is still written, and the exit code is 5 instead of a pass
+without a check.
 `--auto-baseline` takes exactly one `--app-id` and cannot be combined with `--baseline` or
 `--baseline-shs-base-url`. With `--redact`, `baselineSelection` names no application, job name, start time or server URL. The MCP `compare_runs` tool does the same with `autoBaseline`.
