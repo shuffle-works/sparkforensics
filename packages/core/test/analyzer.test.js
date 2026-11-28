@@ -1837,7 +1837,7 @@ describe('analyze: memory advice that raises and lowers executor memory in one r
     // The run-level heap finding stays, without its advice to lower memory, and names the stage that asks for more.
     const heap = present(catalog.find(ofField('memoryUtilization', 'rule', 'heapOverProvisioned')));
     expect(heap.remediation).toEqual([]);
-    expect(heap.recommendation).toMatch(/Stage 1 asks for more executor memory, so confirm before lowering it\./);
+    expect(heap.recommendation).toMatch(/Stage 1 asks for a higher spark.executor.memory, so confirm before lowering it\./);
   });
 
   it('drops the lowering advice when a stage spills for volume', () => {

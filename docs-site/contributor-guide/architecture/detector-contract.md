@@ -27,6 +27,20 @@ executors, the driver or the executor count is `infra`, any other property is `c
 `codeFix` is `code`. `remediationSurfaces()` in `finding-action-label.ts` lists the distinct
 surfaces of a finding's entries in a fixed order, and the dashboard and the Markdown report read it.
 
+`analyze()` and `auditConfig()` pass the final findings through `dropIneffectiveRemediations`
+(`remediation-validation.ts`), which removes a conf entry that cannot take effect on the run: the property
+does not exist before the Spark release `releaseIntroducing` reports from the key's `SPARK_DEFAULTS` steps, or the
+run's `spark.master` is `local` or `local[...]` and the property sizes executors, scales them or
+speculates (`ignoredInLocalMode`). An unrecorded Spark version keeps every property.
+
+`analyze()` then runs
+`reconcileOpposingRemediations`: for a property in `RAISE_WINS` (executor memory and the dynamic allocation
+executor bounds), a finding that lowers what another raises loses the lowering. A stage-level finding
+conflicts only with a raise on its own stage and is dropped when nothing else is left in its remediation.
+Both passes append one sentence per change to the finding's `recommendation`, without a colon so
+the "measurement: fix" split holds. A new rule goes in that module with a test in
+`remediation-validation.test.js`.
+
 Each entry is built by the helper for its scope (`detectors/define.ts`): `defineStageDetector`,
 `defineSqlDetector`, `defineAppDetector` or `defineConfigDetector`. The
 helper sets `scope`, infers the thresholds type from the entry's own

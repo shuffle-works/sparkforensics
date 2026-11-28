@@ -12,6 +12,7 @@ import { IMPACT_BAND_ORDER } from './impact-band-order.ts';
 import { MS_PER_CORE_HOUR } from './units.ts';
 import { computeWastedCoreHours } from './wasted-core-hours.ts';
 import { walkPlanTree } from './plan-tree-walk.ts';
+import { dropIneffectiveRemediations, reconcileOpposingRemediations } from './remediation-validation.ts';
 import type {
   Finding, FindingOf, SparkAppInfo, Stage, ExecutorAddedEvent, ExecutorRemovedEvent, Job, SqlExecution, RunAggregates, TunedThresholds,
 } from './types.ts';
@@ -131,41 +132,6 @@ function applySuppression(out: Finding[]): Finding[] {
   return out.filter((f) => f.stageId == null || !dropped.get(f.type)?.has(f.stageId));
 }
 
-// Advice to lower spark.executor.memory (over-provisioned heap, low GC, idle memory-time) contradicts
-// advice to raise it (high GC, spill, a GC-bound straggler tail) where a stage is short of memory.
-// A stage-level lowering finding on the same stage as raising advice is dropped. A run-level one
-// (heap, idle memory-time) stays, since other stages may well have memory to spare, but its advice
-// to lower memory is replaced by a note naming the stages that ask for more.
-const EXECUTOR_MEMORY_KEY = 'spark.executor.memory';
-
-function changesExecutorMemory(f: Finding, direction: 'increase' | 'decrease'): boolean {
-  return (f.remediation ?? []).some((r) => r.kind === 'conf' && r.key === EXECUTOR_MEMORY_KEY && r.direction === direction);
-}
-
-function reconcileExecutorMemoryAdvice(out: Finding[]): Finding[] {
-  const raising = out.filter((f) => changesExecutorMemory(f, 'increase'));
-  if (raising.length === 0) return out;
-  const raisingStages = new Set(raising.flatMap((f) => (f.stageId != null ? [f.stageId] : [])));
-  const stageList = [...raisingStages].sort((a, b) => a - b).join(', ');
-  const conflict = raisingStages.size > 0
-    ? `Stage${raisingStages.size === 1 ? '' : 's'} ${stageList} ask${raisingStages.size === 1 ? 's' : ''} for more executor memory, so confirm before lowering it.`
-    : 'Other findings ask for more executor memory, so confirm before lowering it.';
-  const reconciled: Finding[] = [];
-  for (const f of out) {
-    if (!changesExecutorMemory(f, 'decrease') || changesExecutorMemory(f, 'increase')) { reconciled.push(f); continue; }
-    if (f.stageId != null) {
-      if (!raisingStages.has(f.stageId)) reconciled.push(f);
-      continue;
-    }
-    reconciled.push({
-      ...f,
-      recommendation: `${f.recommendation ?? ''} ${conflict}`.trim(),
-      remediation: (f.remediation ?? []).filter((r) => !(r.kind === 'conf' && r.key === EXECUTOR_MEMORY_KEY && r.direction === 'decrease')),
-    });
-  }
-  return reconciled;
-}
-
 // The stage a join reads its two shuffles in. Each side's exchange lists the stages that wrote it
 // and the one that read it, the later one. Null unless both sides name the same single reader.
 function joinReadStage(f: FindingOf<'underBroadcast'>, sql: Map<number, SqlExecution>): number | null {
@@ -276,7 +242,7 @@ export function analyze(
         assertNever(d);
     }
   }
-  const findings = linkSingleKeyToBroadcast(reconcileExecutorMemoryAdvice(applySuppression(out)), sql);
+  const findings = linkSingleKeyToBroadcast(reconcileOpposingRemediations(dropIneffectiveRemediations(applySuppression(out), app)), sql);
   estimateImpact(findings, impact);
   noteTunedThresholds(findings);
   const run = bandRun(app, stages, thresholds ? (type) => bandFloors(type, thresholds) : undefined);
@@ -303,7 +269,7 @@ function computeAuditConfig(app: SparkAppInfo | null, stages: Map<number, Stage>
   // configAudit's estimate is unconditionally costOnly('none'): needs no stages/totalCores, so an
   // empty context gives parity with analyze().
   estimateImpact(out, { stages: new Map(), occupancy: new Map(), totalCores: 0 });
-  return out.map((f) => ({ ...f, stageId: f.stageId ?? null }));
+  return dropIneffectiveRemediations(out, app).map((f) => ({ ...f, stageId: f.stageId ?? null }));
 }
 
 /** The configuration findings for a run. `stages` lets checks that apply only to some kinds of
