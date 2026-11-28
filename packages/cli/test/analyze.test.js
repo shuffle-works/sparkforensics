@@ -10,6 +10,7 @@ import { buildEvidenceReport, toFindingsFilter } from '@sparkforensics/core/anal
 import { main } from '../bin/sparkforensics-analyze.mjs';
 // tests/helpers/ stays at the repo root because packages/core/test/mcp-tools.test.js
 // shares this same fixture helper.
+import { denyNetwork } from '../../../tests/helpers/deny-network.js';
 import { shsZipFetch, historyServerZip } from '../../../tests/helpers/shs-fixtures.js';
 import { packAndInstall, installedPackageNames } from '../../../tests/helpers/pack-and-install.js';
 import { parseEnvelope, parseRun, parseNdjsonLines } from './envelope-helpers.js';
@@ -1355,5 +1356,20 @@ describe('sparkforensics-analyze JSON envelope', () => {
       expect(status).toBe(2);
       expect(stdout).toBe('');
     });
+  });
+});
+
+describe('sparkforensics-analyze with a log path', () => {
+  it('makes no network call', () => {
+    const guard = denyNetwork();
+    try {
+      const log = join(process.cwd(), '..', 'core', 'test', 'fixtures', 'synthetic', 'stage-slowness.ndjson');
+      const { stdout, status } = spawnSync(binPath, [log], { encoding: 'utf8', env: { ...process.env, ...guard.env } });
+      expect(status).toBe(0);
+      expect(JSON.parse(stdout).run.summary.app.id).toBe('application_0000000000000_0001');
+      expect(guard.attempts()).toEqual([]);
+    } finally {
+      guard.cleanup();
+    }
   });
 });
