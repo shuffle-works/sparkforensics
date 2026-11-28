@@ -530,6 +530,16 @@ describe('diagnoseRun / getFindingEvidence', () => {
       expect(present(first.findings.find((f) => f.type === 'memoryUtilization')).key).toMatch(/^memoryUtilization\|[^|]+\|run$/);
     });
 
+    it('adds the intent and an intentNote per row to the compact view only when asked', async () => {
+      const plain = await diagnose({ view: 'compact', minBand: 'info' });
+      expect(plain).not.toHaveProperty('intent');
+      expect(plain.findings.every((f) => !('intentNote' in f))).toBe(true);
+      const intent = await diagnose({ view: 'compact', minBand: 'info', intent: 'cost' });
+      expect(intent.intent).toBe('cost');
+      expect(intent.findings.every((f) => 'intentNote' in f)).toBe(true);
+      expect(intent.findings.map((f) => f.id).sort()).toEqual(plain.findings.map((f) => f.id).sort());
+    });
+
     it('lists one short row per finding and leaves out the check lists in the compact view', async () => {
       const full = await diagnose({ view: 'full' });
       const compact = await diagnose({ view: 'compact' });

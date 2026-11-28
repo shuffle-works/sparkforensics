@@ -61,7 +61,16 @@ internal error, including a failed `--export-html`.
 The report lists critical and warning findings only. Info findings are notes:
 `notesHidden` counts them, and the Markdown report says how many it left out.
 `--impact critical,warning,info` lists all three bands, and `--impact info` lists the
-notes alone. Rows in `findings` can be one per stage, so the Markdown report
+notes alone.
+`--intent cost` or `--intent performance` orders `findings` and `recommendations` by what
+their fixes recover: core time (the busy or idle core time a fix removes) for `cost`, run time
+(the wall-clock range's high figure) for `performance`. A finding with no figure on that axis
+follows the rest, in its usual order. The report then names the intent in `intent`, and each
+finding row carries `intentNote`: its `savings` figure with its unit, `guards`, and, for
+`rightSizing` under `cost`, `timeCostMs`, how much longer the scaling model puts the stages at
+the suggested size. A guard names a fix that raises capacity under `cost` or lowers it under
+`performance`, with the reason. Its size is not estimated. The verdict keeps its own order, and
+without `--intent` the report has neither field. Rows in `findings` can be one per stage, so the Markdown report
 lists a host or executor that lags in several stages once, with a line of evidence per stage.
 `summary.impactBandCounts` always counts every band, and `Findings to act on`
 counts critical and warning findings.

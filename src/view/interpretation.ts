@@ -1,6 +1,6 @@
 import { rankedRollup, type RankedRollupGroup } from '@sparkforensics/core/view-model';
 import type { AnalyzedRun } from '@sparkforensics/core/analysis';
-import type { FindingSavings, RunInterpretation } from '@sparkforensics/core/analysis';
+import type { FindingSavings, Intent, IntentGuard, RunInterpretation } from '@sparkforensics/core/analysis';
 import type { AppModel, Finding } from '@sparkforensics/core/types';
 import { useStore } from '@/store/store';
 
@@ -73,17 +73,37 @@ function boardGroup({ members, ...group }: RankedRollupGroup): BoardGroup {
   return { ...group, key: `${group.kind}-${group.type}-${group.unit ?? ''}`, findings: members };
 }
 
+// Findings without a figure on the intent's axis keep their order, after those that have one.
+function byRank<T>(items: readonly T[], position: (item: T) => number): T[] {
+  return [...items].sort((a, b) => position(a) - position(b));
+}
+
 /** The Findings board over `shown` (the findings the active filter keeps): the run's eligible
- * findings the filter keeps, ranked into fix-first groups. */
+ * findings the filter keeps, ranked into fix-first groups. Under an `intent`, the groups, and the
+ * members of each, follow the run's ranking for that intent. */
 export function boardRollup(
   state: InterpretationState | null,
   shown: Finding[],
   stages: AppModel['stages'],
+  intent: Intent | null = null,
 ): { eligible: Finding[]; groups: BoardGroup[] } {
   if (!state) return { eligible: [], groups: [] };
   const kept = new Set(shown);
   const eligible = eligibleFindings(state).filter((finding) => kept.has(finding));
-  return { eligible, groups: rankedRollup(eligible, stages).map(boardGroup) };
+  const groups = rankedRollup(eligible, stages).map(boardGroup);
+  if (!intent) return { eligible, groups };
+  const rank = new Map(state.data.intent[intent].rank.map((id, index) => [id, index]));
+  const position = (finding: Finding) => rank.get(finding.id ?? '') ?? Infinity;
+  const ranked = groups.map((group) => ({ ...group, findings: byRank(group.findings, position) }));
+  return { eligible, groups: byRank(ranked, (group) => position(group.findings[0])) };
+}
+
+/** The fixes of `findings` that move the other metric the wrong way under `intent`, one per property. */
+export function intentGuardsOf(state: InterpretationState | null, intent: Intent | null, findings: readonly Finding[]): IntentGuard[] {
+  if (!state || !intent) return [];
+  const guards = state.data.intent[intent].guards;
+  const byKey = new Map(findings.flatMap((finding) => guards[finding.id ?? ''] ?? []).map((guard) => [guard.key, guard]));
+  return [...byKey.values()];
 }
 
 /** Step codes for the verdict's next steps (F1 is the first step), so a step can be found

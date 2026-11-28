@@ -31,6 +31,7 @@ export * from './config-patch.ts';
 export * from './config-patch-format.ts';
 export * from './html-export.ts';
 export * from './impact-format.ts';
+export * from './intent.ts';
 export * from './ingest.ts';
 export * from './model-assembler.ts';
 export * from './rolling-log-reassembly.ts';

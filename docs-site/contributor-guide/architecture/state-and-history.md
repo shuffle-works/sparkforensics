@@ -123,7 +123,7 @@ impact band, and Fetch Wait and I/O Ratio show raw numbers.
 The HTML export carries the same result. `buildHtmlExportData`
 (`packages/core/src/html-export.ts`), shared by the CLI's `--export-html` and
 the dashboard's download, takes the `AnalyzedRun` and writes it as an
-`ExportRunData` (`SerializedRun` plus provenance, `EXPORT_DATA_SCHEMA_VERSION` 4;
+`ExportRunData` (`SerializedRun` plus provenance, `EXPORT_DATA_SCHEMA_VERSION` 5;
 `taskData` is always null) with a provenance stamp: core version, core
 build id (`coreSourceHash` of the core sources: `coreBuildId` in
 `load-vendored.js` for the CLI, a Vite `define` for the web build, see

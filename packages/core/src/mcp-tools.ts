@@ -33,6 +33,7 @@ import type { AppModel, ImpactBand, TunedThresholds } from './types.ts';
 import type { RunShape } from './run-shape.ts';
 import { detailModel, stageDetail, stageFailedTasks, sqlPlanDetail, type StageDetail, type StageFailedTasks, type SqlPlanDetail } from './run-detail.ts';
 import type { ConfigPatchPlatform } from './config-patch-format.ts';
+import type { Intent, IntentNote } from './intent.ts';
 
 export type RunSource = { path: string } | { shsBaseUrl: string; appId: string; attemptId?: string };
 // RunRef uses a nested `source` key, matching every real call site (resolveOrCreateRun's
@@ -269,6 +270,7 @@ export interface CompactFindingRow {
   metric: string | null; value: number | null; valueText?: string;
   impact?: string; impactMeaning?: string | null;
   rankImpactMs: FindingRow['rankImpactMs'];
+  intentNote?: IntentNote;
   tunedThresholds?: TunedThresholds;
 }
 
@@ -280,6 +282,8 @@ export function compactFindingRow(row: FindingRow): CompactFindingRow {
     ...(row.valueText !== undefined ? { valueText: row.valueText } : {}),
     ...(row.impact !== undefined ? { impact: row.impact, impactMeaning: row.impactMeaning ?? null } : {}),
     rankImpactMs: row.rankImpactMs,
+    // Kept: a guard on a fix is the reason a reader must not apply it blindly.
+    ...(row.intentNote !== undefined ? { intentNote: row.intentNote } : {}),
     // Kept: a tuned finding's impact figure is uncalibrated, and a reader must see that on its row.
     ...(row.tunedThresholds !== undefined ? { tunedThresholds: row.tunedThresholds } : {}),
   };
@@ -303,6 +307,8 @@ export type DiagnoseRunResult = {
   runComplete: boolean;
   recommendations: RecommendationRow[];
   configPatch: EvidenceReportJson['configPatch'];
+  /** Only when the call named an intent: findings and recommendations are ordered by it. */
+  intent?: Intent;
   tunedThresholds?: Record<string, TunedThresholds>;
   // Only in the full view.
   cleanChecks?: CleanCheckEntry[]; notRunChecks?: NotRunCheckEntry[];
@@ -321,14 +327,14 @@ export type DiagnoseInclude = 'summary' | 'evidenceAvailability' | 'detectors' |
 export function diagnoseRun(runId: string, opts?: {
   redact?: boolean; include?: DiagnoseInclude[]; confKeys?: string[]; markdown?: boolean;
   impactBand?: string[]; type?: string[]; stageId?: number; thresholds?: ThresholdOverrides; generator?: ReportGenerator;
-  view?: DiagnoseView; maxFindings?: number; minBand?: ImpactBand; configPatchPlatform?: ConfigPatchPlatform;
+  view?: DiagnoseView; maxFindings?: number; minBand?: ImpactBand; configPatchPlatform?: ConfigPatchPlatform; intent?: Intent;
 }): DiagnoseRunResult {
   const appModel = getCachedAppModel(runId);
   const view = opts?.view ?? 'full';
   const findingsFilter = toFindingsFilter(opts?.impactBand, opts?.type, opts?.stageId, opts?.minBand, opts?.maxFindings);
   const { json, markdown, findingsMatched, notesHidden } = buildEvidenceReport(appModel, {
     redact: opts?.redact, markdown: opts?.markdown, findingsFilter, thresholds: opts?.thresholds,
-    configPatchPlatform: opts?.configPatchPlatform,
+    configPatchPlatform: opts?.configPatchPlatform, intent: opts?.intent,
   });
   const compact = view === 'compact';
   // The full view's lead rows come from the unfiltered report (cached, so this costs no second analysis).
@@ -348,6 +354,7 @@ export function diagnoseRun(runId: string, opts?: {
     runId, view, verdict: { ...json.verdict, steps }, findings: json.findings.map(shape), findingsOmitted: findingsMatched - json.findings.length, notesHidden,
     recommendations: json.recommendations,
     configPatch: json.configPatch,
+    ...(json.intent ? { intent: json.intent } : {}),
     ...(view === 'full' ? { cleanChecks: json.cleanChecks, notRunChecks: json.notRunChecks } : {}),
     // The CLI report's own blocks, so a run reads the same through either surface.
     writeTargets: json.writeTargets,

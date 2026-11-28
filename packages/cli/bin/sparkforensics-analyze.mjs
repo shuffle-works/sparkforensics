@@ -28,7 +28,7 @@ const {
   compileNormalizePatterns, MAX_NORMALIZE_PATTERN_LENGTH, MAX_NORMALIZE_PATTERNS, compileConfIgnorePatterns,
   buildHtmlExportData, encodeRunPayload, runPayloadScript, loadThresholdOverrides,
   parseRegressionBudgetFlag, loadBudgetsFile, combineRegressionBudgets, parseStageRegressionBudgetFlag, parseStageQualities,
-  parseNonNegativeNumber, parseStageId, parseImpactBands, parseFindingTypes, parseFailOnIntroduced, parseConfigPatchPlatform,
+  parseNonNegativeNumber, parseStageId, parseImpactBands, parseFindingTypes, parseFailOnIntroduced, parseConfigPatchPlatform, parseIntent,
   tunedDetectors, runOutputBlocks, buildEffectiveConf, CLI_SUBCOMMANDS, subcommandUsageLines,
   CLI_ENVELOPE_SCHEMA_VERSION, cliEnvelope, cliRunReport,
 } = /** @type {typeof import('../../core/src/node.ts')} */ (core);
@@ -40,6 +40,7 @@ const {
 /** @typedef {import('../../core/src/detectors.ts').ThresholdOverrides} ThresholdOverrides */
 /** @typedef {import('../../core/src/evidence-report.ts').FindingsFilter} FindingsFilter */
 /** @typedef {import('../../core/src/config-patch-format.ts').ConfigPatchPlatform} ConfigPatchPlatform */
+/** @typedef {import('../../core/src/intent.ts').Intent} Intent */
 /** @typedef {Awaited<ReturnType<typeof collectRun>>} CollectedRun */
 /** @typedef {{ name: string, load: () => Promise<CollectedRun> }} Candidate */
 /** @typedef {Error & { code?: string, exitCode?: number }} CaughtError */
@@ -150,6 +151,12 @@ Options:
   --stage <id>                      Filter the output's findings array to this stage id (a
                                     non-negative integer),
                                     including a SQL plan finding whose only stage it is.
+  --intent <cost|performance>       Order the findings and recommendations by what their fixes
+                                    recover: run time (performance) or core time (cost). Each finding
+                                    then carries intentNote: its savings figure and the fixes that
+                                    move the other metric the wrong way, with the reason (the size of
+                                    that move is not estimated). The verdict keeps its own order.
+                                    Without it the report is unchanged.
   --normalize-path <regex>          Requires a baseline. Repeatable. A regular expression whose every
                                     match in a plan node's text is replaced with a fixed token before
                                     stages are paired between the runs, so run-specific text, such as
@@ -255,6 +262,7 @@ function parseCliArgs(argv) {
       impact: { type: 'string' },
       type: { type: 'string' },
       stage: { type: 'string' },
+      intent: { type: 'string' },
       thresholds: { type: 'string' },
       'normalize-path': { type: 'string', multiple: true },
       'ignore-conf': { type: 'string', multiple: true },
@@ -383,14 +391,14 @@ const redactedFailure = (role, exitCode) => `${role} could not be ${exitCode ===
 /**
  * @param {{
  *   candidates: Candidate[], loadBaseline: () => Promise<CollectedRun>, budgets: BudgetsConfig,
- *   thresholds: ThresholdOverrides | undefined, findingsFilter: FindingsFilter, redact: boolean | undefined,
+ *   thresholds: ThresholdOverrides | undefined, findingsFilter: FindingsFilter, intent: Intent | undefined, redact: boolean | undefined,
  *   outPath: string | undefined, confKeys: string[] | undefined, confRedactRegex: string | undefined,
  *   normalizePath: string[] | undefined, ignoreConf: string[] | undefined, noiseBand: number | undefined,
  *   caveatThresholds: Partial<CaveatThresholds>, configPatchPlatform: ConfigPatchPlatform | undefined,
  * }} options
  */
 async function runMultiLog({
-  candidates, loadBaseline, budgets, thresholds, findingsFilter, redact, outPath, confKeys, confRedactRegex, normalizePath, ignoreConf, noiseBand, caveatThresholds, configPatchPlatform,
+  candidates, loadBaseline, budgets, thresholds, findingsFilter, intent, redact, outPath, confKeys, confRedactRegex, normalizePath, ignoreConf, noiseBand, caveatThresholds, configPatchPlatform,
 }) {
   let baselineRun;
   try {
@@ -421,7 +429,7 @@ async function runMultiLog({
         { label: 'candidate', ...candidateRun },
         { redact, normalizePath, ignoreConf, confRedactRegex, noiseBand, caveatThresholds, generator: generatorInfo() },
       );
-      const { json, notesHidden } = buildEvidenceReport(appModel, { redact, findingsFilter, markdown: false, thresholds, configPatchPlatform });
+      const { json, notesHidden } = buildEvidenceReport(appModel, { redact, findingsFilter, markdown: false, thresholds, configPatchPlatform, intent });
       const { results, violated, inconclusive } = evaluateBudgets({ appModel, catalog: comparedFindings(candidateRun), budgets, comparison, thresholds });
       for (const r of results) {
         if (r.status !== 'pass') process.stderr.write(`${log}: [${r.status === 'violation' ? 'violation' : 'inconclusive'}] ${r.name}: ${r.detail}\n`);
@@ -695,11 +703,13 @@ async function runCli(argv, { fetchImpl } = {}) {
   let stageId;
   /** @type {ConfigPatchPlatform | undefined} */
   let configPatchPlatform;
+  let intent;
   try {
     if (values.impact !== undefined) impactBand = parseImpactBands(values.impact, '--impact');
     if (values.type !== undefined) type = parseFindingTypes(values.type, '--type');
     if (values.stage !== undefined) stageId = parseStageId(values.stage, '--stage');
     if (values['config-patch'] !== undefined) configPatchPlatform = parseConfigPatchPlatform(values['config-patch'], '--config-patch');
+    if (values.intent !== undefined) intent = parseIntent(values.intent, '--intent');
   } catch (e) {
     return bail(`${asCaught(e).message}\n${USAGE}`, 2);
   }
@@ -813,7 +823,7 @@ async function runCli(argv, { fetchImpl } = {}) {
       }))
       : positionals.map((path) => ({ name: path, load: () => collectRun(path) }));
     return runMultiLog({
-      candidates, loadBaseline, budgets, thresholds,
+      candidates, loadBaseline, budgets, thresholds, intent,
       findingsFilter, redact: values.redact, outPath: values.out,
       confKeys, confRedactRegex: values['conf-redact-regex'], normalizePath, ignoreConf, noiseBand, caveatThresholds, configPatchPlatform,
     });
@@ -898,7 +908,7 @@ async function runCli(argv, { fetchImpl } = {}) {
   }
 
   const { markdown, json, notesHidden } = buildEvidenceReport(appModel, {
-    redact: values.redact, findingsFilter, markdown: values.format === 'md', thresholds, configPatchPlatform,
+    redact: values.redact, findingsFilter, markdown: values.format === 'md', thresholds, configPatchPlatform, intent,
   });
   const { results, violated, inconclusive } = evaluateBudgets({ appModel, catalog: comparedFindings(run), budgets, comparison, thresholds });
   let output;

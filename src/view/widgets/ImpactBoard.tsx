@@ -5,6 +5,7 @@ import type { WidgetProps } from '@/view/detector-registry';
 import type { BandLayout, BoardLayout } from '@/view/board-layout';
 import { bandLandmark, BOARD_LANDMARK, landmarkRowKey } from '@/view/route-keys';
 import { useInterpretation } from '@/view/interpretation';
+import { IntentControl } from '@/view/IntentControl';
 import { useLanding } from '@/view/route-landing';
 import type { TriageTarget } from '@/view/triage-target';
 import { CleanChecks, SUGGESTED_IMPROVEMENTS_ANCHOR_ID } from '@/view/widgets/Alerts';
@@ -94,6 +95,7 @@ export function ImpactBoard({ layout, widgetProps, onRoute }: ImpactBoardProps) 
   const nothingLeft = layout.listedCount === 0;
   return (
     <div ref={landing} id={SUGGESTED_IMPROVEMENTS_ANCHOR_ID} tabIndex={-1} className="space-y-6 scroll-mt-20 outline-none">
+      <IntentControl />
       {hasVerdictLeads ? (
         nothingLeft ? (
           <p data-testid="no-more-findings" className="text-sm text-muted-foreground">No more findings to show.</p>

@@ -782,6 +782,7 @@ describe('sparkforensics-analyze CLI', () => {
       ['--impact', '', /--impact: no impact band given/],
       ['--type', 'nonsense', /--type: unknown finding type "nonsense" \(expected a list from: /],
       ['--type', '', /--type: no finding type given/],
+      ['--intent', 'speed', /--intent: unknown value "speed" \(expected one of: cost, performance\)/],
     ];
 
     it.each(BAD_FLAG_VALUES)('exits 2 for %s "%s"', (flag, value, message) => {
@@ -884,6 +885,25 @@ describe('sparkforensics-analyze CLI', () => {
         expect(filtered.recommendations).toEqual(full.recommendations);
         expect(filtered.cleanChecks).toEqual(full.cleanChecks);
         expect(filtered.summary.findingCount).toBe(full.summary.findingCount);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it('orders by --intent, names it and notes each finding, and leaves the report alone without it', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'sparkforensics-e2e-intent-'));
+      const path = join(dir, 'eventlog');
+      writeFileSync(path, ndjsonWithSkew());
+      try {
+        const plain = parseRun(runCli([path, '--impact', 'critical,warning,info']).stdout);
+        expect(plain).not.toHaveProperty('intent');
+        expect(plain.findings.every((f) => !('intentNote' in f))).toBe(true);
+        const { stdout, status } = runCli([path, '--impact', 'critical,warning,info', '--intent', 'performance']);
+        expect(status).toBe(0);
+        const run = parseRun(stdout);
+        expect(run.intent).toBe('performance');
+        expect(run.findings.every((f) => Array.isArray(f.intentNote?.guards))).toBe(true);
+        expect(run.findings.map((f) => f.id).sort()).toEqual(plain.findings.map((f) => f.id).sort());
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }

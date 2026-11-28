@@ -15,12 +15,14 @@ import { FINDING_TYPES } from './cli/flag-values.ts';
 import { listDetectors } from './detector-listing.ts';
 import { DEFAULT_PLAN_NODES, MAX_PLAN_NODES } from './run-detail.ts';
 import { CONFIG_PATCH_PLATFORMS } from './config-patch-format.ts';
+import { INTENTS } from './intent.ts';
 
 // z.enum wants a non-empty tuple; these lists are never empty.
 const nonEmpty = <T extends string>(values: readonly T[]) => values as [T, ...T[]];
 const impactBandSchema = z.enum(nonEmpty(IMPACT_BANDS));
 const findingTypeSchema = z.enum(nonEmpty(FINDING_TYPES));
 const comparisonMetricSchema = z.enum(nonEmpty(COMPARISON_METRIC_KEYS));
+const intentSchema = z.enum(nonEmpty(INTENTS));
 
 // With a server default, shsBaseUrl is optional and falls back to it; without one it is required.
 function buildSourceSchema(defaultShsBaseUrl?: string) {
@@ -158,6 +160,7 @@ const diagnoseRunOutput = {
   findings: z.array(z.unknown()).optional(),
   findingsOmitted: z.number().optional(), notesHidden: z.number().optional(),
   recommendations: z.array(z.unknown()).optional(), configPatch: z.unknown().optional(),
+  intent: intentSchema.optional(),
   cleanChecks: z.array(z.unknown()).optional(), notRunChecks: z.array(z.unknown()).optional(),
   writeTargets: z.unknown().optional(), metrics: z.unknown().optional(), effectiveConf: z.unknown().optional(),
   tunedThresholds: z.unknown().optional(),
@@ -243,15 +246,17 @@ export function mcpToolEntries({ thresholds, generator, defaultShsBaseUrl }: Mcp
           .describe('List at most this many findings, most severe first. findingsOmitted counts the ones left out; each verdict step still names its lead finding (leadFindingId).'),
         configPatchPlatform: z.enum(CONFIG_PATCH_PLATFORMS).optional()
           .describe('Adds configPatch.rendered: the Spark properties the remediations set, as copy-ready text for spark-submit (--conf flags), glue (job arguments JSON) or emr-serverless (JSON with a sparkSubmitParameters string and an applicationConfiguration list). configPatch.properties lists them for any platform. A finding whose fixes are alternatives is in configPatch.alternatives as options to choose one from, never in the patch. Nothing is applied.'),
+        intent: intentSchema.optional()
+          .describe('Order findings and recommendations by what their fixes recover: "performance" by run time, "cost" by core time. Each finding row then carries intentNote: its savings figure, the fixes that move the other metric the wrong way (guards), and for rightSizing under cost the modeled time cost. The verdict keeps its own order. Without intent the result is unchanged.'),
         cursor: z.string().optional()
           .describe('The pagination.nextCursor of the previous page. Not used with format "md".'),
         ...formatSchema,
       },
       outputSchema: diagnoseRunOutput,
       cli: { twin: 'sparkforensics-analyze <log>' },
-      handler: ({ source, runId, redact, include, confKeys, format, impactBand, type, stageId, view, minBand, maxFindings, configPatchPlatform, cursor }) => diagnoseToolResult(
+      handler: ({ source, runId, redact, include, confKeys, format, impactBand, type, stageId, view, minBand, maxFindings, configPatchPlatform, intent, cursor }) => diagnoseToolResult(
         resolveOrCreateRun({ source, runId }, { thresholds }).then(({ runId: id }) => paginateDiagnose(
-          diagnoseRun(id, { redact, include, confKeys, markdown: format === 'md', impactBand, type, stageId, thresholds, generator, view: view ?? 'compact', minBand, maxFindings, configPatchPlatform }),
+          diagnoseRun(id, { redact, include, confKeys, markdown: format === 'md', impactBand, type, stageId, thresholds, generator, view: view ?? 'compact', minBand, maxFindings, configPatchPlatform, intent }),
           { cursor },
         )),
       ),

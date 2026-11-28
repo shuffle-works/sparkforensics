@@ -120,6 +120,14 @@ error, and when both are given `runId` wins):
 - `maxFindings`: non-negative integer, lists at most this many findings after
   every other filter, most severe first. `findingsOmitted` counts the
   matching findings the limit left out (always present, `0` when none).
+- `intent`: `"cost" | "performance"`, orders `findings` and `recommendations` by what their
+  fixes recover: core time for `cost`, run time for `performance`. A finding with no figure on
+  that axis follows the rest. The result names it in `intent`, and each finding row (compact
+  rows too) carries `intentNote`: `savings` (`unit` `coreMs` or `wallClockMs`, and `value`),
+  `guards` (fixes that raise capacity under `cost` or lower it under `performance`, each with a
+  `reason`; the size of the move is not estimated) and, for `rightSizing` under `cost`,
+  `timeCostMs`, how much longer the scaling model puts the stages at the suggested size. The
+  verdict keeps its own order. Without `intent` the result has neither field.
 - `format`: `"json" | "md"` (default `"json"`), switches `content[0].text` to
   a rendered Markdown report instead of JSON. With `"md"`, `structuredContent`
   holds the same report as `markdown`, next to `runId`, `runComplete`, `title`

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  parseNonNegativeNumber, parseStageId, parseImpactBands, parseFindingTypes, parseFailOnIntroduced, FINDING_TYPES,
+  parseNonNegativeNumber, parseStageId, parseImpactBands, parseFindingTypes, parseFailOnIntroduced, parseIntent, FINDING_TYPES,
 } from '../src/cli/flag-values.ts';
 import { FINDING_NAMES } from '../src/finding-names.ts';
 
@@ -23,6 +23,16 @@ describe('parseStageId', () => {
 
   it.each(['', ' ', '-1', '1.5', '0x2', '1e2', 'abc', '9'.repeat(30)])('rejects %j', (raw) => {
     expect(() => parseStageId(raw, '--stage')).toThrow(/^--stage needs a non-negative integer stage id/);
+  });
+});
+
+describe('parseIntent', () => {
+  it.each(['cost', 'performance'])('accepts %j', (raw) => {
+    expect(parseIntent(raw, '--intent')).toBe(raw);
+  });
+
+  it.each(['', 'Cost', 'speed', 'cost,performance'])('rejects %j, naming the flag and the values', (raw) => {
+    expect(() => parseIntent(raw, '--intent')).toThrow(`--intent: unknown value "${raw}" (expected one of: cost, performance).`);
   });
 });
 

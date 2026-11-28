@@ -128,11 +128,12 @@ function FilteredBoard({
 }) {
   const { selection, replaceSelection } = useFindingFilter();
   const density = useWidgetDensity();
+  const intent = useStore((s) => s.intent);
   const interpretation = useInterpretation();
   const activeTab = useStore((s) => s.board.tab);
   const layoutInput = useMemo(
-    () => ({ interpretation, appModel, catalog, configFindings: configFindings ?? [], density }),
-    [interpretation, appModel, catalog, configFindings, density],
+    () => ({ interpretation, appModel, catalog, configFindings: configFindings ?? [], density, intent }),
+    [interpretation, appModel, catalog, configFindings, density, intent],
   );
   const layout = useMemo(() => buildBoardLayout({ ...layoutInput, selection }), [layoutInput, selection]);
   useTriageShortcuts({ enabled: density === 'advanced', layout });

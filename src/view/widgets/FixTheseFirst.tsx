@@ -14,7 +14,7 @@ import { TableCell, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import { TagBadge } from '@/view/ImpactBadge';
 import { StagePill, StagePillGroup } from '@/view/StagePill';
-import { useFindingSavings, useStepCodes } from '@/view/interpretation';
+import { intentGuardsOf, useFindingSavings, useInterpretation, useStepCodes } from '@/view/interpretation';
 import { StepCode } from '@/view/StepCode';
 import { RowPagination } from '@/view/RowPagination';
 import { store, useStore } from '@/store/store';
@@ -115,6 +115,19 @@ function LocationBadge({ finding, textClassName }: { finding: Finding; textClass
 export { recommendationText };
 
 
+/** Under an intent: why a fix of `findings` may hurt the other metric, one line per property. Renders
+ * nothing without an intent or a guard. */
+function IntentGuardNote({ findings }: { findings: readonly Finding[] }): ReactNode {
+  const intent = useStore((s) => s.intent);
+  const guards = intentGuardsOf(useInterpretation(), intent, findings);
+  if (guards.length === 0) return null;
+  return (
+    <ul data-testid="intent-guards" className="mt-tight space-y-0.5 text-xs text-muted-foreground">
+      {guards.map((guard) => <li key={guard.key}>{guard.reason}</li>)}
+    </ul>
+  );
+}
+
 /** The row's single evidence control: expands the row's own panel in place. Renders nothing for a
  * row whose widget has nothing to show (a bare row lands on its label) or that has no widget. */
 function EvidenceButton({
@@ -201,6 +214,7 @@ export function FindingRow({ row, widgetProps }: { row: FindingRowLayout; widget
       <TableCell className={cn('whitespace-normal', STACKED_TEXT_CELL)}>
         <span {...(bare ? line : {})} tabIndex={bare ? -1 : undefined} className="block rounded-sm text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring">{label}</span>
         <span className="mt-tight block text-[0.8125rem] text-muted-foreground">{text}</span>
+        <IntentGuardNote findings={[finding]} />
         <EvidenceButton evidence={evidence} state={evidenceState} panelId={panelId} line={line} />
       </TableCell>
       {/* flex, not one joined string: as one truncated nowrap string, the
@@ -354,6 +368,7 @@ export function TypeGroupRow({
             <span className="block text-sm font-semibold">{label}</span>
             {title ? <span className="mt-tight block text-[0.8125rem] text-muted-foreground">{title}</span> : null}
           </button>
+          <IntentGuardNote findings={sorted} />
           <div>
             <EvidenceButton evidence={evidence} state={evidenceState} panelId={panelId} line={evidenceLine} />
           </div>
