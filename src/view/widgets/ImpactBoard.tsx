@@ -95,16 +95,18 @@ export function ImpactBoard({ layout, widgetProps, onRoute }: ImpactBoardProps) 
   const nothingLeft = layout.listedCount === 0;
   return (
     <div ref={landing} id={SUGGESTED_IMPROVEMENTS_ANCHOR_ID} tabIndex={-1} className="space-y-6 scroll-mt-20 outline-none">
-      <IntentControl />
-      {hasVerdictLeads ? (
-        nothingLeft ? (
-          <p data-testid="no-more-findings" className="text-sm text-muted-foreground">No more findings to show.</p>
-        ) : (
-          <h2 data-testid="more-findings-heading" className="font-heading text-base font-semibold">
-            More findings <span className="font-mono text-xs font-normal text-muted-foreground tabular-nums">({layout.listedCount})</span>
-          </h2>
-        )
-      ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        {hasVerdictLeads ? (
+          nothingLeft ? (
+            <p data-testid="no-more-findings" className="text-sm text-muted-foreground">No more findings to show.</p>
+          ) : (
+            <h2 data-testid="more-findings-heading" className="font-heading text-base font-semibold">
+              More findings <span className="font-mono text-xs font-normal text-muted-foreground tabular-nums">({layout.listedCount})</span>
+            </h2>
+          )
+        ) : <span />}
+        <IntentControl />
+      </div>
       {layout.bands.map((band) => (
         <ImpactGroup key={band.band} band={band} widgetProps={widgetProps} onRoute={onRoute} subheading={hasVerdictLeads} />
       ))}

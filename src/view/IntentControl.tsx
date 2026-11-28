@@ -1,35 +1,26 @@
+import { AdvancedOnly } from '@/view/AdvancedOnly';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { store, useStore } from '@/store/store';
 
-const OPTIONS = [
-  { value: 'verdict', label: 'Verdict order', intent: null },
-  { value: 'performance', label: 'Run time', intent: 'performance' },
-  { value: 'cost', label: 'Core time', intent: 'cost' },
-] as const;
-
-/** Orders the findings below by what their fixes recover: the run time, or the core time that costs.
- * A fix that moves the other metric the wrong way is marked on its row. */
+/** Orders the findings below by what their fixes recover. Advanced-only, like the stage sort: Basic
+ * keeps the verdict's order. Clicking the active segment returns to it. */
 export function IntentControl() {
   const intent = useStore((s) => s.intent);
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span id="intent-control-label" className="text-xs text-muted-foreground">Order findings by</span>
+    <AdvancedOnly>
       <ToggleGroup
-        aria-labelledby="intent-control-label"
+        aria-label="Rank findings by"
         spacing={0}
-        value={[intent ?? 'verdict']}
-        onValueChange={(next) => {
-          const chosen = OPTIONS.find((option) => option.value === next[0]);
-          // Clicking the active segment deselects it; one segment always stays selected.
-          if (chosen) store.getState().setIntent(chosen.intent);
-        }}
+        value={intent ? [intent] : []}
+        onValueChange={(next) => store.getState().setIntent(next[0] === 'performance' || next[0] === 'cost' ? next[0] : null)}
       >
-        {OPTIONS.map(({ value, label }) => (
-          <ToggleGroupItem key={value} value={value} variant="outline" size="sm" className="tap-target-comfortable tap-target-comfortable--sm">
-            {label}
-          </ToggleGroupItem>
-        ))}
+        <ToggleGroupItem value="performance" variant="outline" size="sm" className="tap-target-comfortable tap-target-comfortable--sm">
+          Run time
+        </ToggleGroupItem>
+        <ToggleGroupItem value="cost" variant="outline" size="sm" className="tap-target-comfortable tap-target-comfortable--sm">
+          Core time
+        </ToggleGroupItem>
       </ToggleGroup>
-    </div>
+    </AdvancedOnly>
   );
 }

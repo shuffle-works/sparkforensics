@@ -1,8 +1,8 @@
-import { rankedRollup, type RankedRollupGroup } from '@sparkforensics/core/view-model';
+import { formatDuration, rankedRollup, type RankedRollupGroup } from '@sparkforensics/core/view-model';
 import type { AnalyzedRun } from '@sparkforensics/core/analysis';
-import type { FindingSavings, Intent, IntentGuard, RunInterpretation } from '@sparkforensics/core/analysis';
+import { intentSavings, type FindingSavings, type Intent, type IntentGuard, type RunInterpretation } from '@sparkforensics/core/analysis';
 import type { AppModel, Finding } from '@sparkforensics/core/types';
-import { useStore } from '@/store/store';
+import { useStore, useWidgetDensity } from '@/store/store';
 
 // Read-only access to the installed run's interpretation (see store.ts). Views render the
 // conclusions it carries; the one thing recomputed here is the Findings board under a filter,
@@ -96,6 +96,33 @@ export function boardRollup(
   const position = (finding: Finding) => rank.get(finding.id ?? '') ?? Infinity;
   const ranked = groups.map((group) => ({ ...group, findings: byRank(group.findings, position) }));
   return { eligible, groups: byRank(ranked, (group) => position(group.findings[0])) };
+}
+
+/** The intent in force: the viewer's choice at Advanced, never at Basic (the control is Advanced-only). */
+export function useIntent(): Intent | null {
+  const intent = useStore((s) => s.intent);
+  return useWidgetDensity() === 'advanced' ? intent : null;
+}
+
+/** One short sentence for the guards of a row: which properties to leave alone, and what moves if not. */
+export function guardSentence(intent: Intent, guards: readonly IntentGuard[]): string {
+  const keys = guards.map((guard) => guard.key).join(', ');
+  return intent === 'cost' ? `Raising ${keys} raises cost.` : `Lowering ${keys} may lengthen the run.`;
+}
+
+/** The largest figure `findings` have on the intent's axis, as a row's trailing text; null when none has one. */
+export function intentFigure(findings: readonly Finding[], intent: Intent): string | null {
+  const values = findings.flatMap((finding) => intentSavings(finding.impactEstimate, intent)?.value ?? []);
+  if (values.length === 0) return null;
+  const time = formatDuration(Math.max(...values));
+  return intent === 'cost' ? `${time} core` : time;
+}
+
+/** The trailing figure of a row over `findings`: the verdict's `verdict` text, or under an intent the figure on its axis
+ * (an em dash where the estimate has none, so the order below never contradicts the figures). */
+export function useRowFigure(findings: readonly Finding[], verdict: string | null): string | null {
+  const intent = useIntent();
+  return intent ? (intentFigure(findings, intent) ?? '—') : verdict;
 }
 
 /** The fixes of `findings` that move the other metric the wrong way under `intent`, one per property. */

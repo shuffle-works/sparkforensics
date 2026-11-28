@@ -1,5 +1,5 @@
 import { useLayoutEffect, type ReactNode } from 'react';
-import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react';
+import { ChevronDownIcon, ChevronUpIcon, TriangleAlertIcon } from 'lucide-react';
 import type { Finding } from '@sparkforensics/core/types';
 import {
   findingStageIds,
@@ -14,7 +14,7 @@ import { TableCell, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import { TagBadge } from '@/view/ImpactBadge';
 import { StagePill, StagePillGroup } from '@/view/StagePill';
-import { intentGuardsOf, useFindingSavings, useInterpretation, useStepCodes } from '@/view/interpretation';
+import { guardSentence, intentGuardsOf, useFindingSavings, useIntent, useInterpretation, useRowFigure, useStepCodes } from '@/view/interpretation';
 import { StepCode } from '@/view/StepCode';
 import { RowPagination } from '@/view/RowPagination';
 import { store, useStore } from '@/store/store';
@@ -115,16 +115,17 @@ function LocationBadge({ finding, textClassName }: { finding: Finding; textClass
 export { recommendationText };
 
 
-/** Under an intent: why a fix of `findings` may hurt the other metric, one line per property. Renders
- * nothing without an intent or a guard. */
+/** Under an intent: one line saying which fix of `findings` may hurt the other metric. The full reason is its
+ * tooltip. Renders nothing without an intent or a guard. */
 function IntentGuardNote({ findings }: { findings: readonly Finding[] }): ReactNode {
-  const intent = useStore((s) => s.intent);
+  const intent = useIntent();
   const guards = intentGuardsOf(useInterpretation(), intent, findings);
-  if (guards.length === 0) return null;
+  if (!intent || guards.length === 0) return null;
   return (
-    <ul data-testid="intent-guards" className="mt-tight space-y-0.5 text-xs text-muted-foreground">
-      {guards.map((guard) => <li key={guard.key}>{guard.reason}</li>)}
-    </ul>
+    <p data-testid="intent-guards" title={guards.map((guard) => guard.reason).join(' ')} className="mt-tight flex items-start gap-1.5 text-xs text-muted-foreground">
+      <TriangleAlertIcon aria-hidden="true" className="mt-px size-3.5 shrink-0" />
+      <span>{guardSentence(intent, guards)}</span>
+    </p>
   );
 }
 
@@ -195,7 +196,7 @@ function EvidencePanelRow({
 export function FindingRow({ row, widgetProps }: { row: FindingRowLayout; widgetProps: WidgetProps }) {
   const { finding, evidence } = row;
   const location = locationTag(finding);
-  const impact = useFindingSavings(finding)?.figure ?? null;
+  const impact = useRowFigure([finding], useFindingSavings(finding)?.figure ?? null);
   const text = recommendationText(finding);
   const label = findingActionLabel(finding);
   const stepCode = useStepCodes().byFinding.get(finding) ?? null;
@@ -260,7 +261,7 @@ function FindingInstanceRow({
 }) {
   const target = triageTargetFor(finding);
   const location = locationTag(finding);
-  const impact = useFindingSavings(finding)?.figure ?? null;
+  const impact = useRowFigure([finding], useFindingSavings(finding)?.figure ?? null);
   const text = recommendationText(finding);
   const label = findingActionLabel(finding);
   const line = useLine(lineKey);
@@ -349,6 +350,8 @@ export function TypeGroupRow({
   // the expanded list's first row (see `FindingInstanceRow`'s `id` prop).
   const contentId = `fix-these-first-group-content-${group.kind}-${group.type}${group.unit ? `-${group.unit}` : ''}`;
   const evidenceLine = useLine(`${row.lineKey}:evidence`);
+  const stat = useRowFigure(sorted, group.stat);
+  const intentActive = useIntent() !== null;
 
   return (
     <>
@@ -374,9 +377,9 @@ export function TypeGroupRow({
           </div>
         </TableCell>
         <TableCell className={cn('w-px text-right font-mono text-xs text-muted-foreground', STACKED_TRAILING_CELL)}>
-          <span className="inline-flex items-center justify-end gap-1.5" title={group.statTitle}>
+          <span className="inline-flex items-center justify-end gap-1.5" title={intentActive ? `Largest estimate among ${sorted.length} findings` : group.statTitle}>
             {stepCode ? <StepCode code={stepCode} className="mr-0.5" /> : null}
-            {group.stat}
+            {stat}
             {expanded ? (
               <ChevronUpIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
             ) : (

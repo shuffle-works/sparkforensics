@@ -61,14 +61,19 @@ describe('intentGuardsOf', () => {
 });
 
 describe('IntentControl', () => {
-  it('sets the intent from the segments and clears it from the first one', async () => {
+  it('shows only at Advanced; sets the intent from its segments and clears it from the active one', async () => {
     const user = userEvent.setup();
+    store.setState({ widgetDensity: 'basic' });
+    const { container, unmount } = render(<IntentControl />);
+    expect(container).toBeEmptyDOMElement();
+    unmount();
+    store.setState({ widgetDensity: 'advanced' });
     render(<IntentControl />);
     await user.click(screen.getByRole('button', { name: 'Core time' }));
     expect(store.getState().intent).toBe('cost');
     await user.click(screen.getByRole('button', { name: 'Run time' }));
     expect(store.getState().intent).toBe('performance');
-    await user.click(screen.getByRole('button', { name: 'Verdict order' }));
+    await user.click(screen.getByRole('button', { name: 'Run time' }));
     expect(store.getState().intent).toBeNull();
   });
 });
