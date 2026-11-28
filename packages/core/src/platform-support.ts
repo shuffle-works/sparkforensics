@@ -1,6 +1,6 @@
 // The date each managed-platform release leaves vendor support, copied from the vendors' lifecycle
-// pages (read 2026-11-28). No network call at runtime: a release these tables do not list has no
-// known date and is never flagged.
+// pages (read 2026-11-28). No network call at runtime: a release these tables do not list and the
+// eos page does not cover has no known date and is never flagged.
 //
 // Amazon EMR, the "End of support start date" column (no support cases, fixes or patches after it):
 //   https://docs.aws.amazon.com/emr/latest/ReleaseGuide/emr-standard-support.html
@@ -9,8 +9,8 @@
 //   https://docs.databricks.com/aws/en/release-notes/runtime/eos
 // The eos page's oldest row is 10.5. For older releases it states only "Databricks Runtime 10.4 LTS
 // and earlier have reached end-of-life" and "Release notes for those versions have been removed from
-// the documentation", with no date, so they are left out. 18 LTS and 19 have no "major.minor.x"
-// runtime string to match and are left out too.
+// the documentation", with no date, so they get the day the page was read as the date by which
+// support had ended. 18 LTS and 19 have no "major.minor.x" runtime string to match and are left out.
 import type { RunPlatform } from './run-platform.ts';
 
 // [major, first minor, last minor, first day without support]
@@ -41,9 +41,24 @@ const DATABRICKS_END_OF_SUPPORT: Readonly<Record<string, string>> = {
   '18.0': '2026-07-15', '18.1': '2026-09-11', '18.2': '2026-11-05',
 };
 
-/** The ISO date (UTC) from which the vendor no longer supports this release, or null when unlisted. */
-export function endOfSupport({ id, major, minor }: RunPlatform): string | null {
-  if (id === 'databricks') return DATABRICKS_END_OF_SUPPORT[`${major}.${minor}`] ?? null;
+// The day the eos page was read and confirmed "Databricks Runtime 10.4 LTS and earlier have reached end-of-life".
+const DATABRICKS_EOL_CONFIRMED = '2026-11-28';
+
+export interface SupportEnd {
+  // The ISO date (UTC) from which the release is known to be out of vendor support.
+  date: string;
+  // True when the date is the vendor's own end-of-support date; false when it is only the day the
+  // vendor page was read and confirmed the release had already reached end of life.
+  vendorDate: boolean;
+}
+
+/** When this release left vendor support, or null when no vendor page gives or bounds the date. */
+export function endOfSupport({ id, major, minor }: RunPlatform): SupportEnd | null {
+  if (id === 'databricks') {
+    const date = DATABRICKS_END_OF_SUPPORT[`${major}.${minor}`];
+    if (date != null) return { date, vendorDate: true };
+    return major < 10 || (major === 10 && minor <= 4) ? { date: DATABRICKS_EOL_CONFIRMED, vendorDate: false } : null;
+  }
   const span = EMR_END_OF_SUPPORT.find(([m, from, to]) => m === major && minor >= from && minor <= to);
-  return span?.[3] ?? null;
+  return span == null ? null : { date: span[3], vendorDate: true };
 }

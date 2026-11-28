@@ -97,8 +97,8 @@ describe('gravitonCandidate', () => {
 // EMR 6.5 "End of support start date" September 1, 2026 and 7.13 April 21, 2028
 // (docs.aws.amazon.com/emr/latest/ReleaseGuide/emr-standard-support.html); Databricks Runtime 12.2 LTS
 // end-of-support Mar 1, 2026 (docs.databricks.com/aws/en/release-notes/runtime/eos). That eos page's
-// oldest row is 10.5 and it gives 10.4 LTS no date ("Databricks Runtime 10.4 LTS and earlier have
-// reached end-of-life"), so a 10.4 run has no date to compare against and must stay silent.
+// oldest row is 10.5 and it gives 10.4 LTS and earlier no date, only "Databricks Runtime 10.4 LTS and
+// earlier have reached end-of-life" as read on 2026-11-28, so that day bounds 10.4 and 9.1 LTS.
 describe('unsupportedRuntime', () => {
   /** @param {string} label */
   const emr = (label) => ({ EMR_RELEASE_LABEL: label, 'os.arch': 'amd64' });
@@ -119,11 +119,20 @@ describe('unsupportedRuntime', () => {
   });
 
   it.each([
+    ['10.4 LTS', '10.4.x-scala2.12', '10.4'],
+    ['9.1 LTS', '9.1.x-scala2.12', '9.1'],
+  ])('fires on Databricks %s from the day the eos page confirmed end of life', async (_name, sparkVersion, runtime) => {
+    const [finding] = await findingsFor(databricks(sparkVersion), {}, 'unsupportedRuntime', at('2026-11-28T00:00:00Z'));
+    expect(finding).toMatchObject({ platform: 'databricks', runtime, valueText: '2026-11-28' });
+    expect(finding.recommendation).toContain(`confirmed by 2026-11-28 that Databricks Runtime ${runtime} on AWS had reached end of life`);
+  });
+
+  it.each([
     ['a Databricks run the day before end of support', databricks('12.2.x-scala2.12'), {}, at('2026-02-28T23:00:00Z')],
     ['an EMR run before end of support', {}, emr('emr-6.5.0'), at('2026-08-31T12:00:00Z')],
     ['a supported EMR release', {}, emr('emr-7.13.0'), at('2026-11-28T00:00:00Z')],
     ['an EMR release newer than the table', {}, emr('emr-7.15.0'), at('2030-01-01T00:00:00Z')],
-    ['Databricks 10.4 LTS, which the eos page lists with no date', databricks('10.4.x-scala2.12'), {}, at('2030-01-01T00:00:00Z')],
+    ['Databricks 10.4 LTS before the eos page confirmed end of life', databricks('10.4.x-scala2.12'), {}, at('2026-11-27T23:00:00Z')],
     ['Databricks on Azure', databricks('12.2.x-scala2.12', 'Azure'), {}, at('2030-01-01T00:00:00Z')],
     ['no platform', { 'spark.master': 'yarn' }, { 'os.arch': 'amd64' }, at('2030-01-01T00:00:00Z')],
   ])('stays silent for %s', async (_name, spark, system, startTime) => {

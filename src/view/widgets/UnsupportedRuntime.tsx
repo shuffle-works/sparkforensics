@@ -7,7 +7,7 @@ function Row({ row: { finding } }: FindingRowProps<UnsupportedRuntimeRow>) {
   return (
     <>
       <p className="text-xs text-muted-foreground">
-        {platformReleaseLabel(finding.platform, finding.runtime)}: vendor support ended <strong>{finding.valueText}</strong>
+        {platformReleaseLabel(finding.platform, finding.runtime)}: vendor support ended by <strong>{finding.valueText}</strong>
       </p>
       {recommendation ? <p className="pt-1">{recommendation}</p> : null}
     </>
