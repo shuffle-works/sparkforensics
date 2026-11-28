@@ -21,7 +21,7 @@ export function denyNetwork() {
       try {
         return readFileSync(file, 'utf8').split('\n').filter(Boolean);
       } catch (error) {
-        if (error.code === 'ENOENT') return [];
+        if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT') return [];
         throw error;
       }
     },

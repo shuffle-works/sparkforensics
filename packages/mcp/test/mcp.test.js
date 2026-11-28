@@ -208,7 +208,7 @@ describe('sparkforensics-mcp with a log path', () => {
   it('makes no network call', async () => {
     const guard = denyNetwork();
     try {
-      const transport = new StdioClientTransport({ command: binPath, args: [], env: { ...process.env, ...guard.env } });
+      const transport = new StdioClientTransport({ command: binPath, args: [], env: /** @type {Record<string, string>} */ ({ ...process.env, ...guard.env }) });
       client = new Client({ name: 'test-client', version: '1.0.0' });
       await client.connect(transport);
       const path = join(process.cwd(), '..', 'core', 'test', 'fixtures', 'synthetic', 'stage-slowness.ndjson');
