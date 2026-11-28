@@ -171,7 +171,7 @@ thresholds and `redact`, so a repeated `diagnose_run` skips `computeRunMetrics`.
 surfaces read one result. It orders `findings` and `recommendations` by `intentSavings()` and adds each
 row's `intentNote` (`intent.ts`) before the findings filter applies, so `maxFindings` keeps the rows
 that matter to the intent. The report cache holds the report without it. The dashboard reads the same
-ranking and guards from `RunInterpretation.intent`, which `interpretRun` computes for both intents, so
+figures, ranking and guards from `RunInterpretation.intent`, which `interpretRun` computes for both intents, so
 the export bundle needs no core module for it.
 
 `diagnose_run`'s `view`, `minBand` and `maxFindings` live in `diagnoseRun()`

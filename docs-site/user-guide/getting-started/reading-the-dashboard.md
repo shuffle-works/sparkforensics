@@ -82,7 +82,8 @@ Below it, two tabs split the rest of the board:
    setting to turn on: for example every per-stage check when no stage
    finished, or core usage, memory and executor churn when the log has no
    end-of-run record. This is the tab you land on.
-   **Order findings by** above the list switches the order within each band: **Run time**
+   At Advanced, the **Run time** and **Core time** toggle above the list switches the order
+   within each band and the figure on each row: **Run time**
    puts the findings whose fixes recover the most wall-clock time first, **Core time** the
    most busy or idle core time. A finding with no figure on that axis follows the rest. A fix
    that moves the other metric the wrong way (raising executor memory when ordering by core

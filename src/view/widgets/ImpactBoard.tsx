@@ -12,7 +12,7 @@ import { CleanChecks, SUGGESTED_IMPROVEMENTS_ANCHOR_ID } from '@/view/widgets/Al
 import { ConfigPatchPanel } from '@/view/widgets/ConfigPatchPanel';
 import { FindingRow, TypeGroupRow } from '@/view/widgets/FixTheseFirst';
 import { WidgetCardSkeleton } from '@/view/WidgetCard';
-import { useStore } from '@/store/store';
+import { useStore, useWidgetDensity } from '@/store/store';
 import { WidgetGrid, WidgetGridItem } from '@/view/WidgetGrid';
 
 export interface ImpactBoardProps {
@@ -93,9 +93,10 @@ export function ImpactBoard({ layout, widgetProps, onRoute }: ImpactBoardProps) 
   // board with nothing left says so instead of showing an empty list.
   const hasVerdictLeads = layout.verdictLeads.size > 0;
   const nothingLeft = layout.listedCount === 0;
+  const advanced = useWidgetDensity() === 'advanced';
   return (
     <div ref={landing} id={SUGGESTED_IMPROVEMENTS_ANCHOR_ID} tabIndex={-1} className="space-y-6 scroll-mt-20 outline-none">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      {(hasVerdictLeads || advanced) && <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         {hasVerdictLeads ? (
           nothingLeft ? (
             <p data-testid="no-more-findings" className="text-sm text-muted-foreground">No more findings to show.</p>
@@ -106,7 +107,7 @@ export function ImpactBoard({ layout, widgetProps, onRoute }: ImpactBoardProps) 
           )
         ) : <span />}
         <IntentControl />
-      </div>
+      </div>}
       {layout.bands.map((band) => (
         <ImpactGroup key={band.band} band={band} widgetProps={widgetProps} onRoute={onRoute} subheading={hasVerdictLeads} />
       ))}

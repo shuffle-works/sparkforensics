@@ -138,9 +138,13 @@ export interface StageFindingsData {
   typeOrder: string[];
 }
 
-/** What one intent changes on the Findings board: the order of the findings that have a figure on its
- * axis, and the fixes it guards. The viewer's choice only picks which of these the board reads. */
+/** What one intent changes on the Findings board: each finding's figure on its axis, the order of
+ * the findings that have one, and the fixes it guards. The viewer's choice only picks which of
+ * these the board reads. */
 export interface IntentData {
+  /** Each finding's figure on the intent's axis, in ms (core ms under cost), by id; a finding
+   * without one is absent. */
+  figures: Record<string, number>;
   /** Eligible finding ids with a figure on the intent's axis, largest first. */
   rank: string[];
   /** Fixes that move the other metric the wrong way, by finding id; a finding with none is absent. */
@@ -263,9 +267,13 @@ function idOf(finding: Finding): string {
   return finding.id;
 }
 
-function interpretIntent(eligible: Finding[], intent: 'cost' | 'performance'): IntentData {
+function interpretIntent(allFindings: Finding[], eligible: Finding[], intent: 'cost' | 'performance'): IntentData {
   const figureOf = (finding: Finding) => intentSavings(finding.impactEstimate, intent)?.value ?? null;
   return {
+    figures: Object.fromEntries(allFindings.flatMap((finding) => {
+      const figure = figureOf(finding);
+      return figure === null ? [] : [[idOf(finding), figure]];
+    })),
     rank: rankedByIntent(eligible.filter((finding) => figureOf(finding) !== null), figureOf).map(idOf),
     guards: Object.fromEntries(eligible.flatMap((finding) => {
       const guards = intentGuards(finding.remediation ?? [], intent);
@@ -329,6 +337,6 @@ export function interpretRun(
     stages: interpretStages(catalog, failed ? outcome.failedJobStageIds : null),
     rollup: { eligibleIds: eligible.map(idOf) },
     configPatch: buildConfigPatch(allFindings),
-    intent: { cost: interpretIntent(eligible, 'cost'), performance: interpretIntent(eligible, 'performance') },
+    intent: { cost: interpretIntent(allFindings, eligible, 'cost'), performance: interpretIntent(allFindings, eligible, 'performance') },
   };
 }

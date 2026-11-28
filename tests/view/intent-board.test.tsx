@@ -4,6 +4,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import type { Intent } from '@sparkforensics/core/analysis';
+import { rankedRollup } from '@sparkforensics/core/view-model';
 import { store } from '@/store/store';
 import { IntentControl } from '@/view/IntentControl';
 import { boardRollup, eligibleFindings, intentGuardsOf, interpretationOf, type InterpretationState } from '@/view/interpretation';
@@ -27,11 +28,13 @@ beforeEach(() => {
 });
 
 describe('boardRollup under an intent', () => {
-  it('keeps the verdict order without one', () => {
+  it('keeps the fix-first rollup order without one', () => {
     const state = loadRunWithGuards('cost');
     const shown = eligibleFindings(state);
     const stages = store.getState().run!.appModel.stages;
-    expect(boardRollup(state, shown, stages, null)).toEqual(boardRollup(state, shown, stages));
+    const ids = (findings: readonly { id?: string }[]) => findings.map((finding) => finding.id);
+    const expected = rankedRollup(shown, stages).map((group) => ids(group.members));
+    expect(boardRollup(state, shown, stages, null).groups.map((group) => ids(group.findings))).toEqual(expected);
   });
 
   it.each(['cost', 'performance'] as const)('orders groups and members by the %s ranking, findings without a figure last', (intent) => {

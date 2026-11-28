@@ -1,6 +1,5 @@
 import { formatDuration, rankedRollup, type RankedRollupGroup } from '@sparkforensics/core/view-model';
-import type { AnalyzedRun } from '@sparkforensics/core/analysis';
-import { intentSavings, type FindingSavings, type Intent, type IntentGuard, type RunInterpretation } from '@sparkforensics/core/analysis';
+import type { AnalyzedRun, FindingSavings, Intent, IntentGuard, RunInterpretation } from '@sparkforensics/core/analysis';
 import type { AppModel, Finding } from '@sparkforensics/core/types';
 import { useStore, useWidgetDensity } from '@/store/store';
 
@@ -111,18 +110,22 @@ export function guardSentence(intent: Intent, guards: readonly IntentGuard[]): s
 }
 
 /** The largest figure `findings` have on the intent's axis, as a row's trailing text; null when none has one. */
-export function intentFigure(findings: readonly Finding[], intent: Intent): string | null {
-  const values = findings.flatMap((finding) => intentSavings(finding.impactEstimate, intent)?.value ?? []);
+export function intentFigure(state: InterpretationState | null, findings: readonly Finding[], intent: Intent): string | null {
+  if (!state) return null;
+  const { figures } = state.data.intent[intent];
+  const values = findings.flatMap((finding) => figures[finding.id ?? ''] ?? []);
   if (values.length === 0) return null;
-  const time = formatDuration(Math.max(...values));
+  const largest = Math.max(...values);
+  const time = largest > 0 ? formatDuration(largest) : '0ms';
   return intent === 'cost' ? `${time} core` : time;
 }
 
 /** The trailing figure of a row over `findings`: the verdict's `verdict` text, or under an intent the figure on its axis
  * (an em dash where the estimate has none, so the order below never contradicts the figures). */
 export function useRowFigure(findings: readonly Finding[], verdict: string | null): string | null {
+  const state = useInterpretation();
   const intent = useIntent();
-  return intent ? (intentFigure(findings, intent) ?? '—') : verdict;
+  return intent ? (intentFigure(state, findings, intent) ?? '—') : verdict;
 }
 
 /** The fixes of `findings` that move the other metric the wrong way under `intent`, one per property. */
