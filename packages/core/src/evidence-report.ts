@@ -738,7 +738,13 @@ function renderMarkdown(json: EvidenceReportJson, incomplete: boolean, notesHidd
     const provenance = r.impactEstimate ? estimateProvenance(r) : null;
     if (provenance) lines.push(`- estimate: ${provenance}`);
     for (const guard of r.intentNote?.guards ?? []) lines.push(`- intent guard: ${mdInline(guard.reason)}`);
-    if (r.intentNote?.timeCostMs !== undefined) lines.push(`- time cost: the model puts the stages ${formatDuration(r.intentNote.timeCostMs)} longer at the suggested size`);
+    const timeCostMs = r.intentNote?.timeCostMs;
+    // formatDuration renders zero as a dash, so a modeled cost of zero gets its own wording.
+    if (timeCostMs !== undefined) {
+      lines.push(timeCostMs > 0
+        ? `- time cost: the model puts the stages ${formatDuration(timeCostMs)} longer at the suggested size`
+        : '- time cost: none, the model puts the stages no longer at the suggested size');
+    }
     lines.push(`- detector version: ${r.detectorVersion}`);
     // Evidence payload (sorted for stable order) so two rows differing only by evidence (two
     // smallFiles by direction, two partitionSizing by rule) render distinctly.

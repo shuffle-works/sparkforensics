@@ -92,6 +92,16 @@ describe('buildEvidenceReport with an intent', () => {
     expect(perfRow?.intentNote?.guards.map((g) => g.key)).toContain('spark.executor.instances');
   });
 
+  it('says a zero right-sizing time cost in words in the Markdown, not as a dash', async () => {
+    // Same fixture property as above: one wave at 8 cores, so the model adds no time.
+    const appModel = await fixtureModel('right-sizing');
+    const { markdown } = buildEvidenceReport(appModel, {
+      intent: 'cost', findingsFilter: { minBand: 'info' },
+    });
+    const line = markdown.split('\n').find((l) => l.startsWith('- time cost:'));
+    expect(line).toBe('- time cost: none, the model puts the stages no longer at the suggested size');
+  });
+
   it('guards the autoscaling-churn fixes that hold more capacity under cost', async () => {
     const appModel = await fixtureModel('autoscaling-churn');
     const { json } = buildEvidenceReport(appModel, { markdown: false, intent: 'cost' });
