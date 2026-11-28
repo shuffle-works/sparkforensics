@@ -1,6 +1,6 @@
 // The cost and performance intents: which estimate ranks a run's findings and fixes, and which
 // fixes move the other metric the wrong way. Every figure is one a detector already estimated.
-import { MS_PER_CORE_HOUR } from './units.ts';
+import { formatDuration, MS_PER_CORE_HOUR } from './units.ts';
 import type { ImpactEstimate, Remediation } from './types.ts';
 
 export const INTENTS = ['cost', 'performance'] as const;
@@ -13,7 +13,8 @@ export interface IntentSavings {
   value: number;
 }
 
-/** A fix that moves the other metric the wrong way. The size of the move is not estimated. */
+/** A fix that moves the other metric the wrong way. The size of the move is not estimated, except
+ * a capacity cut whose finding has a modeled time cost (rightSizing). */
 export interface IntentGuard {
   key: string;
   reason: string;
@@ -22,8 +23,8 @@ export interface IntentGuard {
 export interface IntentNote {
   /** Null when the finding's estimate has no figure on the intent's axis. */
   savings: IntentSavings | null;
-  /** Cost intent, rightSizing only: how much longer the model says the stages take at the
-   * suggested size. Absent where no estimate of the time cost exists. */
+  /** rightSizing only: how much longer the model says the stages take at the suggested size.
+   * Absent where no estimate of the time cost exists. */
   timeCostMs?: number;
   guards: IntentGuard[];
 }
@@ -57,13 +58,16 @@ export function intentSavings(estimate: ImpactEstimate | undefined, intent: Inte
   return value == null ? null : { unit: 'coreMs', value };
 }
 
-export function intentGuards(remediation: readonly Remediation[], intent: Intent): IntentGuard[] {
+/** `timeCostMs` is the finding's modeled time cost, when it has one; it sizes a capacity cut. */
+export function intentGuards(remediation: readonly Remediation[], intent: Intent, timeCostMs?: number): IntentGuard[] {
   const wrongWay = intent === 'cost' ? 'increase' : 'decrease';
   return remediation.flatMap((r) => {
     if (r.kind !== 'conf' || r.direction !== wrongWay || !CAPACITY_KEYS.has(r.key)) return [];
     const reason = intent === 'cost'
       ? `Raising ${r.key} holds more capacity, so the run costs more. The size of the increase is not estimated.`
-      : `Lowering ${r.key} holds less capacity, so the run may take longer. The size of the slowdown is not estimated.`;
+      : timeCostMs === undefined
+        ? `Lowering ${r.key} holds less capacity, so the run may take longer. The size of the slowdown is not estimated.`
+        : `Lowering ${r.key} holds less capacity. The scaling model puts the stages ${timeCostMs > 0 ? `${formatDuration(timeCostMs)} longer` : 'no longer'} at the suggested size.`;
     return [{ key: r.key, reason }];
   });
 }

@@ -830,13 +830,12 @@ export function toFindingsFilter(
 // that move the other metric the wrong way. The verdict keeps its own order.
 function applyIntent(json: EvidenceReportJson, intent: Intent): EvidenceReportJson {
   const annotated = json.findings.map((row) => {
+    const timeCostMs = row.type === 'rightSizing' ? rightSizingTimeCostMs(row.evidence) : undefined;
     const intentNote: IntentNote = {
       savings: intentSavings(row.impactEstimate, intent),
-      guards: intentGuards(row.remediation, intent),
+      guards: intentGuards(row.remediation, intent, timeCostMs),
     };
-    if (intent === 'cost' && row.type === 'rightSizing') {
-      intentNote.timeCostMs = rightSizingTimeCostMs(row.evidence);
-    }
+    if (timeCostMs !== undefined) intentNote.timeCostMs = timeCostMs;
     return { ...row, intentNote };
   });
   const savingsById = new Map(annotated.flatMap((row) => (row.id != null && row.intentNote.savings ? [[row.id, row.intentNote.savings.value] as const] : [])));

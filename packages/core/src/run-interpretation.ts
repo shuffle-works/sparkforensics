@@ -17,7 +17,7 @@ import { bandRank, worstImpactBand } from './impact-band-order.ts';
 import {
   estimateProvenance, impactEstimateCompact, impactEstimateFigure, impactFigure, savingsMeaning,
 } from './impact-format.ts';
-import { intentGuards, intentSavings, rankedByIntent, type IntentGuard } from './intent.ts';
+import { intentGuards, intentSavings, rankedByIntent, rightSizingTimeCostMs, type IntentGuard } from './intent.ts';
 import { isEligible } from './recommendation-rollup.ts';
 import { buildConfigPatch } from './config-patch.ts';
 import type { ConfigPatch } from './config-patch-format.ts';
@@ -276,7 +276,8 @@ function interpretIntent(allFindings: Finding[], eligible: Finding[], intent: 'c
     })),
     rank: rankedByIntent(eligible.filter((finding) => figureOf(finding) !== null), figureOf).map(idOf),
     guards: Object.fromEntries(eligible.flatMap((finding) => {
-      const guards = intentGuards(finding.remediation ?? [], intent);
+      const timeCostMs = finding.type === 'rightSizing' ? rightSizingTimeCostMs(finding) : undefined;
+      const guards = intentGuards(finding.remediation ?? [], intent, timeCostMs);
       return guards.length > 0 ? [[idOf(finding), guards]] : [];
     })),
   };

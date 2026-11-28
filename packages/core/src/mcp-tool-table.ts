@@ -247,7 +247,7 @@ export function mcpToolEntries({ thresholds, generator, defaultShsBaseUrl }: Mcp
         configPatchPlatform: z.enum(CONFIG_PATCH_PLATFORMS).optional()
           .describe('Adds configPatch.rendered: the Spark properties the remediations set, as copy-ready text for spark-submit (--conf flags), glue (job arguments JSON) or emr-serverless (JSON with a sparkSubmitParameters string and an applicationConfiguration list). configPatch.properties lists them for any platform. A finding whose fixes are alternatives is in configPatch.alternatives as options to choose one from, never in the patch. Nothing is applied.'),
         intent: intentSchema.optional()
-          .describe('Order findings and recommendations by what their fixes recover: "performance" by run time, "cost" by core time. Each finding row then carries intentNote: its savings figure, the fixes that move the other metric the wrong way (guards), and for rightSizing under cost the modeled time cost. The verdict keeps its own order. Without intent the result is unchanged.'),
+          .describe('Order findings and recommendations by what their fixes recover: "performance" by run time, "cost" by core time. Each finding row then carries intentNote: its savings figure, the fixes that move the other metric the wrong way (guards), and for rightSizing the modeled time cost (timeCostMs), which also sizes its guard. The verdict keeps its own order. Without intent the result is unchanged.'),
         cursor: z.string().optional()
           .describe('The pagination.nextCursor of the previous page. Not used with format "md".'),
         ...formatSchema,

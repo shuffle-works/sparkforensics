@@ -88,7 +88,7 @@ Below it, two tabs split the rest of the board:
    most busy or idle core time. A finding with no figure on that axis follows the rest. A fix
    that moves the other metric the wrong way (raising executor memory when ordering by core
    time, lowering executor capacity when ordering by run time) says so on its row. The size of
-   that move is not estimated. The verdict keeps its own order.
+   that move is not estimated, except for the right-sizing cut, where the scaling model gives it. The verdict keeps its own order.
 2. **Full app report**: the wall-clock and executor timelines, the stage
    table, and the reference-only cards, led by core usage by locality, which
    shows even on a clean run.

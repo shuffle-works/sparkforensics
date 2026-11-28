@@ -126,8 +126,8 @@ error, and when both are given `runId` wins):
   that axis follows the rest. The result names it in `intent`, and each finding row (compact
   rows too) carries `intentNote`: `savings` (`unit` `coreMs` or `wallClockMs`, and `value`),
   `guards` (fixes that raise capacity under `cost` or lower it under `performance`, each with a
-  `reason`; the size of the move is not estimated) and, for `rightSizing` under `cost`,
-  `timeCostMs`, how much longer the scaling model puts the stages at the suggested size. The
+  `reason`; the size of the move is not estimated, except the `rightSizing` cut, whose reason
+  gives `timeCostMs`) and, for `rightSizing` under either intent, `timeCostMs`, how much longer the scaling model puts the stages at the suggested size. The
   verdict keeps its own order. Without `intent` the result has neither field.
 - `format`: `"json" | "md"` (default `"json"`), switches `content[0].text` to
   a rendered Markdown report instead of JSON. With `"md"`, `structuredContent`
