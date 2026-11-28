@@ -17,14 +17,17 @@ Output is JSON by default; `--format md` writes the Markdown report instead.
 ## JSON output
 
 `--format json` writes one object whatever the flags:
-`{ schemaVersion, run, comparison, budgets }`.
+`{ schemaVersion, run, comparison, baselineSelection, budgets }`.
 
-- `schemaVersion` is `1`; it changes only when these four keys change. The run
+- `schemaVersion` is `1`; it changes only when these keys change. The run
   report inside `run` has its own `schemaVersion`.
 - `run` is the report of the analyzed run: the evidence report (`summary`,
   `verdict`, `findings`, `recommendations`, `cleanChecks`, ...) with
   `notesHidden`, `generator`, `app`, `metrics` and `effectiveConf`.
 - `comparison` is present only with a baseline.
+- `baselineSelection` is present only with `--auto-baseline`: the baseline the lookup picked
+  and the reason, or the reason none fit (see
+  [Finding the baseline automatically](../run-comparison.md#finding-the-baseline-automatically)).
 - `budgets` lists every budget result, passes included, each with `name`,
   `status` (`pass`, `violation` or `inconclusive`) and `detail`, plus `metric`
   on `max-regression` and `max-stage-regression`. Without budget flags it holds

@@ -205,6 +205,8 @@ The codes:
   Server archive couldn't be decoded.
 - `application-not-found`: the History Server returned a 404 for that
   `appId`/`attemptId`.
+- `no-baseline-found`: `compare_runs` with `autoBaseline` found no completed earlier
+  application with the same name; the message says why.
 - `upstream-unreachable`: loading a run from the History Server failed
   because the server couldn't be reached (connection refused, DNS failure),
   didn't send headers in time, or stalled mid-body. `list_runs` reports it

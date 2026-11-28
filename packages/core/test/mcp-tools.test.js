@@ -915,6 +915,60 @@ function tmpEventLogWithDuration(appId, endTime) {
   return { dir, path };
 }
 
+describe('compareRuns with autoBaseline', () => {
+  const SHS = 'http://auto-baseline.example.test:18080';
+  const listing = [
+    { id: 'application_0_0001', name: 'nightly', attempts: [{ startTime: '2026-03-01T00:00:00.000GMT', completed: true }] },
+    { id: 'application_0_0002', name: 'nightly', attempts: [{ startTime: '2026-03-02T00:00:00.000GMT', completed: true }] },
+    { id: 'application_0_0003', name: 'weekly', attempts: [{ startTime: '2026-03-03T00:00:00.000GMT', completed: true }] },
+  ];
+  /** @type {Record<string, string>} */
+  const logOf = { application_0_0001: 'app-a', application_0_0002: 'app-b', application_0_0003: 'app-c' };
+
+  /** Serves the listing and, for a log request, the log whose duration is the application's number. */
+  function stubShs() {
+    const fetchStub = vi.fn(async (/** @type {string | URL | Request} */ url) => {
+      const { pathname } = new URL(String(url));
+      if (pathname === '/api/v1/applications') return Response.json(listing);
+      const appId = pathname.split('/')[4];
+      const dir = tmpEventLogWithDuration(logOf[appId], 1000 * Number(appId.slice(-1)));
+      try {
+        return await shsZipFetch(readFileSync(dir.path, 'utf8'))();
+      } finally {
+        rmSync(dir.dir, { recursive: true, force: true });
+      }
+    });
+    vi.stubGlobal('fetch', fetchStub);
+    return fetchStub;
+  }
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('compares sourceB against the most recent earlier run of the same name and names the pick', async () => {
+    stubShs();
+    const result = await compareRuns({}, { source: { shsBaseUrl: SHS, appId: 'application_0_0002' } }, { autoBaseline: true });
+    expect(result.baselineSelection?.baseline).toEqual({ shsBaseUrl: `${SHS}/`, appId: 'application_0_0001' });
+    expect(result.baselineApp?.id).toBe('app-a');
+    expect(result.candidateApp?.id).toBe('app-b');
+  });
+
+  it('fails with no-baseline-found, giving the reason, when no earlier run has the same name', async () => {
+    stubShs();
+    await expect(compareRuns({}, { source: { shsBaseUrl: SHS, appId: 'application_0_0003' } }, { autoBaseline: true }))
+      .rejects.toMatchObject({ code: 'no-baseline-found', message: expect.stringContaining('named "weekly"') });
+  });
+
+  it.each([
+    ['a baseline source', { source: { path: '/x' } }, { source: { shsBaseUrl: SHS, appId: 'application_0_0002' } }],
+    ['a baseline run id', { runId: 'r' }, { source: { shsBaseUrl: SHS, appId: 'application_0_0002' } }],
+    ['a path candidate', {}, { source: { path: '/x' } }],
+    ['a run id candidate', {}, { runId: 'r' }],
+  ])('refuses %s', async (_label, a, b) => {
+    const fetchStub = stubShs();
+    await expect(compareRuns(a, b, { autoBaseline: true })).rejects.toMatchObject({ code: 'invalid-argument' });
+    expect(fetchStub).not.toHaveBeenCalled();
+  });
+});
+
 describe('compareRuns', () => {
   it('compares two path-sourced runs by wall-clock duration', async () => {
     const a = tmpEventLogWithDuration('app-a', 2000);

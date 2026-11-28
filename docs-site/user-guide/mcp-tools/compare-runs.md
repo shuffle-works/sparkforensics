@@ -32,6 +32,12 @@ Parameters:
 - `baselineRunId` / `sourceA`: identify the baseline (`source` has the shape in
   [Common parameters](../mcp-tools.md#common-parameters); [Run roles](../mcp-tools.md#run-roles) compares the baseline and candidate across surfaces)
 - `candidateRunId` / `sourceB`: identify the candidate
+- `autoBaseline`: `boolean` (optional), finds the baseline instead of `sourceA`. `sourceB`
+  must name a History Server run. The baseline is the most recent completed
+  application on that server with the same application name that started before
+  `sourceB`. The result adds `baselineSelection` (`baseline` and `reason`). With no such
+  application the call fails with `no-baseline-found`, and `diagnose_run` analyzes the run
+  alone. `sourceA` and `baselineRunId` must be left out.
 - `redact`: `boolean` (default `false`), pseudonymizes any app id, host name
   or user name embedded in free text (stage names and similar) in the
   response: see [the MCP tools reference](../mcp-tools.md) and [What `--redact` covers](../getting-started/ci-and-automation.md#what-redact-covers)
