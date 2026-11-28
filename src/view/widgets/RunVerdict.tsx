@@ -84,12 +84,12 @@ export function NextStepItem({
   const line = useLine(layout.lineKey);
   const evidenceId = `next-step-${index}-evidence`;
   const { measured, fix } = recommendationParts(step.recommendation);
-  const surfaces = remediationSurfaces(finding.remediation);
   const savings = savingsOf(interpretation, finding);
   const impact = savings?.figure ?? null;
   const meaning = savings?.meaning ?? null;
   const titleId = `next-step-${index}-title`;
   const advanced = useWidgetDensity() === 'advanced';
+  const advancedSurfaces = advanced ? remediationSurfaces(finding.remediation) : [];
   const codeShown = useStepCodesShown();
   const provenance = advanced ? (savings?.provenance ?? null) : null;
   // Same rule every widget uses: only a marker other than high is shown.
@@ -141,15 +141,16 @@ export function NextStepItem({
           <span className="font-semibold text-foreground">What to try: </span>
           {fix}
         </p>
-        {surfaces.length > 0 ? (
-          <p className="text-xs text-muted-foreground" data-testid="next-step-surfaces">
-            <span className="font-medium text-foreground">Applies to: </span>
-            {surfaces.join(', ')}
-          </p>
-        ) : null}
-        {provenance || confidence ? (
-          // Advanced view: how far to trust the step's number and the finding.
+        {advancedSurfaces.length > 0 || provenance || confidence ? (
+          // Advanced view: where the fix applies, then how far to trust the step's number and the finding.
           <p className="text-xs text-muted-foreground" data-testid="next-step-provenance">
+            {advancedSurfaces.length > 0 ? (
+              <>
+                <span className="font-medium text-foreground">Applies to: </span>
+                {advancedSurfaces.join(', ')}
+                {provenance || confidence ? ' · ' : ''}
+              </>
+            ) : null}
             {provenance ? (
               <>
                 <span className="font-medium text-foreground">Estimate: </span>

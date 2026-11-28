@@ -432,6 +432,26 @@ describe('StageDetailDialog reads like a verdict step', () => {
     expect(steps[0]).toHaveTextContent('Fix task skewWhat to try: Rebalance partitioning.');
   });
 
+  it('lists the surfaces of the fix in the Advanced view only, and none when the finding has no remediation', async () => {
+    const user = userEvent.setup();
+    const withFix = { ...skew, remediation: [{ kind: 'conf', surface: 'infra', key: 'spark.executor.memory', direction: 'increase', suggested: null }, { kind: 'code', surface: 'code', hint: 'salt the key' }] } as Finding;
+    store.getState().setWidgetDensity('advanced');
+    renderHarness(withRun(), vi.fn(async () => TASK_DATA), [straggler, withFix]);
+    await user.click(screen.getByRole('button', { name: 'open stage 1' }));
+    const steps = within(await screen.findByRole('dialog')).getAllByTestId('stage-finding');
+    expect(steps[0]).toHaveTextContent('Applies to: infra, code');
+    expect(steps[1]).not.toHaveTextContent('Applies to');
+    store.getState().setWidgetDensity('basic');
+  });
+
+  it('shows no Applies to line in the Basic view', async () => {
+    const user = userEvent.setup();
+    const withFix = { ...skew, remediation: [{ kind: 'code', surface: 'code', hint: 'salt the key' }] } as Finding;
+    renderHarness(withRun(), vi.fn(async () => TASK_DATA), [withFix]);
+    await user.click(screen.getByRole('button', { name: 'open stage 1' }));
+    expect(await screen.findByRole('dialog')).not.toHaveTextContent('Applies to');
+  });
+
   it('orders finding types the way the run verdict ranks them: a quantified warning leads an unquantified critical', async () => {
     const user = userEvent.setup();
     const quantifiedWarning = { ...skew, impactBand: 'warning' } as Finding;

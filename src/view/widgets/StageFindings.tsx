@@ -2,6 +2,7 @@ import { ArrowRight } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { useWidgetDensity } from '@/store/store';
 import { findingActionLabel, recommendationParts, remediationSurfaces, formatDuration, IMPACT_BAND_ORDER } from '@sparkforensics/core/view-model';
 import { TagBadge } from '@/view/ImpactBadge';
 import { findingById, savingsOf, useInterpretation } from '@/view/interpretation';
@@ -62,6 +63,7 @@ function RecommendationRow({
   className?: string;
 }) {
   const { measured, fix } = recommendationParts(rec);
+  const advanced = useWidgetDensity() === 'advanced';
   return (
     <div className={cn('space-y-para text-sm', className)}>
       {measured ? <p className="max-w-full leading-normal break-words"><span className="font-medium">What's happening: </span>{measured}</p> : null}
@@ -69,7 +71,7 @@ function RecommendationRow({
         <span className="font-medium">What to try: </span>
         {fix}
       </p>
-      {surfaces.length > 0 ? <p className="text-xs text-muted-foreground">Applies to: {surfaces.join(', ')}</p> : null}
+      {advanced && surfaces.length > 0 ? <p className="text-xs text-muted-foreground">Applies to: {surfaces.join(', ')}</p> : null}
       {extended ? <p className="text-xs text-muted-foreground">{extended}</p> : null}
       {showImpactEstimate ? <ImpactEstimate finding={finding} /> : null}
     </div>

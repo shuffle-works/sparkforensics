@@ -101,18 +101,24 @@ describe('RunVerdict', () => {
     expect(step).toHaveTextContent("What's happening: Task duration ratio (P95/median) is 29.8×What to try: salt the key.");
   });
 
-  it('lists the surfaces the finding\'s fix touches under What to try, and nothing when it names no change', () => {
-    renderVerdict([{
+  it('lists the surfaces the finding\'s fix touches in the Advanced view, and nothing in Basic or when it names no change', () => {
+    const withFix = {
       ...timed('skew', 7, 2_400),
       remediation: [
         { kind: 'code', surface: 'code', hint: 'salt the key' },
         { kind: 'conf', surface: 'infra', key: 'spark.executor.memory', direction: 'increase', suggested: null },
       ],
-    }]);
-    expect(screen.getByTestId('next-step-surfaces')).toHaveTextContent('Applies to: infra, code');
+    } as unknown as Finding;
+    renderVerdict([withFix]);
+    expect(screen.getByTestId('next-step')).not.toHaveTextContent('Applies to');
+    cleanup();
+    store.getState().setWidgetDensity('advanced');
+    renderVerdict([withFix]);
+    expect(screen.getByTestId('next-step-provenance')).toHaveTextContent('Applies to: infra, code');
     cleanup();
     renderVerdict([timed('skew', 7, 2_400)]);
-    expect(screen.queryByTestId('next-step-surfaces')).toBeNull();
+    expect(screen.getByTestId('next-step')).not.toHaveTextContent('Applies to');
+    store.getState().setWidgetDensity('basic');
   });
 
   it('routes a step to its evidence and opens the stage from its own control', async () => {

@@ -124,7 +124,7 @@ and no change to the job.
   executor count, such as `spark.executor.memory`), `"data"` (the layout or statistics of the
   tables the job reads) or `"code"` (the job's own code). A `conf` entry is `config` or `infra`,
   and a `code` entry is `code` or `data`. The Markdown report lists a finding's surfaces on a
-  `fix applies to` line, and the dashboard shows them as `Applies to`.
+  `fix applies to` line, and the Advanced view of the dashboard shows them as `Applies to`.
 - `direction` is `"increase"` or `"decrease"` (move the current value that
   way) or `"set"` (take the `suggested` value, for a switch or a class name).
 - Entries apply together unless the `recommendation` words them as
