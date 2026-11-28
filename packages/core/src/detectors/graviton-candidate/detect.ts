@@ -1,6 +1,7 @@
 import { noWasteModel } from '../../impact-model.ts';
 import type { Finding, FindingOf } from '../../types.ts';
 import type { PlatformId, RunPlatform } from '../../run-platform.ts';
+import { platformReleaseLabel } from '../presentation-shared.ts';
 import { defineAppDetector } from '../define.ts';
 import type { TextFinding } from '../finding-bases.ts';
 import type { AllKeys } from '../../finding-types.ts';
@@ -14,8 +15,6 @@ export interface GravitonCandidateEvidence {
 
 // valueText is the driver's CPU architecture, always 'x86_64' here.
 export interface GravitonCandidateFinding extends TextFinding<'gravitonCandidate'>, GravitonCandidateEvidence {}
-
-const PLATFORM_NAMES: Record<PlatformId, string> = { emr: 'Amazon EMR', databricks: 'Databricks on AWS' };
 
 // The first release from which the vendor documents Arm (Graviton) instances for a run like this one.
 // EMR: m6g from emr-5.30.0, emr-6.1.0 and emr-7.0.0 (EMR supported instance types). Databricks: the
@@ -34,14 +33,13 @@ export const gravitonCandidateDetector = defineAppDetector({
   detect(ctx): Finding | null {
     const platform = ctx.app?.platform;
     if (platform == null || platform.arch !== 'x86_64' || platform.gpu || !armSupported(platform)) return null;
-    const name = PLATFORM_NAMES[platform.id];
     return {
       type: 'gravitonCandidate', stageId: null, impactBand: 'info',
       platform: platform.id, runtime: platform.runtime,
       metric: 'cpuArchitecture', valueText: platform.arch,
       confidence: 'low',
       validationRequired: 'The log records the driver architecture and the platform release, not the instance types, the job\'s native libraries or whether this workload gains from Arm. Run the job on an Arm cluster and compare runtime and cost before switching.',
-      recommendation: `The driver ran on x86_64 on ${name} ${platform.runtime}. This release supports Arm (Graviton) instances, which AWS states give better price-to-performance than comparable x86_64 types. Try an Arm instance type of the same size, after checking that the job's native libraries ship arm64 builds.`,
+      recommendation: `The driver ran on x86_64 on ${platformReleaseLabel(platform.id, platform.runtime)}. This release supports Arm (Graviton) instances, which AWS states give better price-to-performance than comparable x86_64 types. Try an Arm instance type of the same size, after checking that the job's native libraries ship arm64 builds.`,
     };
   },
   estimate: noWasteModel,

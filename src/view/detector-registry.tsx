@@ -13,6 +13,7 @@ import { duplicatePlanSubtreeModel } from '@/view/widgets/DuplicatePlanSubtree.r
 import { executorUtilizationModel } from '@/view/widgets/ExecutorUtilization.rows';
 import { gcModel } from '@/view/widgets/GcPressure.rows';
 import { gravitonCandidateModel } from '@/view/widgets/GravitonCandidate.rows';
+import { unsupportedRuntimeModel } from '@/view/widgets/UnsupportedRuntime.rows';
 import { incompleteRunModel } from '@/view/widgets/IncompleteRun.rows';
 import { jobFailuresModel } from '@/view/widgets/JobFailures.rows';
 import { joinKeyCastModel } from '@/view/widgets/JoinKeyCast.rows';
@@ -99,6 +100,7 @@ const CoreUsageArea = lazyWidget('CoreUsageArea', () => import('./widgets/CoreUs
 const AutoscalingChurn = lazyWidget('AutoscalingChurn', () => import('./widgets/AutoscalingChurn'));
 const IncompleteRun = lazyWidget('IncompleteRun', () => import('./widgets/IncompleteRun'));
 const GravitonCandidate = lazyWidget('GravitonCandidate', () => import('./widgets/GravitonCandidate'));
+const UnsupportedRuntime = lazyWidget('UnsupportedRuntime', () => import('./widgets/UnsupportedRuntime'));
 
 /** Starts loading every widget chunk, so a dashboard opened after a parse shows its widgets without
  * a Suspense fallback (see `warmLazy`). */
@@ -212,6 +214,7 @@ const ENTRIES = {
   underBroadcast: { component: UnderBroadcast, widgetId: 'under-broadcast', routeable: true, model: underBroadcastModel },
   overBroadcast: { component: OverBroadcast, widgetId: 'over-broadcast', routeable: true, model: overBroadcastModel },
   gravitonCandidate: { component: GravitonCandidate, widgetId: 'graviton-candidate', routeable: true, model: gravitonCandidateModel },
+  unsupportedRuntime: { component: UnsupportedRuntime, widgetId: 'unsupported-runtime', routeable: true, model: unsupportedRuntimeModel },
 } satisfies { [T in FindingType]: RegistryEntryOf<T> };
 
 export const REGISTRY = Object.fromEntries(

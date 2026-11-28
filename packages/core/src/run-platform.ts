@@ -41,7 +41,7 @@ function emrPlatform(spark: Props, system: Props): RunPlatform | null {
   return { id: 'emr', arch, runtime: label!, major: Number(match[1]), minor: Number(match[2]), gpu, ml: false };
 }
 
-function databricksPlatform(spark: Props): RunPlatform | null {
+function databricksPlatform(spark: Props, system: Props): RunPlatform | null {
   // Databricks on Azure and GCP name no Arm option here, so only an AWS provider is recognized.
   if (spark['spark.databricks.clusterUsageTags.cloudProvider'] !== 'AWS') return null;
   const match = DATABRICKS_RUNTIME.exec(spark['spark.databricks.clusterUsageTags.sparkVersion'] ?? '');
@@ -49,7 +49,7 @@ function databricksPlatform(spark: Props): RunPlatform | null {
   const flags = match[3]!.split('-');
   return {
     id: 'databricks',
-    arch: flags.includes('aarch64') ? 'aarch64' : 'x86_64',
+    arch: archOf(system['os.arch']) ?? (flags.includes('aarch64') ? 'aarch64' : 'x86_64'),
     runtime: `${match[1]}.${match[2]}`,
     major: Number(match[1]), minor: Number(match[2]),
     gpu: flags.includes('gpu'), ml: flags.includes('ml'),
@@ -58,5 +58,5 @@ function databricksPlatform(spark: Props): RunPlatform | null {
 
 /** The platform the logged Spark and system properties identify, or null when they identify none. */
 export function identifyRunPlatform(sparkProperties: Props, systemProperties: Props): RunPlatform | null {
-  return emrPlatform(sparkProperties, systemProperties) ?? databricksPlatform(sparkProperties);
+  return emrPlatform(sparkProperties, systemProperties) ?? databricksPlatform(sparkProperties, systemProperties);
 }

@@ -69,7 +69,7 @@ build config needs a `.changeset/*.md` (`scripts/check-changeset.sh`,
   affected stage, never just the worst. Tags: `SKEW`, `SHFL`, `SPILL`, `GC`,
   `COLD`, `UTIL`, `MEM`, `FAIL`, `JOBS`, `CFG`, `PLAN`, `SFAIL`, `PART`,
   `SLOW`, `SHAPE`, `CACHE`, `CSTOR`, `STRAG`, `RETRY`, `SPEC`, `TINY`,
-  `LOCAL`, `CHRN`, `HOST`, `INCMP`, `ARCH` (`packages/core/test/tag-vocabulary.test.js`
+  `LOCAL`, `CHRN`, `HOST`, `INCMP`, `ARCH`, `EOS` (`packages/core/test/tag-vocabulary.test.js`
   checks this list). Every widget self-wraps in `WidgetCard`, which owns the
   `<h3>` title.
 - UI copy stays domain-agnostic: no company, industry or dataset references in

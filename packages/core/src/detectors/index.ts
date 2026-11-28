@@ -71,6 +71,8 @@ import * as joinKeyCast from './join-key-cast/detect.ts';
 export type { JoinKeyCastEvidence, JoinKeyCastFinding } from './join-key-cast/detect.ts';
 import * as gravitonCandidate from './graviton-candidate/detect.ts';
 export type { GravitonCandidateEvidence, GravitonCandidateFinding } from './graviton-candidate/detect.ts';
+import * as unsupportedRuntime from './unsupported-runtime/detect.ts';
+export type { UnsupportedRuntimeEvidence, UnsupportedRuntimeFinding } from './unsupported-runtime/detect.ts';
 
 export default [
   skew,
@@ -107,4 +109,5 @@ export default [
   unprunedScan,
   joinKeyCast,
   gravitonCandidate,
+  unsupportedRuntime,
 ] as const;

@@ -29,7 +29,7 @@ export const ALLOWED_EXPORT_CORE_MODULES = [
     'incomplete-run', 'job-failure-rate', 'join-key-cast', 'memory-utilization', 'merge-rewrite',
     'nested-loop-join', 'partition-sizing', 'python-udf', 'retry-waste', 'right-sizing', 'shuffle',
     'skew', 'slow-host', 'small-files', 'speculation-waste', 'spill', 'stage-failed', 'stage-shape',
-    'stage-slowness', 'straggler', 'tiny-task', 'unpruned-scan', 'utilization',
+    'stage-slowness', 'straggler', 'tiny-task', 'unpruned-scan', 'unsupported-runtime', 'utilization',
   ].map((folder) => `packages/core/src/detectors/${folder}/presentation.ts`),
   'packages/core/src/vendor/fflate.js',
 ];

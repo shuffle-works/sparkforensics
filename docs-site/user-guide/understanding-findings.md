@@ -7,7 +7,7 @@ which several tags (`PLAN`, `UTIL`) cover more than one of.
 
 Each tag links to the matching section of the Spark
 [tuning reference](https://shuffle-works.github.io/spark-tuning-reference/), opened in an in-app **Reference**
-panel next to the board. `INCMP` has no reference section, so its tag opens
+panel next to the board. `INCMP`, `ARCH` and `EOS` have no reference section, so their tags open
 this page instead. Turn on [Advanced view](./getting-started/reading-the-dashboard.md#advanced-view)
 to also see a finding's confidence when it is below high (the
 [glossary](./getting-started.md#glossary) says what confidence means; "self-flags a
@@ -460,6 +460,36 @@ cluster and compare runtime and cost before switching. On Amazon EMR the
 finding needs release 5.30, 6.1 or 7.0 and later. On Databricks it needs
 Runtime 15.2 and later, or 15.4 for a machine-learning runtime, because
 earlier runtimes lack Arm support for Python UDFs.
+
+On Databricks the architecture comes from the driver's `os.arch` system
+property, or from an `aarch64` token in the runtime string when the log
+has no `os.arch`.
+
+### `EOS`: Unsupported runtime {#eos}
+
+The run started on or after the date its platform release left vendor
+support, so the release gets no fixes or security patches. The platform is
+identified the same way as for `ARCH`. The finding shows the release and
+the date support ended. Move the job to a supported release and compare
+its runtime and output before switching.
+
+The dates are a table copied from the vendors' lifecycle pages, not
+fetched at run time: for Amazon EMR, the "End of support start date"
+column of the
+[EMR support lifecycle](https://docs.aws.amazon.com/emr/latest/ReleaseGuide/emr-standard-support.html);
+for Databricks, the end-of-support dates on the
+[Databricks Runtime release notes](https://docs.databricks.com/aws/en/release-notes/runtime/)
+and the
+[end-of-support releases](https://docs.databricks.com/aws/en/release-notes/runtime/eos)
+pages. A release the table does not list is never flagged. That covers
+Databricks Runtime 10.4 LTS and earlier, whose pages give no date, and any
+release newer than the table.
+
+There is no table-format finding for Iceberg or Delta. The log can show
+that a session loaded the Iceberg or Delta extensions, but the vendor
+guidance for these formats on EMR and Databricks is about table
+properties and catalog state, which the event log does not record, so no
+recommendation could be proven to apply to a run.
 
 ## Configuration scope
 

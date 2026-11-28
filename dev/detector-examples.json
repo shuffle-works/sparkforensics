@@ -271,6 +271,14 @@
       "type": "unprunedScan"
     }
   },
+  "unsupportedRuntime": {
+    "source": "synthetic",
+    "log": "databricks-unsupported-runtime.ndjson",
+    "finding": {
+      "id": "d07771d3",
+      "type": "unsupportedRuntime"
+    }
+  },
   "utilization": {
     "source": "corpus",
     "log": "external-application_1578436911597_0052.ndjson",

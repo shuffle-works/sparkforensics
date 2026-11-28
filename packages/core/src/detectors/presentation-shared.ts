@@ -1,5 +1,11 @@
 // Helpers the presentation rows share. HTML-export safe: no import of detector code.
 import type { AqeSkewCase, Remediation, SkewOrigin } from '../finding-types.ts';
+import type { PlatformId } from '../run-platform.ts';
+
+/** A platform release as its vendor names it: "Amazon EMR emr-6.13.0", "Databricks Runtime 15.4 on AWS". */
+export function platformReleaseLabel(platform: PlatformId, runtime: string): string {
+  return platform === 'emr' ? `Amazon EMR ${runtime}` : `Databricks Runtime ${runtime} on AWS`;
+}
 
 /** A share threshold as captions and caveats state it: 0.005 -> "0.5%", never float noise like 7.000000000000001%. */
 export const shareLabel = (share: number): string => `${Math.round(share * 1e6) / 1e4}%`;

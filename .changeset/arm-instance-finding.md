@@ -6,4 +6,9 @@
 "sparkforensics": minor
 ---
 
-Add the `gravitonCandidate` finding (tag `ARCH`). When the log identifies Amazon EMR (the `EMR_RELEASE_LABEL` system property) or Databricks on AWS (`spark.databricks.clusterUsageTags.*`) and the driver ran on x86_64 on a release that supports Arm instances, the run reports an informational, low-confidence finding that names the platform release and suggests trying Arm instances. GPU runs and releases without Arm support stay silent, and so do logs that identify no platform. The parser reads the platform from the environment update's system properties and keeps only the platform, its release and the architecture.
+Add two platform findings that fire only when the log identifies Amazon EMR (the `EMR_RELEASE_LABEL` system property) or Databricks on AWS (`spark.databricks.clusterUsageTags.*`). Logs that identify no platform stay silent.
+
+- `gravitonCandidate` (tag `ARCH`): the driver ran on x86_64 on a release that supports Arm instances. It is informational and low confidence, and GPU runs and releases without Arm support stay silent. The architecture comes from the `os.arch` system property, and on Databricks from the runtime string only when `os.arch` is missing.
+- `unsupportedRuntime` (tag `EOS`): the run started on or after the date its release left vendor support. The dates are a table copied from the EMR support lifecycle page and the Databricks Runtime end-of-support pages, with no network call. Releases the table does not list stay silent.
+
+There is no table-format finding for Iceberg or Delta: the vendor guidance for them concerns table properties and catalog state, which the event log does not record. The parser reads the platform from the environment update's system properties and keeps only the platform, its release and the architecture.

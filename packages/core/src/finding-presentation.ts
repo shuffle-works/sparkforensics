@@ -112,7 +112,7 @@ export const METRICS = {
   persistedRdds: 'count', rightSizedCores: 'count', executionReuse: 'count',
   outputRows: 'count', rewrittenRows: 'count', filesKept: 'count',
   // no magnitude
-  stageFailureReason: 'text', applicationEnd: 'text', config: 'text', cpuArchitecture: 'text',
+  stageFailureReason: 'text', applicationEnd: 'text', config: 'text', cpuArchitecture: 'text', supportEnded: 'text',
   memoryBand: 'none',
 } as const satisfies Record<string, MetricUnit>;
 
@@ -147,4 +147,4 @@ export const SPILL_CLASS_SHORT: Record<keyof typeof SPILL_CLASS_TITLE, string> =
   skew: 'skew', volume: 'vol', unclassified: '?',
 };
 
-export { shareLabel, FAILURE_FIX } from './detectors/presentation-shared.ts';
+export { shareLabel, FAILURE_FIX, platformReleaseLabel } from './detectors/presentation-shared.ts';
