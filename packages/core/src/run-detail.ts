@@ -172,6 +172,8 @@ export function sqlPlanDetail(model: AppModel, executionId: number, maxNodes = D
   return {
     executionId, description: exec.description == null ? null : clip(exec.description, MAX_TEXT_CHARS),
     startTime: exec.startTime ?? null, endTime: exec.endTime ?? null,
+    // A SQL execution's own clock, not the application's.
+    // ast-grep-ignore: no-app-timing-outside-run-timing
     durationMs: exec.startTime != null && exec.endTime != null ? exec.endTime - exec.startTime : null,
     stageIds: stageIdsForSqlExec(executionId, model.stages), hadAdaptiveUpdate: exec.hadAdaptiveUpdate === true,
     planAvailable: planTree !== null,
