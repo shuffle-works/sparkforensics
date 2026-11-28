@@ -4,9 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createMcpServer, MCP_TOOL_NAMES } from '../src/mcp-server-factory.js';
 import { mcpToolEntries } from '../src/mcp-tool-table.ts';
+import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 
+const sqlLog = fileURLToPath(new URL('./fixtures/aqe-skew-spark-4.0.ndjson', import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), 'sparkforensics-mcp-table-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -99,6 +101,9 @@ describe('MCP tool table', () => {
     expect(budgets).not.toHaveProperty('runId');
     await call('evaluate_budgets', { runId: compared.baselineRunId, runIdB: compared.candidateRunId, maxRegressionPct: 50 });
     await call('get_finding_evidence', { runId: diagnosis.runId, findingId });
+    await call('get_stage', { runId: diagnosis.runId, stageId: 1 });
+    await call('get_failed_tasks', { runId: diagnosis.runId, stageId: 1 });
+    await call('get_sql_plan', { source: { path: sqlLog }, executionId: 0, maxNodes: 3 });
     await call('get_finding_documentation', { type: 'skew' });
     await call('list_detectors', {});
     await call('get_reference_doc', { anchor: '#joins' });
