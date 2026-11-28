@@ -14,5 +14,5 @@ function Row({ row: { finding } }: FindingRowProps<UnsupportedRuntimeRow>) {
   );
 }
 
-/** The run's platform release had passed its vendor's published end-of-support date. */
+/** The run's platform release had passed its vendor's end-of-support date, or the date its vendor page confirmed end of life. */
 export const UnsupportedRuntime = defineFindingWidget(unsupportedRuntimeModel, { Row });
