@@ -28,7 +28,7 @@ const {
   compileNormalizePatterns, MAX_NORMALIZE_PATTERN_LENGTH, MAX_NORMALIZE_PATTERNS, compileConfIgnorePatterns,
   buildHtmlExportData, encodeRunPayload, runPayloadScript, loadThresholdOverrides,
   parseRegressionBudgetFlag, loadBudgetsFile, combineRegressionBudgets, parseStageRegressionBudgetFlag, parseStageQualities,
-  parseNonNegativeNumber, parseStageId, parseImpactBands, parseFindingTypes, parseFailOnIntroduced,
+  parseNonNegativeNumber, parseStageId, parseImpactBands, parseFindingTypes, parseFailOnIntroduced, parseConfigPatchPlatform,
   tunedDetectors, runOutputBlocks, buildEffectiveConf, CLI_SUBCOMMANDS, subcommandUsageLines,
   CLI_ENVELOPE_SCHEMA_VERSION, cliEnvelope, cliRunReport,
 } = /** @type {typeof import('../../core/src/node.ts')} */ (core);
@@ -39,6 +39,7 @@ const {
 /** @typedef {import('../../core/src/comparability.ts').CaveatThresholds} CaveatThresholds */
 /** @typedef {import('../../core/src/detectors.ts').ThresholdOverrides} ThresholdOverrides */
 /** @typedef {import('../../core/src/evidence-report.ts').FindingsFilter} FindingsFilter */
+/** @typedef {import('../../core/src/config-patch-format.ts').ConfigPatchPlatform} ConfigPatchPlatform */
 /** @typedef {Awaited<ReturnType<typeof collectRun>>} CollectedRun */
 /** @typedef {{ name: string, load: () => Promise<CollectedRun> }} Candidate */
 /** @typedef {Error & { code?: string, exitCode?: number }} CaughtError */
@@ -183,6 +184,13 @@ Options:
                                     tuned detector produces are marked and their impact estimates
                                     flagged as uncalibrated. Applies to --baseline too; the
                                     --export-html dashboard keeps the default thresholds.
+  --config-patch <platform>         Add the Spark properties the remediations set, as a patch you can
+                                    copy: report.configPatch.rendered.text in the JSON, a "Config
+                                    patch" section in --format md. platform is spark-submit (--conf
+                                    flags), glue (job arguments JSON) or emr-serverless
+                                    (configurationOverrides JSON). configPatch.properties lists the
+                                    properties for any platform. Nothing is applied. An unknown
+                                    platform is a usage error.
   --conf-keys <key[,key]>           Narrow the JSON output's effectiveConf to these Spark
                                     properties. Keys the log does not contain are listed as absent.
   --conf-redact-regex <pattern>     Also withhold the value of any Spark property whose key or
@@ -254,6 +262,7 @@ function parseCliArgs(argv) {
       'task-count-change-pct': { type: 'string' },
       'conf-keys': { type: 'string' },
       'conf-redact-regex': { type: 'string' },
+      'config-patch': { type: 'string' },
       help: { type: 'boolean' },
     },
   });
@@ -375,11 +384,11 @@ const redactedFailure = (role, exitCode) => `${role} could not be ${exitCode ===
  *   thresholds: ThresholdOverrides | undefined, findingsFilter: FindingsFilter, redact: boolean | undefined,
  *   outPath: string | undefined, confKeys: string[] | undefined, confRedactRegex: string | undefined,
  *   normalizePath: string[] | undefined, ignoreConf: string[] | undefined, noiseBand: number | undefined,
- *   caveatThresholds: Partial<CaveatThresholds>,
+ *   caveatThresholds: Partial<CaveatThresholds>, configPatchPlatform: ConfigPatchPlatform | undefined,
  * }} options
  */
 async function runMultiLog({
-  candidates, loadBaseline, budgets, thresholds, findingsFilter, redact, outPath, confKeys, confRedactRegex, normalizePath, ignoreConf, noiseBand, caveatThresholds,
+  candidates, loadBaseline, budgets, thresholds, findingsFilter, redact, outPath, confKeys, confRedactRegex, normalizePath, ignoreConf, noiseBand, caveatThresholds, configPatchPlatform,
 }) {
   let baselineRun;
   try {
@@ -410,7 +419,7 @@ async function runMultiLog({
         { label: 'candidate', ...candidateRun },
         { redact, normalizePath, ignoreConf, confRedactRegex, noiseBand, caveatThresholds, generator: generatorInfo() },
       );
-      const { json, notesHidden } = buildEvidenceReport(appModel, { redact, findingsFilter, markdown: false, thresholds });
+      const { json, notesHidden } = buildEvidenceReport(appModel, { redact, findingsFilter, markdown: false, thresholds, configPatchPlatform });
       const { results, violated, inconclusive } = evaluateBudgets({ appModel, catalog: comparedFindings(candidateRun), budgets, comparison, thresholds });
       for (const r of results) {
         if (r.status !== 'pass') process.stderr.write(`${log}: [${r.status === 'violation' ? 'violation' : 'inconclusive'}] ${r.name}: ${r.detail}\n`);
@@ -682,10 +691,13 @@ async function runCli(argv, { fetchImpl } = {}) {
   let impactBand;
   let type;
   let stageId;
+  /** @type {ConfigPatchPlatform | undefined} */
+  let configPatchPlatform;
   try {
     if (values.impact !== undefined) impactBand = parseImpactBands(values.impact, '--impact');
     if (values.type !== undefined) type = parseFindingTypes(values.type, '--type');
     if (values.stage !== undefined) stageId = parseStageId(values.stage, '--stage');
+    if (values['config-patch'] !== undefined) configPatchPlatform = parseConfigPatchPlatform(values['config-patch'], '--config-patch');
   } catch (e) {
     return bail(`${asCaught(e).message}\n${USAGE}`, 2);
   }
@@ -801,7 +813,7 @@ async function runCli(argv, { fetchImpl } = {}) {
     return runMultiLog({
       candidates, loadBaseline, budgets, thresholds,
       findingsFilter, redact: values.redact, outPath: values.out,
-      confKeys, confRedactRegex: values['conf-redact-regex'], normalizePath, ignoreConf, noiseBand, caveatThresholds,
+      confKeys, confRedactRegex: values['conf-redact-regex'], normalizePath, ignoreConf, noiseBand, caveatThresholds, configPatchPlatform,
     });
   }
 
@@ -884,7 +896,7 @@ async function runCli(argv, { fetchImpl } = {}) {
   }
 
   const { markdown, json, notesHidden } = buildEvidenceReport(appModel, {
-    redact: values.redact, findingsFilter, markdown: values.format === 'md', thresholds,
+    redact: values.redact, findingsFilter, markdown: values.format === 'md', thresholds, configPatchPlatform,
   });
   const { results, violated, inconclusive } = evaluateBudgets({ appModel, catalog: comparedFindings(run), budgets, comparison, thresholds });
   let output;

@@ -9,7 +9,7 @@ export { collectRunPair } from './cli/collect-run-pair.ts';
 export { evaluateBudgets, regressionPairingError } from './cli/budgets.ts';
 export { runDetectorsCommand } from './cli/detectors-command.ts';
 export { CLI_SUBCOMMANDS, subcommandUsageLines, type CliSubcommand } from './cli/subcommands.ts';
-export { parseNonNegativeNumber, parseStageId, parseImpactBands, parseFindingTypes, parseFailOnIntroduced } from './cli/flag-values.ts';
+export { parseNonNegativeNumber, parseStageId, parseImpactBands, parseFindingTypes, parseFailOnIntroduced, parseConfigPatchPlatform } from './cli/flag-values.ts';
 export {
   parseRegressionBudgetFlag, loadBudgetsFile, combineRegressionBudgets, parseStageRegressionBudgetFlag, parseStageQualities,
 } from './cli/regression-budgets.ts';

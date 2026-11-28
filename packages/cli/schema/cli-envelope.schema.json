@@ -38,7 +38,7 @@
       "type": "object",
       "required": [
         "schemaVersion", "summary", "verdict", "evidenceAvailability", "detectors", "findings",
-        "writeTargets", "recommendations", "cleanChecks", "notRunChecks", "notesHidden",
+        "writeTargets", "recommendations", "configPatch", "cleanChecks", "notRunChecks", "notesHidden",
         "app", "metrics", "effectiveConf"
       ],
       "properties": {
@@ -50,6 +50,7 @@
         "findings": { "type": "array", "items": { "type": "object" } },
         "writeTargets": { "type": "object" },
         "recommendations": { "type": "array" },
+        "configPatch": { "type": "object" },
         "cleanChecks": { "type": "array" },
         "notRunChecks": { "type": "array" },
         "notesHidden": { "type": "integer", "minimum": 0 },

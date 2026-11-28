@@ -386,7 +386,7 @@ describe('diagnoseRun / getFindingEvidence', () => {
       const { runId } = await resolveOrCreateRun({ source: { path } });
       const result = diagnoseRun(runId, include === undefined ? undefined : { include });
       expect(Object.keys(result).sort()).toEqual(
-        ['app', 'cleanChecks', 'effectiveConf', 'findings', 'findingsOmitted', 'metrics', 'notRunChecks', 'notesHidden', 'recommendations', 'runComplete', 'runId', 'verdict', 'view', 'writeTargets'].sort(),
+        ['app', 'cleanChecks', 'configPatch', 'effectiveConf', 'findings', 'findingsOmitted', 'metrics', 'notRunChecks', 'notesHidden', 'recommendations', 'runComplete', 'runId', 'verdict', 'view', 'writeTargets'].sort(),
       );
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -574,6 +574,22 @@ describe('diagnoseRun / getFindingEvidence', () => {
         expect(present(narrowed.effectiveConf).values).toEqual({ 'spark.executor.memory': '4g' });
         const included = diagnoseRun(runId, { view: 'compact', include: ['effectiveConf'], confKeys: ['spark.executor.memory'] });
         expect(included.effectiveConf).toEqual(narrowed.effectiveConf);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it('adds configPatch.rendered only when a platform is named', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'sparkforensics-mcp-'));
+      try {
+        const path = join(dir, 'eventlog');
+        writeFileSync(path, [
+          '{"Event":"SparkListenerApplicationStart","App ID":"app-patch","App Name":"t","Timestamp":0}',
+          '{"Event":"SparkListenerApplicationEnd","Timestamp":10}',
+        ].join('\n') + '\n');
+        const { runId } = await resolveOrCreateRun({ source: { path } });
+        expect(diagnoseRun(runId, { view: 'compact' }).configPatch).not.toHaveProperty('rendered');
+        expect(diagnoseRun(runId, { view: 'compact', configPatchPlatform: 'glue' }).configPatch.rendered).toEqual({ platform: 'glue', text: '', skipped: [] });
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }

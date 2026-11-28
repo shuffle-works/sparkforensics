@@ -221,6 +221,13 @@ describe.skipIf(!CORPUS_BASELINE)('CLI, MCP and dashboard parity on public corpu
       expect(diffSurfaces(cli, viaMcp, RUN_REPORT_ALLOWED)).toEqual([]);
     });
 
+    it.each(['spark-submit', 'glue', 'emr-serverless'])('renders the same %s config patch through the CLI and diagnose_run', async (platform) => {
+      const cli = await cliRun([candidate, '--format', 'json', '--config-patch', platform]);
+      const viaMcp = await mcpCall('diagnose_run', { source: { path: candidate }, configPatchPlatform: platform });
+      expect(cli.configPatch.rendered?.platform).toBe(platform);
+      expect(viaMcp.configPatch).toEqual(cli.configPatch);
+    });
+
     it('reports the run summary figures the CLI report states', async () => {
       const cli = await cliRun([candidate, '--format', 'json']);
       const summary = await mcpCall('get_run_summary', { source: { path: candidate } });

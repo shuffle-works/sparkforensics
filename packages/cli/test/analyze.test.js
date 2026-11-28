@@ -14,6 +14,7 @@ import { denyNetwork } from '../../../tests/helpers/deny-network.js';
 import { shsZipFetch, historyServerZip } from '../../../tests/helpers/shs-fixtures.js';
 import { packAndInstall, installedPackageNames } from '../../../tests/helpers/pack-and-install.js';
 import { parseEnvelope, parseRun, parseNdjsonLines } from './envelope-helpers.js';
+import { corpusLog } from '../../core/test/corpus-log.js';
 
 // Regression coverage for the published `sparkforensics-analyze` bin, not just
 // in-process `main()`: packs the real packages/cli tarball (running prepack ->
@@ -1179,6 +1180,37 @@ describe('sparkforensics-analyze metrics and effectiveConf blocks', () => {
     expect(emptyKeys.status).toBe(2);
     expect(emptyKeys.stderr).toContain('--conf-keys needs at least one property name.');
     expect(emptyKeys.stdout).toBe('');
+  });
+
+  it('exits 2 on an unknown --config-patch platform', async () => {
+    const result = await runMainInProcess(['missing-eventlog', '--config-patch', 'databricks']);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('--config-patch: unknown platform "databricks"');
+    expect(result.stdout).toBe('');
+  });
+
+  describe.skipIf(!corpusLog('external/external-app-20161115172038-0000.ndjson'))('--config-patch on a public corpus log', () => {
+    const log = /** @type {string} */ (corpusLog('external/external-app-20161115172038-0000.ndjson'));
+
+    it('lists the properties without a flag and renders none', () => {
+      const { configPatch } = parseRun(runCli([log]).stdout);
+      expect(configPatch.properties.length).toBeGreaterThan(0);
+      expect(configPatch.rendered).toBeUndefined();
+    });
+
+    it('adds the rendered patch for the named platform', () => {
+      const { configPatch } = parseRun(runCli([log, '--config-patch', 'emr-serverless']).stdout);
+      expect(configPatch.rendered?.platform).toBe('emr-serverless');
+      const [{ classification, properties }] = JSON.parse(configPatch.rendered?.text ?? '{}').applicationConfiguration;
+      expect(classification).toBe('spark-defaults');
+      expect(Object.keys(properties)).toEqual(configPatch.properties.map((/** @type {{ key: string }} */ p) => p.key));
+    });
+
+    it('adds a Config patch section to the Markdown report', () => {
+      const { stdout } = runCli([log, '--config-patch', 'spark-submit', '--format', 'md']);
+      expect(stdout).toContain('## Config patch (spark-submit)');
+      expect(stdout).toContain('--conf spark.');
+    });
   });
 
   it('puts both blocks under run in --baseline mode and accepts the new regression metrics', () => {

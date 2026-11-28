@@ -744,6 +744,30 @@ application's `app-N` pseudonym. A bare host name under a key that does not end 
 `hostname`, such as `spark.some.server=db01`, is left as is. Withhold such a property with
 `--conf-redact-regex` or leave it out with `--conf-keys`.
 
+## Config patch {#config-patch}
+
+`configPatch` lists the Spark properties the findings' remediations set, as one patch. It
+holds only what the detectors already computed: a conf remediation with a value. A fix that
+names a property but no value (a `decrease` with no figure) is listed in `withoutValue`, and a
+fix to the job's code or data is not in the patch. The report is read-only: the patch applies
+nothing.
+
+- `properties`: `{ key, value }` entries in finding rank order, values as strings.
+- `withoutValue`: property names a remediation raises or lowers without a computed value.
+- `conflicts`: a property two findings set to different values. The highest-ranked
+  finding's value is in `properties`; `dropped` lists the other values.
+- `rendered`: only with `--config-patch <platform>`. `text` is ready to paste, and
+  `skipped` names the properties the platform cannot take, each with its reason.
+
+| Platform | `text` |
+|---|---|
+| `spark-submit` | One `--conf key=value` flag per property, for `spark-submit` or an EMR Serverless `sparkSubmitParameters` string. |
+| `glue` | A job arguments object, `{"--conf": "k1=v1 --conf k2=v2"}`. Glue sets executor and driver memory, cores and instance count from the worker type and count, so those properties are in `skipped`, as is a value with whitespace. |
+| `emr-serverless` | `configurationOverrides` JSON: an `applicationConfiguration` list with one `spark-defaults` classification. |
+
+`--format md` adds a "Config patch" section for the platform. The MCP `diagnose_run` tool
+takes `configPatchPlatform` and returns the same block.
+
 ## What `--redact` covers {#what-redact-covers}
 
 `--redact` (and the MCP `redact` parameter) replaces identifiers with stable pseudonyms in

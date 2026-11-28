@@ -14,7 +14,7 @@ and `spark.app.name` replaced by the app id's pseudonym) is opt-in with
 (`packages/core/src/evidence-report.ts`, surfaced as `json.schemaVersion`) and has this fixed top-level key order:
 
 ```text
-schemaVersion, summary, verdict, evidenceAvailability, detectors, findings, writeTargets, recommendations, cleanChecks, notRunChecks
+schemaVersion, summary, verdict, evidenceAvailability, detectors, findings, writeTargets, recommendations, configPatch, cleanChecks, notRunChecks
 ```
 
 - `summary` is the run header: `{ app: { id, name, sparkVersion }, stageCount,
@@ -64,6 +64,11 @@ schemaVersion, summary, verdict, evidenceAvailability, detectors, findings, writ
 - `recommendations` is the impact-ranked `buildRecommendationRollup` output
   (`packages/core/src/recommendation-rollup.ts`), and `cleanChecks` lists every detector type
   that fired zero findings this run and could run: see the rollup and clean-checks paragraph below.
+- `configPatch` is `buildConfigPatch` (`packages/core/src/config-patch.ts`) over every finding. It reads
+  the `conf` remediations a detector already attached and adds no tuning. `renderConfigPatch`
+  (`config-patch-format.ts`, pure text, on the export allowlist) writes it per platform; the
+  dashboard renders it from `RunInterpretation.configPatch`, and `buildEvidenceReport` adds
+  `configPatch.rendered` when the CLI or MCP names a platform.
 - `notRunChecks` lists the zero-finding types the log lacked the data to run, each with a
   `reason`: see the not-run checks paragraph below.
 

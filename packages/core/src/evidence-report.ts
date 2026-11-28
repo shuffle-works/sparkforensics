@@ -31,6 +31,8 @@ import type {
 } from './types.ts';
 import type { AllKeys } from './finding-types.ts';
 import { EVIDENCE_KEYS } from './finding-meta.ts';
+import { buildConfigPatch } from './config-patch.ts';
+import { renderConfigPatch, type ConfigPatch, type ConfigPatchPlatform, type RenderedConfigPatch } from './config-patch-format.ts';
 
 export const EVIDENCE_SCHEMA_VERSION: number = 5;
 
@@ -204,6 +206,9 @@ export interface EvidenceReportJson {
   // Every SQL write command with its path or table (see write-targets.ts for the null rules).
   writeTargets: WriteTargetsReport;
   recommendations: RecommendationRow[];
+  // The Spark properties the remediations set, over every finding (a findingsFilter leaves it whole).
+  // `rendered` is there only when the caller named a platform.
+  configPatch: ConfigPatch & { rendered?: RenderedConfigPatch };
   cleanChecks: CleanCheckEntry[];
   notRunChecks: NotRunCheckEntry[];
 }
@@ -480,6 +485,7 @@ function buildJson(
     findings: rows,
     writeTargets,
     recommendations,
+    configPatch: buildConfigPatch(allFindings),
     cleanChecks,
     notRunChecks,
   };
@@ -636,6 +642,18 @@ function renderSlowHostGroup(rows: FindingRow[]): string[] {
   return lines;
 }
 
+function renderConfigPatchSection({ rendered, withoutValue, conflicts }: EvidenceReportJson['configPatch']): string[] {
+  if (!rendered) return [];
+  const lines = [`## Config patch (${rendered.platform})`, ''];
+  if (rendered.text) lines.push('```' + (rendered.platform === 'spark-submit' ? 'sh' : 'json'), rendered.text, '```');
+  else lines.push('No property in the remediations can be applied on this platform.');
+  for (const { key, reason } of rendered.skipped) lines.push(`- Left out ${mdInline(key)}: ${reason}.`);
+  if (withoutValue.length > 0) lines.push(`- No value computed for ${withoutValue.map(mdInline).join(', ')}.`);
+  for (const { key, kept, dropped } of conflicts) lines.push(`- ${mdInline(key)} is ${mdInline(kept)}; other findings ask for ${dropped.map(mdInline).join(', ')}.`);
+  lines.push('');
+  return lines;
+}
+
 // `incomplete` comes from the unfiltered findings, since a findingsFilter can drop the incompleteRun row.
 function renderMarkdown(json: EvidenceReportJson, incomplete: boolean, notesHidden: number): string {
   const { summary, verdict, findings, evidenceAvailability, detectors, recommendations, cleanChecks, notRunChecks } = json;
@@ -671,6 +689,7 @@ function renderMarkdown(json: EvidenceReportJson, incomplete: boolean, notesHidd
     });
     lines.push('');
   }
+  lines.push(...renderConfigPatchSection(json.configPatch));
   lines.push(`## Findings (${findings.length})`);
   lines.push('');
   for (const entry of groupSlowHosts(findings)) {
@@ -779,13 +798,15 @@ export function toFindingsFilter(
  * @param opts redact=true pseudonymizes app ids / hosts; markdown=false skips the Markdown string;
  *   findingsFilter (including its minBand and maxFindings limits) narrows json.findings (and the Markdown Findings section) only, summary,
  *   recommendations, cleanChecks and notRunChecks stay computed from the full set, so a narrow filter never
- *   hides that other checks passed or other fixes exist. thresholds runs the detectors with a user's
+ *   hides that other checks passed or other fixes exist. configPatchPlatform adds configPatch.rendered
+ *   (and a Markdown section) for that platform. thresholds runs the detectors with a user's
  *   validated overrides (CLI/MCP only) and labels whatever they changed.
  */
 export function buildEvidenceReport(
   appModel: AppModel,
-  { redact = false, markdown: computeMarkdown = true, findingsFilter, thresholds }: {
+  { redact = false, markdown: computeMarkdown = true, findingsFilter, thresholds, configPatchPlatform }: {
     redact?: boolean; markdown?: boolean; findingsFilter?: FindingsFilter; thresholds?: ThresholdOverrides;
+    configPatchPlatform?: ConfigPatchPlatform;
   } = {},
 ): { markdown: string; json: EvidenceReportJson; findingsMatched: number; notesHidden: number } {
   let json = redact ? buildRedactedJson(appModel, thresholds) : buildJson(appModel, thresholds);
@@ -801,6 +822,9 @@ export function buildEvidenceReport(
     notesHidden = countHiddenNotes(json.findings, (row) => matchesFindingsFilter(row, findingsFilter));
     findingsMatched = kept.length;
     json = { ...json, findings: findingsFilter.maxFindings !== undefined ? kept.slice(0, findingsFilter.maxFindings) : kept };
+  }
+  if (configPatchPlatform) {
+    json = { ...json, configPatch: { ...json.configPatch, rendered: renderConfigPatch(json.configPatch, configPatchPlatform) } };
   }
   const markdown = computeMarkdown ? renderMarkdown(json, incomplete, notesHidden) : '';
   return { markdown, json, findingsMatched, notesHidden };

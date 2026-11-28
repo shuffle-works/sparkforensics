@@ -269,7 +269,10 @@ the share of executor core time that ran tasks, 100 minus the dashboard's
 Unused core time, not its Efficiency tile). `--attempt-id`
 pairs with `--shs-base-url`/`--app-id` for a non-default attempt;
 `--regression-metric` picks which metric `--max-regression-pct` checks
-(default `wallClock`); `--conf-keys` and `--conf-redact-regex` shape the JSON
+(default `wallClock`); `--config-patch <platform>` adds the remediations' Spark properties as a
+paste-ready patch for `spark-submit`, `glue` or `emr-serverless`
+([Config patch](https://github.com/shuffle-works/sparkforensics/blob/main/docs-site/user-guide/getting-started/ci-and-automation.md#config-patch));
+`--conf-keys` and `--conf-redact-regex` shape the JSON
 output's `effectiveConf` block, next to its `metrics` block (both in
 [Getting started](https://github.com/shuffle-works/sparkforensics/blob/main/docs-site/user-guide/getting-started/ci-and-automation.md#metrics-block));
 `--format md` switches output to Markdown (default

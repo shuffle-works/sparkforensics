@@ -27,6 +27,8 @@ export type {
   SkewThresholds,
 } from './detectors/types.ts';
 export * from './evidence-report.ts';
+export * from './config-patch.ts';
+export * from './config-patch-format.ts';
 export * from './html-export.ts';
 export * from './impact-format.ts';
 export * from './ingest.ts';

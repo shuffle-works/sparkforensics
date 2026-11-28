@@ -198,7 +198,7 @@ describe('buildEvidenceReport', () => {
     expect(JSON.stringify(raw)).toBe(JSON.stringify(buildEvidenceReport(fixture()).json));
     expect(Object.keys(raw)).toEqual([
       'schemaVersion', 'summary', 'verdict', 'evidenceAvailability', 'detectors', 'findings', 'writeTargets',
-      'recommendations', 'cleanChecks', 'notRunChecks',
+      'recommendations', 'configPatch', 'cleanChecks', 'notRunChecks',
     ]);
     // Core construction order (optional confidence/validation/docAnchor trail it).
     expect(Object.keys(raw.findings[0]).slice(0, 12)).toEqual([

@@ -32,6 +32,7 @@ import { presentationOf, typeTag } from './finding-presentation.ts';
 import type { AppModel, ImpactBand, TunedThresholds } from './types.ts';
 import type { RunShape } from './run-shape.ts';
 import { detailModel, stageDetail, stageFailedTasks, sqlPlanDetail, type StageDetail, type StageFailedTasks, type SqlPlanDetail } from './run-detail.ts';
+import type { ConfigPatchPlatform } from './config-patch-format.ts';
 
 export type RunSource = { path: string } | { shsBaseUrl: string; appId: string; attemptId?: string };
 // RunRef uses a nested `source` key, matching every real call site (resolveOrCreateRun's
@@ -301,6 +302,7 @@ export type DiagnoseRunResult = {
   notesHidden: number;
   runComplete: boolean;
   recommendations: RecommendationRow[];
+  configPatch: EvidenceReportJson['configPatch'];
   tunedThresholds?: Record<string, TunedThresholds>;
   // Only in the full view.
   cleanChecks?: CleanCheckEntry[]; notRunChecks?: NotRunCheckEntry[];
@@ -319,13 +321,14 @@ export type DiagnoseInclude = 'summary' | 'evidenceAvailability' | 'detectors' |
 export function diagnoseRun(runId: string, opts?: {
   redact?: boolean; include?: DiagnoseInclude[]; confKeys?: string[]; markdown?: boolean;
   impactBand?: string[]; type?: string[]; stageId?: number; thresholds?: ThresholdOverrides; generator?: ReportGenerator;
-  view?: DiagnoseView; maxFindings?: number; minBand?: ImpactBand;
+  view?: DiagnoseView; maxFindings?: number; minBand?: ImpactBand; configPatchPlatform?: ConfigPatchPlatform;
 }): DiagnoseRunResult {
   const appModel = getCachedAppModel(runId);
   const view = opts?.view ?? 'full';
   const findingsFilter = toFindingsFilter(opts?.impactBand, opts?.type, opts?.stageId, opts?.minBand, opts?.maxFindings);
   const { json, markdown, findingsMatched, notesHidden } = buildEvidenceReport(appModel, {
     redact: opts?.redact, markdown: opts?.markdown, findingsFilter, thresholds: opts?.thresholds,
+    configPatchPlatform: opts?.configPatchPlatform,
   });
   const compact = view === 'compact';
   // The full view's lead rows come from the unfiltered report (cached, so this costs no second analysis).
@@ -344,6 +347,7 @@ export function diagnoseRun(runId: string, opts?: {
   return {
     runId, view, verdict: { ...json.verdict, steps }, findings: json.findings.map(shape), findingsOmitted: findingsMatched - json.findings.length, notesHidden,
     recommendations: json.recommendations,
+    configPatch: json.configPatch,
     ...(view === 'full' ? { cleanChecks: json.cleanChecks, notRunChecks: json.notRunChecks } : {}),
     // The CLI report's own blocks, so a run reads the same through either surface.
     writeTargets: json.writeTargets,

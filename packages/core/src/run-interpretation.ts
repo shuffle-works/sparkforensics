@@ -18,6 +18,8 @@ import {
   estimateProvenance, impactEstimateCompact, impactEstimateFigure, impactFigure, savingsMeaning,
 } from './impact-format.ts';
 import { isEligible } from './recommendation-rollup.ts';
+import { buildConfigPatch } from './config-patch.ts';
+import type { ConfigPatch } from './config-patch-format.ts';
 import { quotesReasonOf } from './run-outcome.ts';
 import { computeRunShape, type RunShape, type ScorecardFlag } from './run-shape.ts';
 import { findingsOfType } from './findings-of-type.ts';
@@ -167,6 +169,8 @@ export interface RunInterpretation {
   /** Keyed by stage id, for stages with at least one finding. */
   stages: Record<string, StageFindingsData>;
   rollup: RollupData;
+  /** The Spark properties the remediations set; the dashboard renders it for the platform the viewer picks. */
+  configPatch: ConfigPatch;
 }
 
 export function findingSavings(finding: Finding): FindingSavings {
@@ -302,5 +306,6 @@ export function interpretRun(
     savingsRank: rankBySavings(allFindings).map(idOf),
     stages: interpretStages(catalog, failed ? outcome.failedJobStageIds : null),
     rollup: { eligibleIds: eligible.map(idOf) },
+    configPatch: buildConfigPatch(allFindings),
   };
 }
