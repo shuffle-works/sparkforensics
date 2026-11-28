@@ -25,7 +25,9 @@ turns them into findings.
 ## Why SparkForensics
 
 - Your data stays on your machine. Drop a log file and read the
-  dashboard; nothing is uploaded anywhere. Local-server mode adds a small
+  dashboard; nothing is uploaded anywhere. The
+  [privacy page](https://shuffle-works.github.io/sparkforensics/docs/user-guide/what-stays-on-your-machine)
+  shows how to verify that yourself and compares it with hosted agents. Local-server mode adds a small
   Node companion that can also pull runs from a Spark History Server.
 - Event logs are streamed and parsed off the main thread in a Web Worker,
   so a 240MB+ (or multi-GB) NDJSON log doesn't freeze the tab.

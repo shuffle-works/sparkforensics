@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { denyNetwork } from '../../../tests/helpers/deny-network.js';
 import { packAndInstall, installedPackageNames } from '../../../tests/helpers/pack-and-install.js';
 import { MCP_TOOL_NAMES } from '../../core/src/mcp-server-factory.ts';
 
@@ -200,5 +201,23 @@ describe('published sparkforensics-mcp stdio bin entrypoint', () => {
     await client.connect(transport);
     const result = await client.callTool({ name: 'diagnose_run', arguments: { source: { path } } });
     expect(structured(result).tunedThresholds).toEqual({ skew: { ratioWarn: { value: 5, default: 3 } } });
+  }, 30000);
+});
+
+describe('sparkforensics-mcp with a log path', () => {
+  it('makes no network call', async () => {
+    const guard = denyNetwork();
+    try {
+      const transport = new StdioClientTransport({ command: binPath, args: [], env: { ...process.env, ...guard.env } });
+      client = new Client({ name: 'test-client', version: '1.0.0' });
+      await client.connect(transport);
+      const path = join(process.cwd(), '..', 'core', 'test', 'fixtures', 'synthetic', 'stage-slowness.ndjson');
+      const result = await client.callTool({ name: 'diagnose_run', arguments: { source: { path } } });
+      expect(result.isError).toBeFalsy();
+      expect(structured(result).app).toBeDefined();
+      expect(guard.attempts()).toEqual([]);
+    } finally {
+      guard.cleanup();
+    }
   }, 30000);
 });
