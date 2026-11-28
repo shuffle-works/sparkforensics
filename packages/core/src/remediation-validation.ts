@@ -75,7 +75,7 @@ export function dropIneffectiveRemediations(findings: Finding[], app: RunApp): F
     }
     if (clauses.size === 0) return f;
     const remaining = (f.remediation ?? []).filter((r) => r.kind !== 'conf' || !clauses.has(r.key));
-    const removed = [...clauses].map(([key, clause]) => ({ key, reason: `${clause}, so the remediation leaves it out.` }));
+    const removed = [...clauses].map(([key, clause]) => ({ key, cause: 'ineffective' as const, reason: `${clause}, so the remediation leaves it out.` }));
     return remaining.length === 0 ? withNothingLeft(f, removed, [...clauses.values()]) : withRemoved(f, remaining, removed);
   });
 }
@@ -112,7 +112,7 @@ export function reconcileOpposingRemediations(findings: Finding[]): Finding[] {
     if (losing.length === 0) { reconciled.push(f); continue; }
     const remaining = (f.remediation ?? []).filter((r) => !losing.includes(r as ConfRemediation));
     if (stageId != null && remaining.length === 0) continue;
-    const removed = [...new Set(losing.map((r) => r.key))].map((key) => ({ key, reason: conflictNote(key, wonOn.get(key) ?? new Set()) }));
+    const removed = [...new Set(losing.map((r) => r.key))].map((key) => ({ key, cause: 'conflict' as const, reason: conflictNote(key, wonOn.get(key) ?? new Set()) }));
     reconciled.push(withRemoved(f, remaining, removed));
   }
   return reconciled;

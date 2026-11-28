@@ -48,7 +48,7 @@ describe('dropIneffectiveRemediations', () => {
     for (const master of ['local', 'local[*]', 'local[4]']) {
       const [f] = dropIneffectiveRemediations([finding({ remediation: [decreaseConf(key)] })], makeApp({ config: { 'spark.master': master } }));
       expect(f.remediation).toEqual([]);
-      expect(f.removedRemediation).toEqual([{ key, reason: `${key} has no effect in local mode, so the remediation leaves it out.` }]);
+      expect(f.removedRemediation).toEqual([{ key, cause: 'ineffective', reason: `${key} has no effect in local mode, so the remediation leaves it out.` }]);
       expect(f.recommendation).toBe(`3% idle: no config change applies to this run, since ${key} has no effect in local mode.`);
     }
   });
@@ -110,7 +110,7 @@ describe('reconcileOpposingRemediations', () => {
     const [outChurn, outIdle] = reconcileOpposingRemediations([churn, idle]);
     expect(outIdle).toBe(idle);
     expect(outChurn.remediation).toEqual([increaseConf('spark.dynamicAllocation.executorIdleTimeout'), decreaseConf(min)]);
-    expect(outChurn.removedRemediation).toEqual([{ key: max, reason: `Other findings ask for a lower ${max}, so confirm before raising it.` }]);
+    expect(outChurn.removedRemediation).toEqual([{ key: max, cause: 'conflict', reason: `Other findings ask for a lower ${max}, so confirm before raising it.` }]);
     expect(outChurn.recommendation).toBe(`70% churn: widen the bounds. Other findings ask for a lower ${max}, so confirm before raising it.`);
   });
 
@@ -122,9 +122,11 @@ describe('reconcileOpposingRemediations', () => {
 
   it('keeps a raise of executor memory and strips the lowering from a run-level finding, naming the stages', () => {
     const raises = [3, 1].map((stageId) => finding({ stageId, remediation: [increaseConf(memory)] }));
-    const [, , out] = reconcileOpposingRemediations([...raises, finding({ remediation: [decreaseConf(memory)] })]);
+    const heap = finding({ type: 'memoryUtilization', variant: 'memoryBand', recommendation: '3% idle: lower the cluster.', remediation: [decreaseConf(memory)] });
+    const [, , out] = reconcileOpposingRemediations([...raises, heap]);
     expect(out.remediation).toEqual([]);
     expect(out.recommendation).toBe(`3% idle: lower the cluster. Stages 1, 3 ask for a higher ${memory}, so confirm before lowering it.`);
+    expect(coreFindingGenericRecommendation(out)).toBe(coreFindingGenericRecommendation(heap));
   });
 
   it('drops a stage-level lowering finding on a stage that asks for the raise, keeps one on another stage', () => {

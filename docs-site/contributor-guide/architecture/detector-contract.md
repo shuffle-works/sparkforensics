@@ -39,12 +39,13 @@ other way loses that entry. A raise of executor memory wins; a lowering of
 `spark.dynamicAllocation.maxExecutors` wins, since the idle-capacity findings measured the unused
 capacity and `autoscalingChurn` only guesses at wider bounds. A stage-level finding conflicts only
 with the winning side on its own stage and is dropped when nothing else is left in its remediation.
-Both passes record each removed key and its reason in the finding's `removedRemediation` and append
+Both passes record each removed key, its cause (`ineffective` or `conflict`) and its reason in the finding's
+`removedRemediation` and append
 that reason to its `recommendation`, without a colon so the "measurement: fix" split holds. When
 `dropIneffectiveRemediations` leaves a finding with no remediation, the fix half of its
 recommendation says no config change applies instead. `switchAlreadyOn` ignores a removed key, so its
-absence never reads as "already on", and `coreFindingGenericRecommendation` gives a finding left with
-no remediation the no-config-change line. A new rule goes in that module with a test in
+absence never reads as "already on", and `coreFindingGenericRecommendation` gives the no-config-change line
+only to a finding whose remediation `ineffective` removals emptied. A new rule goes in that module with a test in
 `remediation-validation.test.js`.
 
 Each entry is built by the helper for its scope (`detectors/define.ts`): `defineStageDetector`,

@@ -26,9 +26,11 @@ export function switchAlreadyOn(finding: { remediation?: Remediation[]; removedR
     && !finding.removedRemediation?.some((r) => r.key === key);
 }
 
-// A finding remediation validation left with no remediation: no property its row would name applies.
+// A finding the run's Spark version or deployment mode left with no remediation: no property its
+// row would name applies. A finding a conflict with another finding emptied keeps its row's line.
 export function noConfChangeApplies(finding: { remediation?: Remediation[]; removedRemediation?: RemovedRemediation[] }): boolean {
-  return finding.remediation?.length === 0 && (finding.removedRemediation?.length ?? 0) > 0;
+  const removed = finding.removedRemediation ?? [];
+  return finding.remediation?.length === 0 && removed.length > 0 && removed.every((r) => r.cause === 'ineffective');
 }
 
 export const NO_CONF_CHANGE_APPLIES = 'No config change applies to this run: the properties that would fix it have no effect on its Spark version or deployment mode.';

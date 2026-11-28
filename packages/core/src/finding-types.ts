@@ -43,9 +43,12 @@ export interface CodeRemediation {
 
 /** A conf entry the remediation validation pass (remediation-validation.ts) removed from the
  * finding, and why, so code that reads a property's absence from `remediation` can tell it apart
- * from a property the detector left out on purpose. */
+ * from a property the detector left out on purpose. `cause` is 'ineffective' when the run's Spark
+ * version or deployment mode makes the property a no-op, 'conflict' when another finding's
+ * remediation pushes it the other way. */
 export interface RemovedRemediation {
   key: string;
+  cause: 'ineffective' | 'conflict';
   reason: string;
 }
 
