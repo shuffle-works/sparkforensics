@@ -116,7 +116,8 @@ describe('buildEvidenceReport', () => {
     expect(choice.options[0].codeChanges).toHaveLength(1);
     expect(choice.options[1]).toEqual({ properties: [{ key: 'spark.executor.memory', value: null }], codeChanges: [] });
     expect(json.configPatch.properties.map((p) => p.key)).not.toContain('spark.executor.memory');
-    expect(markdown).toContain('- spill offers alternatives, left out of the patch. Apply one:');
+    expect(choice.stageId).toBe(3);
+    expect(markdown).toContain('- spill on stage 3 offers alternatives, left out of the patch. Apply one:');
     expect(markdown).toContain('  1. change the job: ');
     expect(markdown).toContain('  2. spark.executor.memory (no value computed)');
   });

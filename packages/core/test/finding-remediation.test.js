@@ -289,7 +289,7 @@ describe('structured remediation', () => {
 
     it('suggests enabling it or a smaller fixed cluster, as alternatives, when the run has it off or unset', () => {
       const off = makeApp({ config: { 'spark.dynamicAllocation.enabled': 'false' }, resources: { dynamicAllocationEnabled: false } });
-      const options = [{ ...enable, alternative: 1 }, { ...lowerInstances, alternative: 2 }];
+      const options = [{ ...lowerInstances, alternative: 1 }, { ...enable, alternative: 2 }];
       for (const app of [off, makeApp()]) {
         expect(utilization(app).remediation).toEqual(options);
         expect(idleCores(app).remediation).toEqual(options);

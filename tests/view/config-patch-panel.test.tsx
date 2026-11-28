@@ -71,13 +71,15 @@ describe('ConfigPatchPanel', () => {
     renderOpen({
       properties: [], withoutValue: [], conflicts: [],
       alternatives: [{
-        findingType: 'utilization',
+        findingType: 'spill',
+        stageId: 4,
         options: [
           { properties: [{ key: 'spark.dynamicAllocation.enabled', value: 'true' }], codeChanges: [] },
           { properties: [{ key: 'spark.executor.instances', value: null }], codeChanges: [] },
         ],
       }],
     });
+    expect(screen.getByText('spill on stage 4')).toBeTruthy();
     expect(screen.getByText(/offers alternatives, left out of the patch/)).toBeTruthy();
     const options = screen.getAllByRole('listitem').filter((item) => item.closest('ol'));
     expect(options.map((item) => item.textContent)).toEqual([

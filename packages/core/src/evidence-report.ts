@@ -32,7 +32,7 @@ import type {
 import type { AllKeys } from './finding-types.ts';
 import { EVIDENCE_KEYS } from './finding-meta.ts';
 import { buildConfigPatch } from './config-patch.ts';
-import { renderConfigPatch, type ConfigPatch, type ConfigPatchPlatform, type PatchOption, type RenderedConfigPatch } from './config-patch-format.ts';
+import { patchChoiceSubject, renderConfigPatch, type ConfigPatch, type ConfigPatchPlatform, type PatchOption, type RenderedConfigPatch } from './config-patch-format.ts';
 
 export const EVIDENCE_SCHEMA_VERSION: number = 5;
 
@@ -657,9 +657,9 @@ function renderConfigPatchSection({ rendered, withoutValue, conflicts, alternati
   for (const { key, reason } of rendered.skipped) lines.push(`- Left out ${mdInline(key)}: ${reason}.`);
   if (withoutValue.length > 0) lines.push(`- No value computed for ${withoutValue.map(mdInline).join(', ')}.`);
   for (const { key, kept, dropped } of conflicts) lines.push(`- ${mdInline(key)} is ${mdInline(kept)}; other findings ask for ${dropped.map(mdInline).join(', ')}.`);
-  for (const { findingType, options } of alternatives) {
-    lines.push(`- ${mdInline(findingType)} offers alternatives, left out of the patch. Apply one:`);
-    options.forEach((option, i) => lines.push(`  ${i + 1}. ${renderPatchOption(option)}`));
+  for (const choice of alternatives) {
+    lines.push(`- ${mdInline(patchChoiceSubject(choice))} offers alternatives, left out of the patch. Apply one:`);
+    choice.options.forEach((option, i) => lines.push(`  ${i + 1}. ${renderPatchOption(option)}`));
   }
   lines.push('');
   return lines;

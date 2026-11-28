@@ -7,7 +7,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { copyText } from '@/lib/clipboard';
 import { useWidgetState } from '@/view/useWidgetState';
 import {
-  CONFIG_PATCH_PLATFORMS, CONFIG_PATCH_PLATFORM_LABELS, renderConfigPatch,
+  CONFIG_PATCH_PLATFORMS, CONFIG_PATCH_PLATFORM_LABELS, patchChoiceSubject, renderConfigPatch,
   type ConfigPatch, type ConfigPatchPlatform, type PatchOption,
 } from '@sparkforensics/core/view-model';
 
@@ -99,11 +99,11 @@ export function ConfigPatchPanel({ patch }: { patch: ConfigPatch }) {
             {patch.conflicts.map(({ key, kept, dropped }) => (
               <li key={key}><code className="font-mono">{key}</code> is {kept}; other findings ask for {dropped.join(', ')}.</li>
             ))}
-            {patch.alternatives.map(({ findingType, options }, i) => (
+            {patch.alternatives.map((choice, i) => (
               <li key={i}>
-                <code className="font-mono">{findingType}</code> offers alternatives, left out of the patch. Apply one:
+                <code className="font-mono">{patchChoiceSubject(choice)}</code> offers alternatives, left out of the patch. Apply one:
                 <ol className="ml-4 list-decimal">
-                  {options.map((option, j) => <li key={j}><OptionText option={option} /></li>)}
+                  {choice.options.map((option, j) => <li key={j}><OptionText option={option} /></li>)}
                 </ol>
               </li>
             ))}

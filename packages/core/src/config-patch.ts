@@ -6,7 +6,7 @@ import type { ConfigPatch, PatchChoice, PatchConflict, PatchOption, PatchPropert
 
 // A finding's alternative entries, one option per `alternative` number, in the order it offers them.
 // Null when no option names a Spark property, since the patch has nothing to choose then.
-function toChoice(findingType: string, entries: readonly Remediation[]): PatchChoice | null {
+function toChoice(findingType: string, stageId: number | null, entries: readonly Remediation[]): PatchChoice | null {
   const options = new Map<number, PatchOption>();
   for (const entry of entries) {
     if (entry.alternative == null) continue;
@@ -16,7 +16,7 @@ function toChoice(findingType: string, entries: readonly Remediation[]): PatchCh
     options.set(entry.alternative, option);
   }
   const ordered = [...options.entries()].sort(([a], [b]) => a - b).map(([, option]) => option);
-  return ordered.some((option) => option.properties.length > 0) ? { findingType, options: ordered } : null;
+  return ordered.some((option) => option.properties.length > 0) ? { findingType, stageId, options: ordered } : null;
 }
 
 /** Collects the conf remediations of the rollup-eligible findings, highest-ranked finding first.
@@ -29,8 +29,8 @@ export function buildConfigPatch(findings: readonly Finding[]): ConfigPatch {
   const conflicts = new Map<string, PatchConflict>();
   const alternatives = new Map<string, PatchChoice>();
   for (const finding of rankFindings(findings.filter(isEligible))) {
-    const choice = toChoice(finding.type, finding.remediation ?? []);
-    // The same options on several stages are one choice.
+    const choice = toChoice(finding.type, finding.stageId ?? null, finding.remediation ?? []);
+    // Two findings of one type on one stage that offer the same options are one choice.
     if (choice) alternatives.set(JSON.stringify(choice), choice);
     for (const remediation of finding.remediation ?? []) {
       if (remediation.kind !== 'conf' || remediation.alternative != null) continue;

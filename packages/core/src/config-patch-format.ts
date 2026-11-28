@@ -36,6 +36,8 @@ export interface PatchOption {
 /** A finding whose recommendation offers alternatives ("either ... or"): apply one option. */
 export interface PatchChoice {
   findingType: string;
+  /** The stage the finding is on; null for a run-wide finding. */
+  stageId: number | null;
   options: PatchOption[];
 }
 
@@ -52,6 +54,11 @@ export interface ConfigPatch {
 export interface SkippedProperty {
   key: string;
   reason: string;
+}
+
+/** Names a choice's finding and, for a per-stage finding, its stage: "spill on stage 3". */
+export function patchChoiceSubject({ findingType, stageId }: PatchChoice): string {
+  return stageId === null ? findingType : `${findingType} on stage ${stageId}`;
 }
 
 export interface RenderedConfigPatch {

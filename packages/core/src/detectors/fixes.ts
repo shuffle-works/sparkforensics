@@ -28,7 +28,7 @@ function dynamicAllocationFix(app: DetectorApp, recommend: string, alreadyOn: st
 export function idleCapacityFix(app: DetectorApp, recommend: string, alreadyOnLead: string): { text: string; remediation: Remediation[] } {
   const fix = dynamicAllocationFix(app, recommend, alreadyOnLead);
   // dynamicAllocationFix's remediation is empty exactly when dynamic allocation is already on.
-  if (fix.remediation.length > 0) return { ...fix, remediation: alternatives(fix.remediation, [decreaseConf('spark.executor.instances')]) };
+  if (fix.remediation.length > 0) return { ...fix, remediation: alternatives([decreaseConf('spark.executor.instances')], fix.remediation) };
   const holdsFloor = Number.parseInt(effectiveConf(app, 'spark.dynamicAllocation.minExecutors') ?? '', 10) > 0;
   return holdsFloor
     ? { text: `${alreadyOnLead} by lowering spark.dynamicAllocation.maxExecutors and spark.dynamicAllocation.minExecutors`,

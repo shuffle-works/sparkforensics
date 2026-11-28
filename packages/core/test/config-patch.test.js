@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildConfigPatch } from '../src/config-patch.ts';
-import { renderConfigPatch } from '../src/config-patch-format.ts';
+import { patchChoiceSubject, renderConfigPatch } from '../src/config-patch-format.ts';
 import { increaseConf, decreaseConf, setConf, codeFix, alternatives } from '../src/remediation.ts';
 import { idleCapacityFix } from '../src/detectors/fixes.ts';
 
@@ -10,9 +10,11 @@ import { idleCapacityFix } from '../src/detectors/fixes.ts';
  * A finding that carries only what the patch reads.
  * @param {import('../src/finding-types.ts').Remediation[]} remediation
  * @param {'critical' | 'warning' | 'info'} impactBand
+ * @param {string} type
+ * @param {number | undefined} stageId
  * @returns {Finding}
  */
-const finding = (remediation, impactBand = 'warning', type = 'spill') => /** @type {Finding} */ (/** @type {unknown} */ ({ type, impactBand, remediation }));
+const finding = (remediation, impactBand = 'warning', type = 'spill', stageId = /** @type {number | undefined} */ (undefined)) => /** @type {Finding} */ (/** @type {unknown} */ ({ type, impactBand, remediation, stageId }));
 
 describe('buildConfigPatch', () => {
   it('collects conf remediations that carry a value and ignores code fixes', () => {
@@ -64,9 +66,10 @@ describe('buildConfigPatch', () => {
     expect(patch.withoutValue).toEqual([]);
     expect(patch.alternatives).toEqual([{
       findingType: 'utilization',
+      stageId: null,
       options: [
-        { properties: [{ key: 'spark.dynamicAllocation.enabled', value: 'true' }], codeChanges: [] },
         { properties: [{ key: 'spark.executor.instances', value: null }], codeChanges: [] },
+        { properties: [{ key: 'spark.dynamicAllocation.enabled', value: 'true' }], codeChanges: [] },
       ],
     }]);
   });
@@ -77,16 +80,26 @@ describe('buildConfigPatch', () => {
       [codeFix('repartition the input')],
       [increaseConf('spark.executor.memory')],
     );
-    const patch = buildConfigPatch([finding(remediation), finding(remediation), finding([setConf('spark.sql.adaptive.enabled', true)])]);
+    const patch = buildConfigPatch([finding(remediation, 'warning', 'spill', 3), finding(remediation, 'warning', 'spill', 3), finding([setConf('spark.sql.adaptive.enabled', true)])]);
     expect(patch.properties).toEqual([{ key: 'spark.sql.adaptive.enabled', value: 'true' }]);
     expect(patch.alternatives).toEqual([{
       findingType: 'spill',
+      stageId: 3,
       options: [
         { properties: [{ key: 'spark.sql.shuffle.partitions', value: '800' }, { key: 'spark.sql.adaptive.coalescePartitions.minPartitionNum', value: '800' }], codeChanges: [] },
         { properties: [], codeChanges: ['repartition the input'] },
         { properties: [{ key: 'spark.executor.memory', value: null }], codeChanges: [] },
       ],
     }]);
+  });
+
+  // Ten spilled stages each need their own partition count, so each stage is its own choice.
+  it('keeps the same type\'s choices on different stages apart and names each stage', () => {
+    const onStage = (/** @type {number} */ stageId, /** @type {number} */ partitions) => finding(
+      alternatives([increaseConf('spark.sql.shuffle.partitions', partitions)], [increaseConf('spark.executor.memory')]), 'warning', 'spill', stageId);
+    const patch = buildConfigPatch([onStage(3, 320), onStage(7, 320), onStage(9, 640)]);
+    expect(patch.alternatives.map((c) => [c.stageId, c.options[0].properties[0].value])).toEqual([[3, '320'], [7, '320'], [9, '640']]);
+    expect(patch.alternatives.map(patchChoiceSubject)).toEqual(['spill on stage 3', 'spill on stage 7', 'spill on stage 9']);
   });
 
   it('marks no alternatives when only one option is offered', () => {

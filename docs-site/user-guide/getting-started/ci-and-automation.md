@@ -133,8 +133,8 @@ and no change to the job.
   one option, so apply one option. `spill` (fewer cores, more partitions or more memory) and
   `autoscalingChurn` (a longer idle timeout or wider bounds) do this. An idle-capacity finding (`utilization`, `rightSizing`,
   `memoryUtilization` with `variant: "idleCores"`) does this with dynamic
-  allocation off or unset: `set spark.dynamicAllocation.enabled` and `decrease
-  spark.executor.instances` are alternatives, so apply one. With dynamic
+  allocation off or unset: `decrease spark.executor.instances` (option 1) and `set
+  spark.dynamicAllocation.enabled` (option 2) are alternatives, so apply one. With dynamic
   allocation on, it lowers `spark.dynamicAllocation.maxExecutors`, and also
   `spark.dynamicAllocation.minExecutors` when the run logs a value above 0.
 - `suggested` is the value the detector computed, or `null` when it computes
@@ -760,7 +760,8 @@ nothing.
 - `conflicts`: a property two findings set to different values. The highest-ranked
   finding's value is in `properties`; `dropped` lists the other values.
 - `alternatives`: findings whose remediations are alternatives, as
-  `{ findingType, options }`. Each option is `{ properties, codeChanges }`: the
+  `{ findingType, stageId, options }`, where `stageId` is the finding's stage, or `null`
+  for a run-wide finding. Each option is `{ properties, codeChanges }`: the
   `{ key, value }` entries it sets (`value` is `null` without a computed value) and the
   changes to the job it makes instead. Choose one option. These properties are in
   neither `properties` nor `rendered`, so the patch never merges two options.
