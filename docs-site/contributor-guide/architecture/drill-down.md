@@ -13,7 +13,7 @@ with one sentence placing the stage in the run (duration, share of the run's
 wall-clock, task count, how many finding types it carries), then lists each
 finding type at the stage (`locationKey`'s rule, the one the verdict groups
 steps by: a `stageId` match, or a `stageIds` list naming only this stage)
-the way `RunVerdict` lists a step: tag and action label, the measurement ("What's happening", split off by `recommendationParts`), "What to try", the impact estimate, and a
+the way `RunVerdict` lists a step: tag and action label, the measurement ("What's happening", split off by `recommendationParts`), "What to try", "Applies to" when the finding has a `remediation`, the impact estimate, and a
 **Show evidence** button. Types follow the verdict's own order
 (`buildNextSteps`: stage task time or idle core time, then potential savings, failure findings first on a run
 whose jobs failed), with types outside the stage's own verdict step after them,
