@@ -16,7 +16,7 @@ export const TAG_HELP: Record<FindingTag, TagHelp> = {
   },
   EOS: {
     expansion: 'Unsupported runtime',
-    description: 'The run used a platform release past its vendor\'s published end-of-support date.',
+    description: 'The run used a platform release past its vendor\'s end-of-support date.',
   },
   INCMP: {
     expansion: 'Incomplete run',
