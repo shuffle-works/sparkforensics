@@ -1,6 +1,7 @@
 import type { ExchangeWidth, Finding } from './finding-types.ts';
 import type { SparkPlanInfo } from './event-schemas.ts';
 import type { FinalizedStage } from './stage-quantiles.ts';
+import type { RunPlatform } from './run-platform.ts';
 export type { DetectorType, FindingType } from './detectors.ts';
 // `@sparkforensics/core/types` entry point: the finding variants are exported from here with the model types.
 export type * from './finding-types.ts';
@@ -16,6 +17,8 @@ export interface SparkAppInfo {
   // supplies one), not just `undefined`.
   sparkVersion?: string | null;
   config?: Record<string, string>;
+  // Set when the logged properties identify a managed platform (run-platform.ts).
+  platform?: RunPlatform;
   resources?: AppResources;
   evidenceInputs?: EvidenceInputs;
   startTime?: number;

@@ -30,6 +30,7 @@ import { MAX_FAILURE_DETAILS_PER_STAGE, extractTaskFailureDetail, taskFailureKey
 import { computeRunAggregates } from './run-aggregates.ts';
 import { parseSparkMemoryMB } from './spark-memory.ts';
 import { effectiveSparkConf } from './spark-conf.ts';
+import { identifyRunPlatform, type RunPlatform } from './run-platform.ts';
 import type { ParserEmit, ParserMessage } from './parser-messages.ts';
 import { DRIVER_EXECUTOR_ID } from './executor-peaks.ts';
 import type {
@@ -209,6 +210,7 @@ export interface ParserState {
   pendingSparkVersion: string | null;
   pendingConfig: Record<string, string> | null;
   pendingResources: AppResources | null;
+  pendingPlatform: RunPlatform | null;
   stages: Map<number, StageRecord>;
   taskStore: Map<number, Float64Array>;
   sqlExecutions: Map<number, SqlExecutionRecord>;
@@ -433,6 +435,7 @@ export function createState(): ParserState {
     pendingSparkVersion: null,
     pendingConfig: null,
     pendingResources: null,
+    pendingPlatform: null,
     stages: new Map(),
     taskStore: new Map(),
     sqlExecutions: new Map(),
@@ -937,6 +940,7 @@ export function startApplication(event: z.infer<typeof ApplicationStartEventSche
     sparkVersion: state.pendingSparkVersion ?? event['Spark Version'] ?? null,
     config,
     resources: state.pendingResources ?? extractResources(config, state.pendingSparkVersion ?? event['Spark Version']),
+    ...(state.pendingPlatform ? { platform: state.pendingPlatform } : {}),
   };
   return appMessage(state);
 }
@@ -945,15 +949,18 @@ export function updateEnvironment(event: z.infer<typeof EnvironmentUpdateEventSc
   state.evidenceInputs.environmentUpdates++;
   const config = normalizeSparkProperties(event['Spark Properties']);
   const resources = extractResources(config, state.app?.sparkVersion ?? state.pendingSparkVersion);
+  const platform = identifyRunPlatform(config, normalizeSparkProperties(event['System Properties']));
   // EnvironmentUpdate normally precedes ApplicationStart: stash the config so ApplicationStart can
   // attach it. If it arrives after (a mid-run update), apply live and re-post the app.
   if (state.app) {
     state.app.config = config;
     state.app.resources = resources;
+    if (platform) state.app.platform = platform; else delete state.app.platform;
     return appMessage(state);
   }
   state.pendingConfig = config;
   state.pendingResources = resources;
+  state.pendingPlatform = platform;
   return null;
 }
 

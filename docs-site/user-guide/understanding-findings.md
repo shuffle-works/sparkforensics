@@ -443,6 +443,24 @@ before the run finished (an in-flight job, a rotated-away log, or a
 cut-short capture). Every other finding and metric on the board reflects
 only what was captured up to that point, not the full run.
 
+### `ARCH`: Arm instances {#arch}
+
+The driver ran on x86_64 on a platform whose release supports Arm (Graviton)
+instances, and the platform's vendor documents Arm as lower priced for the
+same size. The log identifies the platform from its own properties: Amazon
+EMR from the `EMR_RELEASE_LABEL` system property, Databricks on AWS from
+`spark.databricks.clusterUsageTags.cloudProvider` and
+`spark.databricks.clusterUsageTags.sparkVersion`. No other platform is
+recognized, and a run on GPU instances is never flagged.
+
+The finding is informational and low confidence. The log holds the driver's
+architecture and the release, not the instance types, the job's native
+libraries or whether the workload gains from Arm. Run the job on an Arm
+cluster and compare runtime and cost before switching. On Amazon EMR the
+finding needs release 5.30, 6.1 or 7.0 and later. On Databricks it needs
+Runtime 15.2 and later, or 15.4 for a machine-learning runtime, because
+earlier runtimes lack Arm support for Python UDFs.
+
 ## Configuration scope
 
 ### `CFG`: Configuration audit {#cfg}

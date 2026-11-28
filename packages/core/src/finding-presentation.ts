@@ -112,7 +112,7 @@ export const METRICS = {
   persistedRdds: 'count', rightSizedCores: 'count', executionReuse: 'count',
   outputRows: 'count', rewrittenRows: 'count', filesKept: 'count',
   // no magnitude
-  stageFailureReason: 'text', applicationEnd: 'text', config: 'text',
+  stageFailureReason: 'text', applicationEnd: 'text', config: 'text', cpuArchitecture: 'text',
   memoryBand: 'none',
 } as const satisfies Record<string, MetricUnit>;
 

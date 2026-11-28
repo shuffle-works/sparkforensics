@@ -25,7 +25,7 @@ export const ALLOWED_EXPORT_CORE_MODULES = [
   ...['presentation-shared', 'presentations'].map((name) => `packages/core/src/detectors/${name}.ts`),
   ...[
     'autoscaling-churn', 'broadcast-sizing', 'cache-utilization', 'caching-opportunity',
-    'cold-start', 'config-audit', 'core-locality', 'duplicate-plan-subtree', 'failures', 'gc',
+    'cold-start', 'config-audit', 'core-locality', 'duplicate-plan-subtree', 'failures', 'gc', 'graviton-candidate',
     'incomplete-run', 'job-failure-rate', 'join-key-cast', 'memory-utilization', 'merge-rewrite',
     'nested-loop-join', 'partition-sizing', 'python-udf', 'retry-waste', 'right-sizing', 'shuffle',
     'skew', 'slow-host', 'small-files', 'speculation-waste', 'spill', 'stage-failed', 'stage-shape',

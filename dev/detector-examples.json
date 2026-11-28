@@ -71,6 +71,14 @@
       "type": "gc"
     }
   },
+  "gravitonCandidate": {
+    "source": "synthetic",
+    "log": "emr-x86-64.ndjson",
+    "finding": {
+      "id": "bdf37e52",
+      "type": "gravitonCandidate"
+    }
+  },
   "incompleteRun": {
     "source": "corpus",
     "log": "failure-killed-run.ndjson",

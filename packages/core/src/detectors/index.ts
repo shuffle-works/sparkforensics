@@ -69,6 +69,8 @@ import * as unprunedScan from './unpruned-scan/detect.ts';
 export type { UnprunedScanEvidence, UnprunedScanFinding } from './unpruned-scan/detect.ts';
 import * as joinKeyCast from './join-key-cast/detect.ts';
 export type { JoinKeyCastEvidence, JoinKeyCastFinding } from './join-key-cast/detect.ts';
+import * as gravitonCandidate from './graviton-candidate/detect.ts';
+export type { GravitonCandidateEvidence, GravitonCandidateFinding } from './graviton-candidate/detect.ts';
 
 export default [
   skew,
@@ -104,4 +106,5 @@ export default [
   mergeRewrite,
   unprunedScan,
   joinKeyCast,
+  gravitonCandidate,
 ] as const;
