@@ -132,17 +132,19 @@ describe('structured remediation', () => {
     });
   });
 
-  it('gives autoscalingChurn a remediation for the idle timeout and each bound its text names', () => {
+  it('gives autoscalingChurn a remediation for the idle timeout and the floor, leaving the cap to the idle-capacity finding', () => {
     const added = Array.from({ length: 10 }, (_, i) => addedExecutor(String(i + 1), 0, 1));
     const removed = added.map((e) => removedExecutor(e.executorId, 60_000));
-    const churn = present(analyzedRunFrom({ app: makeApp({ startTime: 0, endTime: 600_000, config: { 'spark.dynamicAllocation.enabled': 'true' } }), executors: { added: added, removed: removed } }).catalog
-      .find(ofType('autoscalingChurn')));
+    const { catalog } = analyzedRunFrom({ app: makeApp({ startTime: 0, endTime: 600_000, config: { 'spark.dynamicAllocation.enabled': 'true' } }), executors: { added: added, removed: removed } });
+    const churn = present(catalog.find(ofType('autoscalingChurn')));
     expect(churn.recommendation).toMatch(/executorIdleTimeout or widening the minExecutors\/maxExecutors bounds/);
+    expect(churn.recommendation).toMatch(/Other findings ask for a lower spark\.dynamicAllocation\.maxExecutors, so confirm before raising it\.$/);
     expect(churn.remediation).toEqual([
       { kind: 'conf', surface: 'config', key: 'spark.dynamicAllocation.executorIdleTimeout', direction: 'increase', suggested: null },
       { kind: 'conf', surface: 'infra', key: 'spark.dynamicAllocation.minExecutors', direction: 'decrease', suggested: null },
-      { kind: 'conf', surface: 'infra', key: 'spark.dynamicAllocation.maxExecutors', direction: 'increase', suggested: null },
     ]);
+    expect(present(catalog.find(ofType('utilization'))).remediation)
+      .toContainEqual({ kind: 'conf', surface: 'infra', key: 'spark.dynamicAllocation.maxExecutors', direction: 'decrease', suggested: null });
   });
 
   describe('coldStart dynamic allocation remediation', () => {
@@ -716,7 +718,7 @@ describe('remediation fits the stage, plan and effective conf across finding typ
       expect(coreFindingGenericRecommendation(off)).not.toMatch(/spark\.dynamicAllocation/);
       const on = churn({ 'spark.dynamicAllocation.enabled': 'true' });
       expect(on.dynamicAllocation).toBe('on');
-      expect(on.remediation).toHaveLength(3);
+      expect(on.remediation?.map((r) => r.kind === 'conf' && r.key)).toEqual(['spark.dynamicAllocation.executorIdleTimeout', 'spark.dynamicAllocation.minExecutors']);
     });
     it('records on coldStart which case fired', () => {
       const cold = (/** @type {Config} */ config) => present(analyzedRunFrom({ app: makeApp({ config }), stages: new Map([[1, makeTypedStage({ id: 1, submittedAt: 60_000, completedAt: 70_000 })]]), executors: { added: [addedExecutor('1', 120_000, 4)], removed: [] } }).catalog.find(ofType('coldStart')));

@@ -1,4 +1,5 @@
 import { presentationOf } from './finding-presentation.ts';
+import { NO_CONF_CHANGE_APPLIES, noConfChangeApplies } from './detectors/presentation-shared.ts';
 import { pathBasename } from './text-format.ts';
 import type { SlowHostMultiDimEvidence } from './finding-types.ts';
 import type { Finding } from './types.ts';
@@ -9,9 +10,11 @@ import type { Finding } from './types.ts';
  *
  * Used for a multi-finding group's muted description line (TypeGroupRow in FixTheseFirst.tsx),
  * where the highest-impact member's own `recommendation` (real numbers, one stage) would
- * misrepresent a summed-impact trailing stat covering every member. Undefined where the row has no
+ * misrepresent a summed-impact trailing stat covering every member. A finding remediation validation
+ * left with no remediation gets the line saying no config change applies. Undefined where the row has no
  * sentence for the finding; the caller shows no muted line rather than guess. */
 export function coreFindingGenericRecommendation(finding: Finding): string | undefined {
+  if (noConfChangeApplies(finding)) return NO_CONF_CHANGE_APPLIES;
   return presentationOf(finding.type)?.genericRecommendation(finding);
 }
 

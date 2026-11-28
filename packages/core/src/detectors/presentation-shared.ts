@@ -1,5 +1,5 @@
 // Helpers the presentation rows share. HTML-export safe: no import of detector code.
-import type { AqeSkewCase, Remediation, SkewOrigin } from '../finding-types.ts';
+import type { AqeSkewCase, Remediation, RemovedRemediation, SkewOrigin } from '../finding-types.ts';
 import type { PlatformId } from '../run-platform.ts';
 
 /** A platform release as its vendor names it: "Amazon EMR emr-6.13.0", "Databricks Runtime 15.4 on AWS". */
@@ -19,10 +19,19 @@ export function groupThousands(n: number): string {
 // Whether the detector found `key` already logged on for this run. Its switchFix (detectors/fixes.ts)
 // then worded the row's own text for that case and left the property out of the remediation, so
 // a generic line reads the same decision and never recommends a switch the row says is on.
-// A finding with no remediation (older or hand-built data) keeps the property wording.
-export function switchAlreadyOn(finding: { remediation?: Remediation[] }, key: string): boolean {
-  return finding.remediation != null && !finding.remediation.some((r) => r.kind === 'conf' && r.key === key);
+// A finding with no remediation (older or hand-built data) keeps the property wording, and so does
+// one whose property remediation validation removed, since that absence says nothing about the run.
+export function switchAlreadyOn(finding: { remediation?: Remediation[]; removedRemediation?: RemovedRemediation[] }, key: string): boolean {
+  return finding.remediation != null && !finding.remediation.some((r) => r.kind === 'conf' && r.key === key)
+    && !finding.removedRemediation?.some((r) => r.key === key);
 }
+
+// A finding remediation validation left with no remediation: no property its row would name applies.
+export function noConfChangeApplies(finding: { remediation?: Remediation[]; removedRemediation?: RemovedRemediation[] }): boolean {
+  return finding.remediation?.length === 0 && (finding.removedRemediation?.length ?? 0) > 0;
+}
+
+export const NO_CONF_CHANGE_APPLIES = 'No config change applies to this run: the properties that would fix it have no effect on its Spark version or deployment mode.';
 
 // The fix a known failure message points to (failure-advice.ts), keyed by the property its
 // remediation raises. The detectors' recommendation and a failure row's generic line both read it.

@@ -2,7 +2,7 @@
 // numeric and text value forms, and the plan-finding evidence shared by the SQL plan detectors.
 import type { MetricName } from '../finding-presentation.ts';
 import type { ImpactBand, ImpactEstimate, StageId } from '../types.ts';
-import type { Remediation, TunedThresholds } from '../finding-types.ts';
+import type { Remediation, RemovedRemediation, TunedThresholds } from '../finding-types.ts';
 
 // The columns every finding carries, whatever its detector.
 export interface FindingCore<T extends string> {
@@ -18,6 +18,8 @@ export interface FindingCore<T extends string> {
   recommendation?: string;
   // Structured form of the property changes `recommendation` names; absent when it names none.
   remediation?: Remediation[];
+  // Set only when remediation validation removed entries from `remediation`.
+  removedRemediation?: RemovedRemediation[];
   docAnchor?: string;
   confidence?: string;
   validationRequired?: string;

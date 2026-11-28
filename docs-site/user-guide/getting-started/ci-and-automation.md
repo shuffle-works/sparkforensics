@@ -249,12 +249,15 @@ findings follows the same effective conf.
 A `conf` entry that cannot take effect on the run is left out too: a property
 the run's `sparkVersion` predates, or one that sizes executors, scales them or
 speculates when `spark.master` is `local` or `local[...]`. A run with no logged
-version keeps every property. Where one finding lowers `spark.executor.memory`,
-`spark.dynamicAllocation.minExecutors` or `spark.dynamicAllocation.maxExecutors`
-and another raises it, the raise stays and the lowering is removed; a
-stage-level finding conflicts only with a raise on its own stage and is dropped
-when nothing else is left in its `remediation`. In every case the
-`recommendation` gains one sentence naming the property left out and why.
+version keeps every property. When nothing is left, the fix half of the
+`recommendation` says no config change applies to the run. Where one finding
+lowers `spark.executor.memory` and another raises it, the raise stays and the
+lowering is removed. Where an idle-capacity finding lowers
+`spark.dynamicAllocation.maxExecutors` and the autoscaling churn finding raises
+it, the measured lowering stays and the raise is removed. A stage-level finding
+conflicts only with the winning side on its own stage and is dropped when
+nothing else is left in its `remediation`. Otherwise the `recommendation` gains
+one sentence naming the property left out and why.
 
 Two effective settings change which fix is offered. Skew-join handling counts as
 already on only when `spark.sql.adaptive.enabled` is not effectively `false`;

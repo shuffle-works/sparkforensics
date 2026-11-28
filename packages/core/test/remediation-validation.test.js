@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { auditConfig } from '../src/analyzer.js';
+import { idleCapacityFix } from '../src/detectors/fixes.js';
+import { coreFindingGenericRecommendation } from '../src/finding-generic-recommendation.js';
 import { dropIneffectiveRemediations, reconcileOpposingRemediations } from '../src/remediation-validation.js';
 import { decreaseConf, increaseConf, setConf, codeFix } from '../src/remediation.js';
 import { releaseIntroducing } from '../src/spark-conf.js';
@@ -46,8 +48,34 @@ describe('dropIneffectiveRemediations', () => {
     for (const master of ['local', 'local[*]', 'local[4]']) {
       const [f] = dropIneffectiveRemediations([finding({ remediation: [decreaseConf(key)] })], makeApp({ config: { 'spark.master': master } }));
       expect(f.remediation).toEqual([]);
-      expect(f.recommendation).toContain(`${key} has no effect in local mode`);
+      expect(f.removedRemediation).toEqual([{ key, reason: `${key} has no effect in local mode, so the remediation leaves it out.` }]);
+      expect(f.recommendation).toBe(`3% idle: no config change applies to this run, since ${key} has no effect in local mode.`);
     }
+  });
+
+  it('words an idle-capacity finding of a local run as needing no config change, never as dynamic allocation already on', () => {
+    const app = makeApp({ config: { 'spark.master': 'local[*]' } });
+    const fix = idleCapacityFix(app, 'either reduce cluster size (spark.executor.instances) or enable dynamic allocation', 'Dynamic allocation is already on, so reduce cluster size');
+    const idle = finding({ type: 'memoryUtilization', variant: 'idleCores', recommendation: `40% of available core-time ran no task: ${fix.text}.`, remediation: fix.remediation });
+    const [f] = dropIneffectiveRemediations([idle], app);
+    expect(f.remediation).toEqual([]);
+    expect(f.removedRemediation?.map((r) => r.key)).toEqual(['spark.dynamicAllocation.enabled', 'spark.executor.instances']);
+    expect(f.recommendation).toBe('40% of available core-time ran no task: no config change applies to this run, since spark.dynamicAllocation.enabled has no effect in local mode and spark.executor.instances has no effect in local mode.');
+    expect(coreFindingGenericRecommendation(f)).toMatch(/^No config change applies/);
+    expect(coreFindingGenericRecommendation(finding({ type: 'utilization', remediation: [], removedRemediation: f.removedRemediation }))).toMatch(/^No config change applies/);
+  });
+
+  it('never reads a speculation switch removed in a local run as speculation already on', () => {
+    const app = makeApp({ config: { 'spark.master': 'local[2]' } });
+    /** @param {import('../src/finding-types.ts').Remediation[]} remediation */
+    const slow = (remediation) => finding({ type: 'slowHost', stageId: 1, recommendation: 'h1 may carry one heavy stage: consider enabling spark.speculation.', remediation });
+    const [alone] = dropIneffectiveRemediations([slow([setConf('spark.speculation', true)])], app);
+    expect(alone.recommendation).toBe('h1 may carry one heavy stage: no config change applies to this run, since spark.speculation has no effect in local mode.');
+    expect(coreFindingGenericRecommendation(alone)).toMatch(/^No config change applies/);
+    const [withOther] = dropIneffectiveRemediations([slow([setConf('spark.speculation', true), codeFix('repartition')])], app);
+    expect(withOther.remediation).toEqual([codeFix('repartition')]);
+    expect(coreFindingGenericRecommendation(withOther)).not.toMatch(/already on/);
+    expect(coreFindingGenericRecommendation(slow([]))).toMatch(/already on/);
   });
 
   it('keeps cluster properties on a cluster master, local-cluster included, and properties local mode honors', () => {
@@ -73,31 +101,42 @@ describe('dropIneffectiveRemediations', () => {
 
 describe('reconcileOpposingRemediations', () => {
   const max = 'spark.dynamicAllocation.maxExecutors';
+  const min = 'spark.dynamicAllocation.minExecutors';
+  const memory = 'spark.executor.memory';
 
-  it('keeps the raise and strips the lowering from a run-level finding, naming the other findings', () => {
-    const churn = finding({ type: 'autoscalingChurn', remediation: [increaseConf(max)] });
-    const idle = finding({ remediation: [decreaseConf(max), decreaseConf('spark.dynamicAllocation.minExecutors')] });
-    const [, out] = reconcileOpposingRemediations([churn, idle]);
-    expect(out.remediation).toEqual([decreaseConf('spark.dynamicAllocation.minExecutors')]);
-    expect(out.recommendation).toBe(`3% idle: lower the cluster. Other findings ask for a higher ${max}, so confirm before lowering it.`);
+  it('keeps an idle-capacity lowering of the executor cap and strips the churn finding\'s raise', () => {
+    const churn = finding({ type: 'autoscalingChurn', recommendation: '70% churn: widen the bounds.', remediation: [increaseConf('spark.dynamicAllocation.executorIdleTimeout'), decreaseConf(min), increaseConf(max)] });
+    const idle = finding({ remediation: [decreaseConf(max), decreaseConf(min)] });
+    const [outChurn, outIdle] = reconcileOpposingRemediations([churn, idle]);
+    expect(outIdle).toBe(idle);
+    expect(outChurn.remediation).toEqual([increaseConf('spark.dynamicAllocation.executorIdleTimeout'), decreaseConf(min)]);
+    expect(outChurn.removedRemediation).toEqual([{ key: max, reason: `Other findings ask for a lower ${max}, so confirm before raising it.` }]);
+    expect(outChurn.recommendation).toBe(`70% churn: widen the bounds. Other findings ask for a lower ${max}, so confirm before raising it.`);
   });
 
-  it('names the stages that ask for the raise', () => {
-    const raises = [3, 1].map((stageId) => finding({ stageId, remediation: [increaseConf(max)] }));
-    const [, , out] = reconcileOpposingRemediations([...raises, finding({ remediation: [decreaseConf(max)] })]);
-    expect(out.recommendation).toContain(`Stages 1, 3 ask for a higher ${max}, so confirm before lowering it.`);
+  it('leaves the executor floor alone when one finding raises it and another lowers it', () => {
+    const cold = finding({ type: 'coldStart', remediation: [increaseConf(min)] });
+    const idle = finding({ remediation: [decreaseConf(min)] });
+    expect(reconcileOpposingRemediations([cold, idle])).toEqual([cold, idle]);
+  });
+
+  it('keeps a raise of executor memory and strips the lowering from a run-level finding, naming the stages', () => {
+    const raises = [3, 1].map((stageId) => finding({ stageId, remediation: [increaseConf(memory)] }));
+    const [, , out] = reconcileOpposingRemediations([...raises, finding({ remediation: [decreaseConf(memory)] })]);
+    expect(out.remediation).toEqual([]);
+    expect(out.recommendation).toBe(`3% idle: lower the cluster. Stages 1, 3 ask for a higher ${memory}, so confirm before lowering it.`);
   });
 
   it('drops a stage-level lowering finding on a stage that asks for the raise, keeps one on another stage', () => {
-    const raise = finding({ stageId: 1, remediation: [increaseConf(max)] });
-    const same = finding({ stageId: 1, remediation: [decreaseConf(max)] });
-    const other = finding({ stageId: 2, remediation: [decreaseConf(max)] });
+    const raise = finding({ stageId: 1, remediation: [increaseConf(memory)] });
+    const same = finding({ stageId: 1, remediation: [decreaseConf(memory)] });
+    const other = finding({ stageId: 2, remediation: [decreaseConf(memory)] });
     expect(reconcileOpposingRemediations([raise, same, other])).toEqual([raise, other]);
   });
 
   it('leaves a finding that raises and lowers the same property, and findings with no opposite', () => {
-    const both = finding({ remediation: [increaseConf(max), decreaseConf(max)] });
-    const lone = finding({ remediation: [decreaseConf('spark.executor.memory')] });
+    const both = finding({ remediation: [increaseConf(memory), decreaseConf(memory)] });
+    const lone = finding({ remediation: [decreaseConf(max)] });
     const [outBoth, outLone] = reconcileOpposingRemediations([both, lone]);
     expect(outBoth).toBe(both);
     expect(outLone).toBe(lone);

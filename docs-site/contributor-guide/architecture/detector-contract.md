@@ -34,11 +34,17 @@ run's `spark.master` is `local` or `local[...]` and the property sizes executors
 speculates (`ignoredInLocalMode`). An unrecorded Spark version keeps every property.
 
 `analyze()` then runs
-`reconcileOpposingRemediations`: for a property in `RAISE_WINS` (executor memory and the dynamic allocation
-executor bounds), a finding that lowers what another raises loses the lowering. A stage-level finding
-conflicts only with a raise on its own stage and is dropped when nothing else is left in its remediation.
-Both passes append one sentence per change to the finding's `recommendation`, without a colon so
-the "measurement: fix" split holds. A new rule goes in that module with a test in
+`reconcileOpposingRemediations`: for a property in `WINNING_DIRECTION`, a finding that pushes it the
+other way loses that entry. A raise of executor memory wins; a lowering of
+`spark.dynamicAllocation.maxExecutors` wins, since the idle-capacity findings measured the unused
+capacity and `autoscalingChurn` only guesses at wider bounds. A stage-level finding conflicts only
+with the winning side on its own stage and is dropped when nothing else is left in its remediation.
+Both passes record each removed key and its reason in the finding's `removedRemediation` and append
+that reason to its `recommendation`, without a colon so the "measurement: fix" split holds. When
+`dropIneffectiveRemediations` leaves a finding with no remediation, the fix half of its
+recommendation says no config change applies instead. `switchAlreadyOn` ignores a removed key, so its
+absence never reads as "already on", and `coreFindingGenericRecommendation` gives a finding left with
+no remediation the no-config-change line. A new rule goes in that module with a test in
 `remediation-validation.test.js`.
 
 Each entry is built by the helper for its scope (`detectors/define.ts`): `defineStageDetector`,
