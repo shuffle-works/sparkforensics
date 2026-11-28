@@ -10,7 +10,7 @@ import type { StepEvidence, StepLayout } from '@/view/board-layout';
 import { landmarkRowKey, VERDICT_LANDMARK } from '@/view/route-keys';
 import { useStore, useWidgetDensity } from '@/store/store';
 import type { InterpretationState } from '@/view/interpretation';
-import { findingName, LANE_LABELS, recommendationParts, findingActionLabel } from '@sparkforensics/core/view-model';
+import { findingName, LANE_LABELS, recommendationParts, findingActionLabel, remediationSurfaces } from '@sparkforensics/core/view-model';
 import { useOptionalDocs } from '@/view/DocsContext';
 import { TagBadge } from '@/view/ImpactBadge';
 import { findingById, savingsOf } from '@/view/interpretation';
@@ -84,6 +84,7 @@ export function NextStepItem({
   const line = useLine(layout.lineKey);
   const evidenceId = `next-step-${index}-evidence`;
   const { measured, fix } = recommendationParts(step.recommendation);
+  const surfaces = remediationSurfaces(finding.remediation);
   const savings = savingsOf(interpretation, finding);
   const impact = savings?.figure ?? null;
   const meaning = savings?.meaning ?? null;
@@ -140,6 +141,12 @@ export function NextStepItem({
           <span className="font-semibold text-foreground">What to try: </span>
           {fix}
         </p>
+        {surfaces.length > 0 ? (
+          <p className="text-xs text-muted-foreground" data-testid="next-step-surfaces">
+            <span className="font-medium text-foreground">Applies to: </span>
+            {surfaces.join(', ')}
+          </p>
+        ) : null}
         {provenance || confidence ? (
           // Advanced view: how far to trust the step's number and the finding.
           <p className="text-xs text-muted-foreground" data-testid="next-step-provenance">

@@ -117,7 +117,7 @@ describe('diagnoseJoinSkew on hand-built final plans', () => {
     const d = diagnosed(plan);
     expect(d.case).toBe('belowThreshold');
     expect(d.text).toMatch(/126 MB.*under the 256MB.*skewedPartitionThresholdInBytes/);
-    expect(d.remediation).toEqual([{ kind: 'conf', key: 'spark.sql.adaptive.skewJoin.skewedPartitionThresholdInBytes', direction: 'decrease', suggested: null }]);
+    expect(d.remediation).toEqual([{ kind: 'conf', surface: 'config', key: 'spark.sql.adaptive.skewJoin.skewedPartitionThresholdInBytes', direction: 'decrease', suggested: null }]);
   });
 
   it('names both when the partition is under the threshold and not far enough over the median', () => {
@@ -185,7 +185,7 @@ describe('diagnoseJoinSkew on hand-built final plans', () => {
     expect(d.case).toBe('split');
     expect(d.text).toMatch(/already split 1 skewed partition into 4 tasks, yet the slow tasks still read far more data.*a median 9× the data/);
     expect(d.text).not.toMatch(/GC pause|not join skew/);
-    expect(d.remediation).toEqual([{ kind: 'code', hint: KEY_REMEDY }]);
+    expect(d.remediation).toEqual([{ kind: 'code', surface: 'code', hint: KEY_REMEDY }]);
   });
 
   it('cannot tell when a coalesced read may be many small partitions', () => {
@@ -204,7 +204,7 @@ describe('diagnoseJoinSkew on hand-built final plans', () => {
     const window = diagnosed(finalPlan(node('SortMergeJoin', [above('Window'), node('InputAdapter', [plain()])], { detail: 'SortMergeJoin [k#1L], [k#4L], Inner', stageIds: [4] })), { config: low });
     expect(window.case).toBe('planShape');
     expect(window.text).toMatch(/left input comes from a window instead of a shuffle/);
-    expect(window.remediation).toEqual([{ kind: 'code', hint: KEY_REMEDY }]);
+    expect(window.remediation).toEqual([{ kind: 'code', surface: 'code', hint: KEY_REMEDY }]);
     const aggregate = diagnosed(finalPlan(node('SortMergeJoin', [node('InputAdapter', [plain()]), above('HashAggregate')], { detail: 'SortMergeJoin [k#1L], [k#4L], Inner', stageIds: [4] })), { config: low });
     expect(aggregate.text).toMatch(/right input comes from an aggregate/);
   });
@@ -238,7 +238,7 @@ describe('diagnoseJoinSkew on hand-built final plans', () => {
       // Swapping sides keeps the skewed table the null-supplying or filtering one: the advice is the hot key on its own.
       expect(d.text).not.toMatch(/rewrite the join|on the .* side of the join/);
       expect(d.text).toContain('join the hot key on its own and union the results');
-      expect(d.remediation).toEqual([{ kind: 'code', hint: `join the hot key on its own and union the results, or ${KEY_REMEDY}` }]);
+      expect(d.remediation).toEqual([{ kind: 'code', surface: 'code', hint: `join the hot key on its own and union the results, or ${KEY_REMEDY}` }]);
     }
     for (const type of ['Inner', 'Cross']) expect(diagnosed(plan(type), { config: low }).case).toBe('notSplit');
   });
@@ -254,7 +254,7 @@ describe('diagnoseJoinSkew on hand-built final plans', () => {
       const d = diagnosed(withAbove(name, detail), { config: low });
       expect(d.case).toBe('extraShuffle');
       expect(d.text).toContain(`${noun} above the join needs the join's partitioning`);
-      expect(d.remediation).toEqual([{ kind: 'conf', key: 'spark.sql.adaptive.forceOptimizeSkewedJoin', direction: 'set', suggested: true }]);
+      expect(d.remediation).toEqual([{ kind: 'conf', surface: 'config', key: 'spark.sql.adaptive.forceOptimizeSkewedJoin', direction: 'set', suggested: true }]);
     }
   });
 
@@ -264,7 +264,7 @@ describe('diagnoseJoinSkew on hand-built final plans', () => {
     expect(extra.case).toBe('extraShuffle');
     expect(extra.text).toContain('an aggregate above the join needs the join\'s partitioning');
     expect(extra.text).not.toContain('forceOptimizeSkewedJoin');
-    expect(extra.remediation).toEqual([{ kind: 'code', hint: KEY_REMEDY }]);
+    expect(extra.remediation).toEqual([{ kind: 'code', surface: 'code', hint: KEY_REMEDY }]);
     const outer = diagnosed(aggregateOver(join('LeftOuter', plain(), plain())), { config: low, sparkVersion: '3.2.1' });
     expect(outer.case).toBe('joinType');
     expect(outer.text).toMatch(/if the skew is on the left side, AQE skipped it because an aggregate above the join/);
@@ -273,7 +273,7 @@ describe('diagnoseJoinSkew on hand-built final plans', () => {
     for (const value of ['false', 'true']) {
       const logged = diagnosed(aggregateOver(join('Inner', plain(), plain())), { config: { ...low, 'spark.sql.adaptive.forceOptimizeSkewedJoin': value }, sparkVersion: '3.2.1' });
       expect(logged.case).toBe('extraShuffle');
-      expect(logged.remediation).toEqual([{ kind: 'code', hint: KEY_REMEDY }]);
+      expect(logged.remediation).toEqual([{ kind: 'code', surface: 'code', hint: KEY_REMEDY }]);
     }
   });
 
@@ -285,10 +285,10 @@ describe('diagnoseJoinSkew on hand-built final plans', () => {
     expect(unversioned({ 'spark.sql.adaptive.forceOptimizeSkewedJoin': 'true' }).case).toBe('notSplit');
     const notForced = unversioned({ 'spark.sql.adaptive.forceOptimizeSkewedJoin': 'false' });
     expect(notForced.case).toBe('extraShuffle');
-    expect(notForced.remediation).toEqual([{ kind: 'conf', key: 'spark.sql.adaptive.forceOptimizeSkewedJoin', direction: 'set', suggested: true }]);
+    expect(notForced.remediation).toEqual([{ kind: 'conf', surface: 'config', key: 'spark.sql.adaptive.forceOptimizeSkewedJoin', direction: 'set', suggested: true }]);
     const unlogged = unversioned({});
     expect(unlogged.case).toBe('extraShuffle');
-    expect(unlogged.remediation).toEqual([{ kind: 'code', hint: KEY_REMEDY }]);
+    expect(unlogged.remediation).toEqual([{ kind: 'code', surface: 'code', hint: KEY_REMEDY }]);
   });
 
   it('does not blame the extra shuffle for a partial aggregate, an exchange above, or a forced run', () => {
@@ -429,7 +429,7 @@ describe('skew findings on a hand-built final plan', () => {
     const app = makeApp({ config: {}, sparkVersion: '3.5.9' });
     const off = present(firstOfType(run(app, sqlOf(plan, { 'spark.sql.adaptive.skewJoin.enabled': 'false' })), 'skew'));
     expect(off.aqeSkew).toBeUndefined();
-    expect(off.remediation).toEqual([{ kind: 'conf', key: 'spark.sql.adaptive.skewJoin.enabled', direction: 'set', suggested: true }]);
+    expect(off.remediation).toEqual([{ kind: 'conf', surface: 'config', key: 'spark.sql.adaptive.skewJoin.enabled', direction: 'set', suggested: true }]);
     const aqeOff = present(firstOfType(run(makeApp({ config: { 'spark.sql.adaptive.enabled': 'false' }, sparkVersion: '3.5.9' }), sqlOf(plan)), 'skew'));
     expect(aqeOff.aqeSkew).toBeUndefined();
     expect(aqeOff.recommendation).toMatch(/AQE is off/);

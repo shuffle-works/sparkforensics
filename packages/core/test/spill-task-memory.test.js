@@ -38,9 +38,9 @@ describe('spill advice from execution memory per task slot', () => {
     const f = spillOf(VOLUME);
     expect(f.recommendation).toContain('raise spark.sql.shuffle.partitions to 320, lower spark.executor.cores to 2 (each of the 4 task slots gets 597 MB of execution memory and a task peaked at 545 MB) or increase executor memory');
     expect(f.remediation).toEqual([
-      { kind: 'conf', key: 'spark.sql.shuffle.partitions', direction: 'increase', suggested: 320 },
-      { kind: 'conf', key: 'spark.executor.cores', direction: 'decrease', suggested: 2 },
-      { kind: 'conf', key: 'spark.executor.memory', direction: 'increase', suggested: null },
+      { kind: 'conf', surface: 'config', key: 'spark.sql.shuffle.partitions', direction: 'increase', suggested: 320 },
+      { kind: 'conf', surface: 'infra', key: 'spark.executor.cores', direction: 'decrease', suggested: 2 },
+      { kind: 'conf', surface: 'infra', key: 'spark.executor.memory', direction: 'increase', suggested: null },
     ]);
   });
 
@@ -52,7 +52,7 @@ describe('spill advice from execution memory per task slot', () => {
   it('leaves the partition count out when the configured one already reaches the ideal size', () => {
     const f = spillOf({ ...VOLUME, shuffleReadBytes: 20 * GiB });
     expect(f.recommendation).toContain('raise spark.sql.shuffle.partitions, lower spark.executor.cores to 2');
-    expect(f.remediation?.[0]).toEqual({ kind: 'conf', key: 'spark.sql.shuffle.partitions', direction: 'increase', suggested: null });
+    expect(f.remediation?.[0]).toEqual({ kind: 'conf', surface: 'config', key: 'spark.sql.shuffle.partitions', direction: 'increase', suggested: null });
   });
 
   it('leaves the cores alone when the peak is well under the share', () => {
@@ -95,7 +95,7 @@ describe('spill advice from execution memory per task slot', () => {
     const stage = makeTypedStage({ id: 1, sqlExecutionId: 3, ...VOLUME, taskCount: 100 });
     const f = spillFinding(analyzedRunFrom({ app, stages: new Map([[1, stage]]), sql }));
     expect(f.recommendation).toContain('set spark.sql.adaptive.coalescePartitions.minPartitionNum to 320, lower spark.executor.cores to 2');
-    expect(f.remediation).toContainEqual({ kind: 'conf', key: 'spark.sql.adaptive.coalescePartitions.minPartitionNum', direction: 'set', suggested: 320 });
+    expect(f.remediation).toContainEqual({ kind: 'conf', surface: 'config', key: 'spark.sql.adaptive.coalescePartitions.minPartitionNum', direction: 'set', suggested: 320 });
     expect(FINDING_PRESENTATION.spill.genericRecommendation(f)).toContain('or raise spark.sql.adaptive.coalescePartitions.minPartitionNum');
   });
 
@@ -106,7 +106,7 @@ describe('spill advice from execution memory per task slot', () => {
     const f = spillFinding(analyzedRunFrom({ app, stages: new Map([[1, stage]]), sql }));
     expect(f.recommendation).toContain('so each partition is smaller, raise spark.sql.shuffle.partitions to 320, lower spark.executor.cores to 2');
     expect(keys(f)).toEqual(['spark.sql.adaptive.advisoryPartitionSizeInBytes', 'spark.sql.shuffle.partitions', 'spark.executor.cores', 'spark.executor.memory']);
-    expect(f.remediation).toContainEqual({ kind: 'conf', key: 'spark.sql.shuffle.partitions', direction: 'increase', suggested: 320 });
+    expect(f.remediation).toContainEqual({ kind: 'conf', surface: 'config', key: 'spark.sql.shuffle.partitions', direction: 'increase', suggested: 320 });
     const generic = FINDING_PRESENTATION.spill.genericRecommendation(f);
     expect(generic).toContain('lower spark.sql.adaptive.advisoryPartitionSizeInBytes');
     expect(generic).toContain('raise spark.sql.shuffle.partitions');
@@ -139,7 +139,7 @@ describe('spill advice from execution memory per task slot', () => {
     const app = makeApp({ config, sparkVersion: '3.5.0', resources: { executor: { cores: 4, memoryMB: 4096 } } });
     const stage = makeTypedStage({ id: 1, sqlExecutionId: 3, ...VOLUME, taskCount: 100 });
     const f = spillFinding(analyzedRunFrom({ app, stages: new Map([[1, stage]]), sql }));
-    expect(f.remediation).toContainEqual({ kind: 'conf', key: 'spark.sql.adaptive.coalescePartitions.initialPartitionNum', direction: 'increase', suggested: 320 });
+    expect(f.remediation).toContainEqual({ kind: 'conf', surface: 'config', key: 'spark.sql.adaptive.coalescePartitions.initialPartitionNum', direction: 'increase', suggested: 320 });
     const generic = FINDING_PRESENTATION.spill.genericRecommendation(f);
     expect(generic).toContain(' or raise spark.sql.adaptive.coalescePartitions.initialPartitionNum');
     expect(generic).not.toContain('spark.sql.shuffle.partitions');

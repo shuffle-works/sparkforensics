@@ -89,7 +89,7 @@ describe('nestedLoopJoin detector on a hand-built plan', () => {
     expect(f.recommendation).toContain('(a < b)');
     expect(f.recommendation).toContain('equi-join key');
     expect(f.recommendation).toContain('bucket the range');
-    expect(f.remediation).toEqual([{ kind: 'code', hint: expect.stringContaining('equi-join key') }]);
+    expect(f.remediation).toEqual([{ kind: 'code', surface: 'code', hint: expect.stringContaining('equi-join key') }]);
     // The stage that runs the join takes the whole run: graded critical.
     expect(f.impactBand).toBe('critical');
     expect(f.impactEstimate?.estimateMethod).toBe('modeled');

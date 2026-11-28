@@ -101,6 +101,20 @@ describe('RunVerdict', () => {
     expect(step).toHaveTextContent("What's happening: Task duration ratio (P95/median) is 29.8×What to try: salt the key.");
   });
 
+  it('lists the surfaces the finding\'s fix touches under What to try, and nothing when it names no change', () => {
+    renderVerdict([{
+      ...timed('skew', 7, 2_400),
+      remediation: [
+        { kind: 'code', surface: 'code', hint: 'salt the key' },
+        { kind: 'conf', surface: 'infra', key: 'spark.executor.memory', direction: 'increase', suggested: null },
+      ],
+    }]);
+    expect(screen.getByTestId('next-step-surfaces')).toHaveTextContent('Applies to: infra, code');
+    cleanup();
+    renderVerdict([timed('skew', 7, 2_400)]);
+    expect(screen.queryByTestId('next-step-surfaces')).toBeNull();
+  });
+
   it('routes a step to its evidence and opens the stage from its own control', async () => {
     const user = userEvent.setup();
     const skew = timed('skew', 7, 2_400);

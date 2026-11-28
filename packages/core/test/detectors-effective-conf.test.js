@@ -46,7 +46,7 @@ describe('detectors judge a SQL execution against the settings it ran with', () 
     expect(lowParallelism({ 'spark.sql.shuffle.partitions': '200', 'spark.sql.adaptive.enabled': 'false' }, undefined).partitions).toBe('ownPartitioning');
     const perQuery = lowParallelism({ 'spark.sql.shuffle.partitions': '200', 'spark.sql.adaptive.enabled': 'false' }, { 'spark.sql.shuffle.partitions': '8' });
     expect(perQuery.partitions).toBe('raise');
-    expect(perQuery.remediation).toEqual([{ kind: 'conf', key: 'spark.sql.shuffle.partitions', direction: 'increase', suggested: 16 }]);
+    expect(perQuery.remediation).toEqual([{ kind: 'conf', surface: 'config', key: 'spark.sql.shuffle.partitions', direction: 'increase', suggested: 16 }]);
   });
 
   it('does not let one execution\'s settings leak into a stage of another execution', () => {
@@ -60,9 +60,9 @@ describe('detectors judge a SQL execution against the settings it ran with', () 
     const skewStage = makeTypedStage({ sqlExecutionId: 7, taskDurationP50: 100, taskDurationP95: 600, tailAttribution: dataTail(), shuffleReadBytes: 400 * MiB });
     /** @param {Record<string, string> | undefined} modifiedConfigs @param {Record<string, string>} [config] */
     const skew = (modifiedConfigs, config = {}) => present(firstOfType(catalogOf([skewStage], makeApp({ config, sparkVersion: '3.5.9' }), sqlWith(modifiedConfigs)), 'skew'));
-    expect(skew(undefined).remediation).toEqual([{ kind: 'code', hint: 'salt the key or repartition on a better key' }]);
+    expect(skew(undefined).remediation).toEqual([{ kind: 'code', surface: 'code', hint: 'salt the key or repartition on a better key' }]);
     const off = skew({ 'spark.sql.adaptive.skewJoin.enabled': 'false' });
-    expect(off.remediation).toEqual([{ kind: 'conf', key: 'spark.sql.adaptive.skewJoin.enabled', direction: 'set', suggested: true }]);
+    expect(off.remediation).toEqual([{ kind: 'conf', surface: 'config', key: 'spark.sql.adaptive.skewJoin.enabled', direction: 'set', suggested: true }]);
   });
 
   it('judges the broadcast against the execution\'s autoBroadcastJoinThreshold', () => {

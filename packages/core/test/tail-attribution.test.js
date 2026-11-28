@@ -210,9 +210,9 @@ describe('skew and straggler by tail cause', () => {
 
   it('raises executor memory for a GC-driven tail and speculation for a host-driven one', () => {
     const gc = findingOfType(analyzedRunFrom({ app, stages: stage(tail({ gcMs: 60000 })) }).catalog, 'straggler');
-    expect(gc.remediation).toEqual([{ kind: 'conf', key: 'spark.executor.memory', direction: 'increase', suggested: null }]);
+    expect(gc.remediation).toEqual([{ kind: 'conf', surface: 'infra', key: 'spark.executor.memory', direction: 'increase', suggested: null }]);
     const host = findingOfType(analyzedRunFrom({ app, stages: stage(tail({ hostMs: 80000, host: 'w', hostTasks: 9 })) }).catalog, 'straggler');
-    expect(host.remediation).toEqual([{ kind: 'conf', key: 'spark.speculation', direction: 'set', suggested: true }]);
+    expect(host.remediation).toEqual([{ kind: 'conf', surface: 'config', key: 'spark.speculation', direction: 'set', suggested: true }]);
   });
 
   it('gives a stage with a GC-bound tail no low-GC advice, and leaves other stages theirs', () => {

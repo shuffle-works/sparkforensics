@@ -8,7 +8,7 @@ logic: one declarative entry per pattern, each declared in its own folder,
 `incompleteRun` sets one), optional `inScorecard`, `property` and
 `suppressedBy`, and co-located `detect()` and `estimate()` functions. Each
 finding's `impactBand` and recommendation copy are set inside `detect()`, and so is its
-`remediation`: the structured `{kind: 'conf', key, direction, suggested}` form of the Spark
+`remediation`: the structured `{kind: 'conf', surface, key, direction, suggested}` form of the Spark
 properties that copy names (`increaseConf`, `decreaseConf` and `setConf` in
 `packages/core/src/remediation.ts`). A detector adds an entry only for a property its
 recommendation already names, and leaves `suggested` null unless it computes the value itself.
@@ -17,9 +17,15 @@ Entries apply together unless the recommendation words them as alternatives ("ei
 alternatives `set spark.dynamicAllocation.enabled` and `decrease spark.executor.instances`, and with
 it on `decrease spark.dynamicAllocation.maxExecutors` plus `decrease
 spark.dynamicAllocation.minExecutors` when the logged floor is above 0.
-`Remediation` is a union: `codeFix(hint)` builds the `{kind: 'code', hint}` entry for a fix no
+`Remediation` is a union: `codeFix(hint)` builds the `{kind: 'code', surface, hint}` entry for a fix no
 property makes, which the skew family emits when its origin is `other` or skew-join handling is
 on and `aqe-skew.ts` finds the job's code is what has to change. Code that reads `key` checks `kind` first.
+
+Every entry carries a `surface` (`RemediationSurface` in `finding-types.ts`) that says where the
+fix is applied. The constructors set it, so a detector never writes one: a property that sizes
+executors, the driver or the executor count is `infra`, any other property is `config`, and
+`codeFix` is `code`. `remediationSurfaces()` in `finding-action-label.ts` lists the distinct
+surfaces of a finding's entries in a fixed order, and the dashboard and the Markdown report read it.
 
 Each entry is built by the helper for its scope (`detectors/define.ts`): `defineStageDetector`,
 `defineSqlDetector`, `defineAppDetector` or `defineConfigDetector`. The

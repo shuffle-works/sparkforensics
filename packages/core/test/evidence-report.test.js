@@ -395,6 +395,15 @@ describe('buildEvidenceReport', () => {
       expect(skew.actionLabel).toBe('Fix task skew');
     });
 
+    it('gives every remediation entry a surface and lists them on the finding\'s markdown', () => {
+      const { markdown, json } = buildEvidenceReport(fixture());
+      const fixes = json.findings.filter((row) => row.remediation.length > 0);
+      expect(fixes.length).toBeGreaterThan(0);
+      for (const row of fixes) {
+        for (const entry of row.remediation) expect(['config', 'infra', 'data', 'code']).toContain(entry.surface);
+      }
+      expect(markdown).toMatch(/^- fix applies to: (config|infra|data|code)(, (config|infra|data|code))*$/m);    });
+
     it('markdown prints an action line for every finding', () => {
       const { markdown, json } = buildEvidenceReport(fixture());
       for (const row of json.findings) {

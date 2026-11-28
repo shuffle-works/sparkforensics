@@ -2,16 +2,17 @@ import { ArrowRight } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { findingActionLabel, recommendationParts, formatDuration, IMPACT_BAND_ORDER } from '@sparkforensics/core/view-model';
+import { findingActionLabel, recommendationParts, remediationSurfaces, formatDuration, IMPACT_BAND_ORDER } from '@sparkforensics/core/view-model';
 import { TagBadge } from '@/view/ImpactBadge';
 import { findingById, savingsOf, useInterpretation } from '@/view/interpretation';
 import { emptySelection, matchesFilter } from '@/view/finding-filter';
 import { selectTriageTargetForFinding, type TriageTarget } from '@/view/triage-target';
 import { ImpactEstimate } from '../ImpactEstimate.tsx';
-import type { Finding, ImpactBand, Stage } from '@sparkforensics/core/types';
+import type { Finding, ImpactBand, RemediationSurface, Stage } from '@sparkforensics/core/types';
 
 interface RecEntry {
   extended: string | null;
+  surfaces: RemediationSurface[];
 }
 
 /** Groups a stage's findings by `type`, one chip per type with its distinct
@@ -35,6 +36,7 @@ function groupFindingsByType(
     if (f.recommendation && !g.recs.has(f.recommendation)) {
       g.recs.set(f.recommendation, {
         extended: f.type === 'retryWaste' ? f.extended ?? null : null,
+        surfaces: remediationSurfaces(f.remediation),
       });
     }
   }
@@ -47,12 +49,14 @@ function groupFindingsByType(
 function RecommendationRow({
   rec,
   extended,
+  surfaces,
   finding,
   showImpactEstimate,
   className,
 }: {
   rec: string;
   extended: string | null;
+  surfaces: RemediationSurface[];
   finding: Finding;
   showImpactEstimate: boolean;
   className?: string;
@@ -65,6 +69,7 @@ function RecommendationRow({
         <span className="font-medium">What to try: </span>
         {fix}
       </p>
+      {surfaces.length > 0 ? <p className="text-xs text-muted-foreground">Applies to: {surfaces.join(', ')}</p> : null}
       {extended ? <p className="text-xs text-muted-foreground">{extended}</p> : null}
       {showImpactEstimate ? <ImpactEstimate finding={finding} /> : null}
     </div>
@@ -142,12 +147,13 @@ export function StageFindings({ stage, catalog, showInfo, onShowEvidence }: Stag
                   <TagBadge type={type} impactBand={impactBand} />
                   <h3 className="text-sm font-semibold">{findingActionLabel(finding)}</h3>
                 </div>
-                {[...recs.entries()].map(([rec, { extended }], i) => (
+                {[...recs.entries()].map(([rec, { extended, surfaces }], i) => (
                   <RecommendationRow
                     key={i}
                     className={i > 0 ? 'border-t pt-3' : undefined}
                     rec={rec}
                     extended={extended}
+                    surfaces={surfaces}
                     finding={finding}
                     // Per-type figure: show only once, on the first recommendation.
                     showImpactEstimate={i === 0 && hasEstimate}
