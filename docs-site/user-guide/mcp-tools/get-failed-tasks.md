@@ -18,9 +18,9 @@ The result has `runId` and `failures`:
 
 - `stageId`, `taskCount`, `failedTasks`, `stageFailureReason`
 - `failureReasons`: Spark's end-reason tags with a count each
-- `failureGroups`: the failed attempts grouped by cause, most frequent first, at most five. Each group has `count`, `reason`, `className`, `message`, `lossReason`, `exitCausedByApp` and a `stackExcerpt`.
+- `failureGroups`: the failed attempts grouped by cause, most frequent first, at most five. `failureGroupsOmitted` counts the rest. Each group has `count`, `reason`, `className`, `message`, `lossReason`, `exitCausedByApp` and a `stackExcerpt`.
 - `failedTaskSamples`: at most 20 failed attempts, each with `taskId`, `attemptNumber`, `host`, `executorId`, `reason`, `lossReason`, peak execution memory, memory spill and shuffle write
-- `retryFailureGroups`, `retryExecutorLosses`, `retryTaskSamples`: the same for attempts that a retry superseded, and the executor losses among them
+- `retryFailureGroups`, `retryExecutorLosses`, `retryTaskSamples`: the same for attempts that a retry superseded, and the executor losses among them. The groups and losses stop at five each, and `retryFailureGroupsOmitted` and `retryExecutorLossesOmitted` count the rest
 
 A stage the run does not hold fails with `stage-not-found`.
 
@@ -49,6 +49,7 @@ Example response (shortened):
         "stackExcerpt": "java.io.FileNotFoundException: /warehouse/part-0007 (No such file)\n\tat com.example.Load.open(Load.scala:9)"
       }
     ],
+    "failureGroupsOmitted": 0,
     "failedTaskSamples": [{ "taskId": 0, "attemptNumber": 0, "host": "host-1", "executorId": "7", "reason": "ExceptionFailure" }]
   }
 }

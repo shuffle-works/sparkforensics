@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectRun } from '../src/cli/collect-run.ts';
 import { resolveOrCreateRun, getStage, getFailedTasks, getSqlPlan } from '../src/mcp-tools.ts';
-import { stageDetail, sqlPlanDetail } from '../src/run-detail.ts';
+import { stageDetail, sqlPlanDetail, stageFailedTasks } from '../src/run-detail.ts';
 
 const AQE_LOG = fileURLToPath(new URL('./fixtures/aqe-skew-spark-4.0.ndjson', import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), 'sparkforensics-run-detail-'));
@@ -80,6 +80,34 @@ describe('sqlPlanDetail', () => {
   });
 });
 
+describe('stageFailedTasks', () => {
+  // Eight tasks of one stage fail, each with a different exception class, so the parser keeps eight
+  // distinct groups. The documented get_failed_tasks contract returns at most five and counts the rest.
+  it('returns at most five failure groups and counts the ones left out', async () => {
+    const path = join(dir, 'many-failures');
+    const tasks = Array.from({ length: 8 }, (_, i) => JSON.stringify({
+      Event: 'SparkListenerTaskEnd', 'Stage ID': 1,
+      'Task Info': { Index: i, 'Task ID': i, 'Launch Time': 0, 'Finish Time': 100, Failed: true, Host: HOST, 'Executor ID': '7' },
+      'Task End Reason': { Reason: 'ExceptionFailure', 'Class Name': `com.example.Error${i}`, Description: `failure ${i}` },
+      'Task Metrics': {},
+    }));
+    writeFileSync(path, `${[
+      '{"Event":"SparkListenerApplicationStart","App ID":"app-1","App Name":"t","Timestamp":0}',
+      '{"Event":"SparkListenerStageSubmitted","Stage Info":{"Stage ID":1,"Stage Name":"load","Number of Tasks":8,"Submission Time":0}}',
+      ...tasks,
+      '{"Event":"SparkListenerStageCompleted","Stage Info":{"Stage ID":1,"Stage Name":"load","Number of Tasks":8,"Completion Time":300}}',
+      '{"Event":"SparkListenerApplicationEnd","Timestamp":300}',
+    ].join('\n')}\n`);
+    const { appModel } = await collectRun(path);
+    const failures = stageFailedTasks(appModel, 1);
+    expect(failures.failedTasks).toBe(8);
+    expect(failures.failureGroups).toHaveLength(5);
+    expect(failures.failureGroupsOmitted).toBe(3);
+    expect(failures.retryFailureGroupsOmitted).toBe(0);
+    expect(failures.retryExecutorLossesOmitted).toBe(0);
+  });
+});
+
 describe('failed tasks through the cached run', () => {
   it('groups the failures of a stage by cause', async () => {
     const { runId } = await resolveOrCreateRun({ source: { path: writeFailingLog() } });
@@ -87,6 +115,7 @@ describe('failed tasks through the cached run', () => {
     expect(failures.failedTasks).toBe(3);
     expect(failures.failureGroups.map((g) => [g.reason, g.count])).toEqual([['ExceptionFailure', 2], ['ExecutorLostFailure', 1]]);
     expect(failures.failureGroups[0].message).toContain('/warehouse/customers/part-0007');
+    expect(failures.failureGroupsOmitted).toBe(0);
     expect(failures.failedTaskSamples).toHaveLength(3);
     expect(getStage(runId, 1).stage.hosts[0].host).toBe(HOST);
   });

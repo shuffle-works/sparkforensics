@@ -13,7 +13,7 @@ import { stageIdsForSqlExec } from './sql-stages.ts';
 import type { AppModel, PlanNode, TailAttribution } from './types.ts';
 import type { StageFailureReason, StageLocalityStat } from './stage-quantiles.ts';
 import type { FailedTaskSample } from './event-handlers.ts';
-import type { ExecutorLossGroup, TaskFailureGroup } from './task-failure.ts';
+import { MAX_FAILURE_GROUPS, type ExecutorLossGroup, type TaskFailureGroup } from './task-failure.ts';
 
 const MAX_LISTED_HOSTS = 5;
 const MAX_PLAN_SCANS = 20;
@@ -101,23 +101,29 @@ export interface StageFailedTasks {
   stageId: number; taskCount: number; failedTasks: number; stageFailureReason: string | null;
   failureReasons: StageFailureReason[];
   /** The stage's failed attempts grouped by cause, most frequent first. */
-  failureGroups: TaskFailureGroup[];
+  failureGroups: TaskFailureGroup[]; failureGroupsOmitted: number;
   /** A sample of the failed attempts, with the host and executor each ran on. */
   failedTaskSamples: FailedTaskSample[];
   /** Failures of attempts a retry superseded, and the executor losses among them. */
-  retryFailureGroups: TaskFailureGroup[];
-  retryExecutorLosses: ExecutorLossGroup[];
+  retryFailureGroups: TaskFailureGroup[]; retryFailureGroupsOmitted: number;
+  retryExecutorLosses: ExecutorLossGroup[]; retryExecutorLossesOmitted: number;
   retryTaskSamples: FailedTaskSample[];
 }
 
-/** The failed tasks of one stage, with Spark's reason for each group. The parser already bounds every
- * list (groups and samples per stage), so this returns them as they are. */
+const omitted = (rows: unknown[]) => Math.max(0, rows.length - MAX_FAILURE_GROUPS);
+
+/** The failed tasks of one stage, with Spark's reason for each group. The parser bounds the samples;
+ * the groups and executor losses are cut to the most frequent few here, with the rest counted. */
 export function stageFailedTasks(model: AppModel, stageId: number): StageFailedTasks {
   const s = stageOf(model, stageId);
   return {
     stageId: s.id, taskCount: s.taskCount, failedTasks: s.failedTasks, stageFailureReason: s.stageFailureReason,
-    failureReasons: s.failureReasons, failureGroups: s.failureGroups, failedTaskSamples: s.failedTaskSamples,
-    retryFailureGroups: s.retryFailureGroups, retryExecutorLosses: s.retryExecutorLosses, retryTaskSamples: s.retryTaskSamples,
+    failureReasons: s.failureReasons,
+    failureGroups: s.failureGroups.slice(0, MAX_FAILURE_GROUPS), failureGroupsOmitted: omitted(s.failureGroups),
+    failedTaskSamples: s.failedTaskSamples,
+    retryFailureGroups: s.retryFailureGroups.slice(0, MAX_FAILURE_GROUPS), retryFailureGroupsOmitted: omitted(s.retryFailureGroups),
+    retryExecutorLosses: s.retryExecutorLosses.slice(0, MAX_FAILURE_GROUPS), retryExecutorLossesOmitted: omitted(s.retryExecutorLosses),
+    retryTaskSamples: s.retryTaskSamples,
   };
 }
 

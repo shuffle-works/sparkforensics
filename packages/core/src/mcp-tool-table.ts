@@ -355,7 +355,7 @@ export function mcpToolEntries({ thresholds, generator, defaultShsBaseUrl }: Mcp
 
     tool({
       name: 'get_failed_tasks',
-      description: 'The failed tasks of one stage of an already loaded run, with the reason: failure groups (count, Spark reason, exception class, message, loss reason, stack excerpt), a sample of failed attempts with their host and executor, and the groups and samples of attempts a retry superseded. The parser caps every list, so a result stays small. With redact the message text is replaced and the stack excerpt keeps only class names and frames. Pass the runId of an earlier call, or a source. ' + RUN_ID_NOTE,
+      description: 'The failed tasks of one stage of an already loaded run, with the reason: failure groups (count, Spark reason, exception class, message, loss reason, stack excerpt), a sample of failed attempts with their host and executor, and the groups and samples of attempts a retry superseded. At most five groups and five executor losses come back, most frequent first; failureGroupsOmitted, retryFailureGroupsOmitted and retryExecutorLossesOmitted count the rest. With redact the message text is replaced and the stack excerpt keeps only class names and frames. Pass the runId of an earlier call, or a source. ' + RUN_ID_NOTE,
       inputSchema: { ...runRefSchema, stageId: z.number().int().nonnegative(), redact: z.boolean().optional() },
       outputSchema: getFailedTasksOutput,
       cli: { none: 'The CLI report carries failed-task evidence on its failures findings; it has no per-stage listing.' },
