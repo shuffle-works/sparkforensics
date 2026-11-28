@@ -70,7 +70,7 @@ finding row carries `intentNote`: its `savings` figure with its unit, `guards`, 
 `rightSizing` under either intent, `timeCostMs`, how much longer the scaling model puts the stages at
 the suggested size. A guard names a fix that raises capacity under `cost` or lowers it under
 `performance`, with the reason. Its size is not estimated, except the `rightSizing` cut, whose
-reason gives `timeCostMs`. The verdict keeps its own order, and
+reason gives `timeCostMs` and which has no guard when `timeCostMs` is zero. The verdict keeps its own order, and
 without `--intent` the report has neither field. Rows in `findings` can be one per stage, so the Markdown report
 lists a host or executor that lags in several stages once, with a line of evidence per stage.
 `summary.impactBandCounts` always counts every band, and `Findings to act on`

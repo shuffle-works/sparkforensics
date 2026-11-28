@@ -58,16 +58,18 @@ export function intentSavings(estimate: ImpactEstimate | undefined, intent: Inte
   return value == null ? null : { unit: 'coreMs', value };
 }
 
-/** `timeCostMs` is the finding's modeled time cost, when it has one; it sizes a capacity cut. */
+/** `timeCostMs` is the finding's modeled time cost, when it has one: it sizes a capacity cut, and a
+ * cut it puts at no time cost is not guarded. */
 export function intentGuards(remediation: readonly Remediation[], intent: Intent, timeCostMs?: number): IntentGuard[] {
   const wrongWay = intent === 'cost' ? 'increase' : 'decrease';
   return remediation.flatMap((r) => {
     if (r.kind !== 'conf' || r.direction !== wrongWay || !CAPACITY_KEYS.has(r.key)) return [];
+    if (intent === 'performance' && timeCostMs !== undefined && timeCostMs <= 0) return [];
     const reason = intent === 'cost'
       ? `Raising ${r.key} holds more capacity, so the run costs more. The size of the increase is not estimated.`
       : timeCostMs === undefined
         ? `Lowering ${r.key} holds less capacity, so the run may take longer. The size of the slowdown is not estimated.`
-        : `Lowering ${r.key} holds less capacity. The scaling model puts the stages ${timeCostMs > 0 ? `${formatDuration(timeCostMs)} longer` : 'no longer'} at the suggested size.`;
+        : `Lowering ${r.key} holds less capacity. The scaling model puts the stages ${formatDuration(timeCostMs)} longer at the suggested size.`;
     return [{ key: r.key, reason }];
   });
 }

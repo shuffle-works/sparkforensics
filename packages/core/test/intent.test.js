@@ -57,9 +57,10 @@ describe('intentGuards', () => {
     const [slower] = intentGuards(remediation, 'performance', 90_000);
     expect(slower.reason).toContain('1m 30s longer');
     expect(slower.reason).not.toContain('not estimated');
-    const [same] = intentGuards(remediation, 'performance', 0);
-    expect(same.reason).toContain('no longer');
-    expect(same.reason).not.toContain('not estimated');
+  });
+
+  it('does not guard a capacity decrease the model puts at no time cost', () => {
+    expect(intentGuards(remediation, 'performance', 0)).toEqual([]);
   });
 });
 
@@ -85,7 +86,7 @@ describe('buildEvidenceReport with an intent', () => {
     expect(json.findings.every((row) => !('intentNote' in row))).toBe(true);
   });
 
-  it('shows the modeled time cost of right-sizing under both intents, and sizes its capacity cut under performance', async () => {
+  it('shows the modeled time cost of right-sizing under both intents, and does not guard a cut it puts at no time cost', async () => {
     // Every stage runs 8 tasks on 16 cores, so at 8 cores each stage still runs in one wave: no time cost.
     const appModel = await fixtureModel('right-sizing');
     const cost = buildEvidenceReport(appModel, { markdown: false, intent: 'cost' }).json;
@@ -99,9 +100,7 @@ describe('buildEvidenceReport with an intent', () => {
     const performance = buildEvidenceReport(appModel, { markdown: false, intent: 'performance' }).json;
     const perfRow = performance.findings.find((r) => r.type === 'rightSizing');
     expect(perfRow?.intentNote?.timeCostMs).toBe(0);
-    const cut = perfRow?.intentNote?.guards.find((g) => g.key === 'spark.executor.instances');
-    expect(cut?.reason).toContain('no longer');
-    expect(cut?.reason).not.toContain('not estimated');
+    expect(perfRow?.intentNote?.guards).toEqual([]);
   });
 
   it('says a zero right-sizing time cost in words in the Markdown, not as a dash', async () => {

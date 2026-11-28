@@ -127,7 +127,7 @@ error, and when both are given `runId` wins):
   rows too) carries `intentNote`: `savings` (`unit` `coreMs` or `wallClockMs`, and `value`),
   `guards` (fixes that raise capacity under `cost` or lower it under `performance`, each with a
   `reason`; the size of the move is not estimated, except the `rightSizing` cut, whose reason
-  gives `timeCostMs`) and, for `rightSizing` under either intent, `timeCostMs`, how much longer the scaling model puts the stages at the suggested size. The
+  gives `timeCostMs`, and which has no guard when `timeCostMs` is zero) and, for `rightSizing` under either intent, `timeCostMs`, how much longer the scaling model puts the stages at the suggested size. The
   verdict keeps its own order. Without `intent` the result has neither field.
 - `format`: `"json" | "md"` (default `"json"`), switches `content[0].text` to
   a rendered Markdown report instead of JSON. With `"md"`, `structuredContent`
