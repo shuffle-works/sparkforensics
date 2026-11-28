@@ -51,7 +51,7 @@ run whose jobs all succeeded passes it, even when it retried failed tasks
 (`--max-failed-task-rate` counts those). The exit code is 0 when
 every budget passes, 1 when one is violated, 3 when none is violated but one
 is inconclusive, 2 for a usage error (bad flags or arguments, a budget value
-that is not a non-negative decimal, an unknown `--impact`, `--type` or
+that is not a non-negative decimal, an unknown `--impact`, `--type`, `--intent` or
 `--fail-on-introduced` value, an invalid `--thresholds` or `--budgets` file),
 4 when the candidate log can't be read or parsed or its History Server fetch
 fails, 5 when the `--baseline` log can't be read or parsed or when `--auto-baseline`
@@ -1017,7 +1017,7 @@ finishes. `--out <path>` writes the lines to a file instead of stdout, and
 `--format ndjson` selects this output for a single candidate too. The mode
 can't be combined with `--export-html`, `--format json` or `--format md`
 (exit 2), and `--format ndjson` with a single `--app-id` is refused. `--redact`, `--thresholds`, `--impact`, `--type`,
-`--stage`, `--conf-keys`, `--conf-redact-regex` and every budget flag apply
+`--stage`, `--intent`, `--conf-keys`, `--conf-redact-regex` and every budget flag apply
 to each candidate.
 
 Each line is one JSON object:
