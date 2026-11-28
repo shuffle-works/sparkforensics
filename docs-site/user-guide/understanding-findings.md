@@ -482,8 +482,10 @@ for Databricks, the end-of-support dates on the
 and the
 [end-of-support releases](https://docs.databricks.com/aws/en/release-notes/runtime/eos)
 pages. A release the table does not list is never flagged. That covers
-Databricks Runtime 10.4 LTS and earlier, whose pages give no date, and any
-release newer than the table.
+any release newer than the table, and Databricks Runtime 10.4 LTS and
+earlier: the end-of-support page's oldest row is 10.5, and for older
+releases it says only "Databricks Runtime 10.4 LTS and earlier have reached
+end-of-life", with no date.
 
 There is no table-format finding for Iceberg or Delta. The log can show
 that a session loaded the Iceberg or Delta extensions, but the vendor

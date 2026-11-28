@@ -7,8 +7,10 @@
 // Databricks Runtime, the "End-of-support date" columns (no support or fixes after it):
 //   https://docs.databricks.com/aws/en/release-notes/runtime/
 //   https://docs.databricks.com/aws/en/release-notes/runtime/eos
-// The Databricks pages give no date for 10.4 LTS and earlier (already end-of-life) or for 18 LTS
-// and 19 (no "major.minor.x" runtime string to match), so those releases are left out.
+// The eos page's oldest row is 10.5. For older releases it states only "Databricks Runtime 10.4 LTS
+// and earlier have reached end-of-life" and "Release notes for those versions have been removed from
+// the documentation", with no date, so they are left out. 18 LTS and 19 have no "major.minor.x"
+// runtime string to match and are left out too.
 import type { RunPlatform } from './run-platform.ts';
 
 // [major, first minor, last minor, first day without support]

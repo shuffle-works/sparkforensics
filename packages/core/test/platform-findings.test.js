@@ -96,7 +96,9 @@ describe('gravitonCandidate', () => {
 // Expected dates come from the vendors' lifecycle pages, not from platform-support.ts:
 // EMR 6.5 "End of support start date" September 1, 2026 and 7.13 April 21, 2028
 // (docs.aws.amazon.com/emr/latest/ReleaseGuide/emr-standard-support.html); Databricks Runtime 12.2 LTS
-// end-of-support Mar 1, 2026 (docs.databricks.com/aws/en/release-notes/runtime/eos).
+// end-of-support Mar 1, 2026 (docs.databricks.com/aws/en/release-notes/runtime/eos). That eos page's
+// oldest row is 10.5 and it gives 10.4 LTS no date ("Databricks Runtime 10.4 LTS and earlier have
+// reached end-of-life"), so a 10.4 run has no date to compare against and must stay silent.
 describe('unsupportedRuntime', () => {
   /** @param {string} label */
   const emr = (label) => ({ EMR_RELEASE_LABEL: label, 'os.arch': 'amd64' });
@@ -121,7 +123,7 @@ describe('unsupportedRuntime', () => {
     ['an EMR run before end of support', {}, emr('emr-6.5.0'), at('2026-08-31T12:00:00Z')],
     ['a supported EMR release', {}, emr('emr-7.13.0'), at('2026-11-28T00:00:00Z')],
     ['an EMR release newer than the table', {}, emr('emr-7.15.0'), at('2030-01-01T00:00:00Z')],
-    ['a Databricks release the pages give no date for', databricks('10.4.x-scala2.12'), {}, at('2030-01-01T00:00:00Z')],
+    ['Databricks 10.4 LTS, which the eos page lists with no date', databricks('10.4.x-scala2.12'), {}, at('2030-01-01T00:00:00Z')],
     ['Databricks on Azure', databricks('12.2.x-scala2.12', 'Azure'), {}, at('2030-01-01T00:00:00Z')],
     ['no platform', { 'spark.master': 'yarn' }, { 'os.arch': 'amd64' }, at('2030-01-01T00:00:00Z')],
   ])('stays silent for %s', async (_name, spark, system, startTime) => {
