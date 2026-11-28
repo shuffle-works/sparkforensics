@@ -33,3 +33,10 @@ test('records nothing for a process that stays offline', () => {
   expect(status).toBe(0);
   expect(guard?.attempts()).toEqual([]);
 });
+
+test('fails when the process ran without the guard', () => {
+  const current = denyNetwork();
+  guard = current;
+  spawnSync(process.execPath, ['-e', 'process.stdout.write("ok")'], { encoding: 'utf8' });
+  expect(() => current.attempts()).toThrow(/not loaded/);
+});
