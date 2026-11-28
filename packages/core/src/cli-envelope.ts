@@ -6,7 +6,10 @@ import type { ComparisonOutput } from './comparison-output.ts';
 import type { EvidenceReportJson } from './evidence-report.ts';
 import type { runOutputBlocks } from './run-output.ts';
 
-/** Bumped when the envelope's own keys change; the run's report carries its own `schemaVersion`. */
+/**
+ * Bumped when an envelope key is removed, renamed or changes meaning; a new optional key keeps it.
+ * The run's report carries its own `schemaVersion`.
+ */
 export const CLI_ENVELOPE_SCHEMA_VERSION = 1;
 
 /** The evidence report of the analyzed run with the blocks the CLI and MCP share. */

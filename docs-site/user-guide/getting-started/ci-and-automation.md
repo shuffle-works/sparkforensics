@@ -19,8 +19,9 @@ Output is JSON by default; `--format md` writes the Markdown report instead.
 `--format json` writes one object whatever the flags:
 `{ schemaVersion, run, comparison, baselineSelection, budgets }`.
 
-- `schemaVersion` is `1`; it changes only when these keys change. The run
-  report inside `run` has its own `schemaVersion`.
+- `schemaVersion` is `1`. A new optional key does not change it; removing,
+  renaming or changing the meaning of a key does. The run report inside `run`
+  has its own `schemaVersion`.
 - `run` is the report of the analyzed run: the evidence report (`summary`,
   `verdict`, `findings`, `recommendations`, `cleanChecks`, ...) with
   `notesHidden`, `generator`, `app`, `metrics` and `effectiveConf`.
