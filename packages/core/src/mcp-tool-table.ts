@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import {
-  resolveOrCreateRun, diagnoseRun, diagnoseHeadline, getRunSummary, compareRuns, resolveFindingEvidence, getFindingDocumentation, getReferenceDoc, evaluateBudgetsForRun,
+  resolveOrCreateRun, diagnoseRun, diagnoseHeadline, getRunSummary, getStage, getFailedTasks, getSqlPlan, compareRuns, resolveFindingEvidence, getFindingDocumentation, getReferenceDoc, evaluateBudgetsForRun,
   type DiagnoseRunResult,
 } from './mcp-tools.ts';
 import { paginateDiagnose, DEFAULT_PAGE_CHARS } from './diagnose-pagination.ts';
@@ -13,6 +13,7 @@ import { IMPACT_BANDS } from './impact-band-order.ts';
 import { COMPARISON_METRIC_KEYS } from './run-comparison.ts';
 import { FINDING_TYPES } from './cli/flag-values.ts';
 import { listDetectors } from './detector-listing.ts';
+import { DEFAULT_PLAN_NODES, MAX_PLAN_NODES } from './run-detail.ts';
 
 // z.enum wants a non-empty tuple; these lists are never empty.
 const nonEmpty = <T extends string>(values: readonly T[]) => values as [T, ...T[]];
@@ -195,6 +196,12 @@ const getFindingDocumentationOutput = {
   type: z.string(), name: z.string(), detectionDoc: z.unknown(), tuningDoc: z.unknown(),
 };
 
+const getStageOutput = { runId: outputRunId, stage: z.record(z.string(), z.unknown()) };
+
+const getFailedTasksOutput = { runId: outputRunId, failures: z.record(z.string(), z.unknown()) };
+
+const getSqlPlanOutput = { runId: outputRunId, plan: z.record(z.string(), z.unknown()) };
+
 const listDetectorsOutput = { count: z.number(), detectors: z.array(z.unknown()) };
 
 const getReferenceDocOutput = { anchor: z.string(), title: z.string(), content: z.string() };
@@ -332,6 +339,43 @@ export function mcpToolEntries({ thresholds, generator, defaultShsBaseUrl }: Mcp
       cli: { twin: 'sparkforensics-analyze <log>' },
       handler: ({ runId, source, appId, findingId, redact }) => toolResult(
         resolveFindingEvidence({ runId, source, appId }, findingId, { redact, thresholds }),
+      ),
+    }),
+
+    tool({
+      name: 'get_stage',
+      description: 'Raw detail of one stage of an already loaded run, for drill-down after diagnose_run names a stageId: task duration, shuffle-read and spill quantiles (p50, p95, max over the stage\'s tasks, plus the stage total), input, output and shuffle bytes, GC, stragglers and what made the slow tail slow, the five busiest hosts and executors, locality counts, and the sqlExecutionId to pass to get_sql_plan. Pass the runId of an earlier call, or a source. ' + RUN_ID_NOTE,
+      inputSchema: { ...runRefSchema, stageId: z.number().int().nonnegative(), redact: z.boolean().optional() },
+      outputSchema: getStageOutput,
+      cli: { none: 'The CLI report lists per-stage rows in metrics.stages; it has no single-stage drill-down.' },
+      handler: ({ source, runId, stageId, redact }) => toolResult(
+        resolveOrCreateRun({ source, runId }, { thresholds }).then(({ runId: id }) => getStage(id, stageId, { redact, thresholds })),
+      ),
+    }),
+
+    tool({
+      name: 'get_failed_tasks',
+      description: 'The failed tasks of one stage of an already loaded run, with the reason: failure groups (count, Spark reason, exception class, message, loss reason, stack excerpt), a sample of failed attempts with their host and executor, and the groups and samples of attempts a retry superseded. The parser caps every list, so a result stays small. With redact the message text is replaced and the stack excerpt keeps only class names and frames. Pass the runId of an earlier call, or a source. ' + RUN_ID_NOTE,
+      inputSchema: { ...runRefSchema, stageId: z.number().int().nonnegative(), redact: z.boolean().optional() },
+      outputSchema: getFailedTasksOutput,
+      cli: { none: 'The CLI report carries failed-task evidence on its failures findings; it has no per-stage listing.' },
+      handler: ({ source, runId, stageId, redact }) => toolResult(
+        resolveOrCreateRun({ source, runId }, { thresholds }).then(({ runId: id }) => getFailedTasks(id, stageId, { redact, thresholds })),
+      ),
+    }),
+
+    tool({
+      name: 'get_sql_plan',
+      description: 'One SQL execution of an already loaded run: the plan as an operator list in plan order (depth gives the tree, each row has its stageIds and first metrics), the scans with their pushed filters, the plan warnings, the execution\'s stageIds and timing. At most maxNodes operators come back, nodesOmitted counts the rest. planAvailable is false when the log holds no plan. Take the executionId from get_stage (sqlExecutionId). Pass the runId of an earlier call, or a source. ' + RUN_ID_NOTE,
+      inputSchema: {
+        ...runRefSchema, executionId: z.number().int().nonnegative(), redact: z.boolean().optional(),
+        maxNodes: z.number().int().min(1).max(MAX_PLAN_NODES).optional()
+          .describe(`List at most this many operators (default ${DEFAULT_PLAN_NODES}).`),
+      },
+      outputSchema: getSqlPlanOutput,
+      cli: { none: 'The CLI report summarizes plan findings; it does not print a plan.' },
+      handler: ({ source, runId, executionId, redact, maxNodes }) => toolResult(
+        resolveOrCreateRun({ source, runId }, { thresholds }).then(({ runId: id }) => getSqlPlan(id, executionId, { redact, thresholds, maxNodes })),
       ),
     }),
 

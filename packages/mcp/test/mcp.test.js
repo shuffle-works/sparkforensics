@@ -53,7 +53,7 @@ describe('published sparkforensics-mcp stdio bin entrypoint', () => {
     expect(licenses).toMatch(/^@modelcontextprotocol\/sdk@\S+ \(MIT\)$/m);
   });
 
-  it('starts and lists all 9 tools over stdio via the installed .bin symlink', async () => {
+  it('starts and lists every tool over stdio via the installed .bin symlink', async () => {
     const transport = new StdioClientTransport({ command: binPath, args: [] });
     client = new Client({ name: 'test-client', version: '1.0.0' });
     await client.connect(transport);
