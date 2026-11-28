@@ -137,7 +137,8 @@ Top to bottom, in `Dashboard.tsx`'s `FilteredBoard`:
    (see below), and no other type jumps the order. Each step shows its tag,
    action label, stage and savings, then "What's happening:" (the
    measurement) and "What to try:" (the fix), split from the recommendation
-   by core `recommendationParts`; a step that merged other types at its
+   by core `recommendationParts`, then, in the Advanced view,
+   "Applies to:" (core `remediationSurfaces`) when the finding has a `remediation`; a step that merged other types at its
    location adds "Also flagged here, likely the same cause: ...", and the
    summary says once that same-stage findings are grouped. A step's stage
    label opens its stage details, and its one **Show evidence** opens the

@@ -23,7 +23,7 @@ describe('single-key shuffle in a hand-made log', () => {
     expect(f.recommendation).toContain('holds 100% of the stage\'s shuffle read');
     expect(f.recommendation).toContain('almost all rows share one key');
     expect(f.recommendation).not.toContain('AQE');
-    expect(f.remediation).toEqual([{ kind: 'code', hint: expect.stringContaining('random key') }]);
+    expect(f.remediation).toEqual([{ kind: 'code', surface: 'code', hint: expect.stringContaining('random key') }]);
   });
 });
 

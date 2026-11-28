@@ -10,7 +10,7 @@ import type { StepEvidence, StepLayout } from '@/view/board-layout';
 import { landmarkRowKey, VERDICT_LANDMARK } from '@/view/route-keys';
 import { useStore, useWidgetDensity } from '@/store/store';
 import type { InterpretationState } from '@/view/interpretation';
-import { findingName, LANE_LABELS, recommendationParts, findingActionLabel } from '@sparkforensics/core/view-model';
+import { findingName, LANE_LABELS, recommendationParts, findingActionLabel, remediationSurfaces } from '@sparkforensics/core/view-model';
 import { useOptionalDocs } from '@/view/DocsContext';
 import { TagBadge } from '@/view/ImpactBadge';
 import { findingById, savingsOf } from '@/view/interpretation';
@@ -89,6 +89,7 @@ export function NextStepItem({
   const meaning = savings?.meaning ?? null;
   const titleId = `next-step-${index}-title`;
   const advanced = useWidgetDensity() === 'advanced';
+  const advancedSurfaces = advanced ? remediationSurfaces(finding.remediation) : [];
   const codeShown = useStepCodesShown();
   const provenance = advanced ? (savings?.provenance ?? null) : null;
   // Same rule every widget uses: only a marker other than high is shown.
@@ -140,9 +141,16 @@ export function NextStepItem({
           <span className="font-semibold text-foreground">What to try: </span>
           {fix}
         </p>
-        {provenance || confidence ? (
-          // Advanced view: how far to trust the step's number and the finding.
+        {advancedSurfaces.length > 0 || provenance || confidence ? (
+          // Advanced view: where the fix applies, then how far to trust the step's number and the finding.
           <p className="text-xs text-muted-foreground" data-testid="next-step-provenance">
+            {advancedSurfaces.length > 0 ? (
+              <>
+                <span className="font-medium text-foreground">Applies to: </span>
+                {advancedSurfaces.join(', ')}
+                {provenance || confidence ? ' · ' : ''}
+              </>
+            ) : null}
             {provenance ? (
               <>
                 <span className="font-medium text-foreground">Estimate: </span>

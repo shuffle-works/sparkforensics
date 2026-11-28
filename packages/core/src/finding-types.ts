@@ -18,10 +18,16 @@ import type { UnionToIntersection } from './detectors/types.ts';
  * idle-capacity finding does with dynamic allocation off: then a consumer applies one. */
 export type Remediation = ConfRemediation | CodeRemediation;
 
+/** Where a fix is applied, which says how much review it needs. `config` is a job-level Spark
+ * property, `infra` is capacity (executor and driver size, executor counts), `data` is the layout
+ * or statistics of the tables the job reads, and `code` is the job's own code. */
+export type RemediationSurface = 'config' | 'infra' | 'data' | 'code';
+
 /** A Spark property the detector already names; `suggested` is null when it computes no value.
  * Sizes carry a Spark unit suffix ("384m"), counts are plain numbers, switches are booleans. */
 export interface ConfRemediation {
   kind: 'conf';
+  surface: 'config' | 'infra';
   key: string;
   direction: 'increase' | 'decrease' | 'set';
   suggested: number | string | boolean | null;
@@ -31,6 +37,7 @@ export interface ConfRemediation {
  * wording the finding's `recommendation` gives. */
 export interface CodeRemediation {
   kind: 'code';
+  surface: 'code' | 'data';
   hint: string;
 }
 

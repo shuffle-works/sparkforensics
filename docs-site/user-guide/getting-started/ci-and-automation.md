@@ -113,12 +113,18 @@ and no change to the job.
 
 ```json
 "remediation": [
-  { "kind": "conf", "key": "spark.sql.shuffle.partitions", "direction": "increase", "suggested": 800 }
+  { "kind": "conf", "surface": "config", "key": "spark.sql.shuffle.partitions", "direction": "increase", "suggested": 800 }
 ]
 ```
 
 - `kind` is `"conf"` (a Spark property) or `"code"` (a change to the job's code
   or data). A consumer that reads `key` checks `kind` first.
+- `surface` says where the change is applied, which sets how much review it needs: `"config"`
+  (a job-level Spark property), `"infra"` (a property that sizes executors, the driver or the
+  executor count, such as `spark.executor.memory`), `"data"` (the layout or statistics of the
+  tables the job reads) or `"code"` (the job's own code). A `conf` entry is `config` or `infra`,
+  and a `code` entry is `code` or `data`. The Markdown report lists a finding's surfaces on a
+  `fix applies to` line, and the Advanced view of the dashboard shows them as `Applies to`.
 - `direction` is `"increase"` or `"decrease"` (move the current value that
   way) or `"set"` (take the `suggested` value, for a switch or a class name).
 - Entries apply together unless the `recommendation` words them as
@@ -132,10 +138,10 @@ and no change to the job.
   none. Counts are numbers, switches are booleans, sizes carry a Spark unit
   suffix (`"1024m"`).
 
-A `code` entry has no `key`, `direction` or `suggested`, only a `hint`:
+A `code` entry has no `key`, `direction` or `suggested`, only a `surface` and a `hint`:
 
 ```json
-"remediation": [{ "kind": "code", "hint": "salt the key or repartition on a better key" }]
+"remediation": [{ "kind": "code", "surface": "code", "hint": "salt the key or repartition on a better key" }]
 ```
 
 Skew findings, and straggler findings whose cause is `data`, carry one when no property can fix them: the

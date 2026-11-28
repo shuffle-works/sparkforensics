@@ -14,7 +14,7 @@ import { findingName, LANE_LABELS, titleCase } from './finding-names.ts';
 import { mdInline } from './markdown-inline.ts';
 import { redactReport, redactRunModel } from './redact.ts';
 import { formatTaskFailureHeadline, type TaskFailureGroup } from './task-failure.ts';
-import { findingActionLabel } from './finding-action-label.ts';
+import { findingActionLabel, remediationSurfaces } from './finding-action-label.ts';
 import { findingKeyer } from './run-comparison.ts';
 import { countHiddenNotes, DEFAULT_MIN_BAND, matchesFindingFilterCriteria, singleStageId } from './finding-filter-predicate.ts';
 import { buildRecommendationRollup, isActionable, isEligible, rankFindings, rankImpactMs, resourceGroupTotal, type RollupGroup } from './recommendation-rollup.ts';
@@ -684,6 +684,8 @@ function renderMarkdown(json: EvidenceReportJson, incomplete: boolean, notesHidd
     lines.push(`- action: ${mdInline(r.actionLabel)}`);
     if (r.metric != null) lines.push(`- ${mdInline(r.metric)}: ${mdInline(String(r.valueText ?? r.value))}`);
     if (r.recommendation) lines.push(`- ${mdInline(r.recommendation)}`);
+    const surfaces = remediationSurfaces(r.remediation);
+    if (surfaces.length > 0) lines.push(`- fix applies to: ${surfaces.join(', ')}`);
     if (r.confidence) lines.push(`- confidence: ${r.confidence}`);
     if (r.validationRequired) lines.push(`- validation: ${mdInline(r.validationRequired)}`);
     if (r.tunedThresholds) lines.push(`- tuned thresholds: ${describeTunedThresholds(r.tunedThresholds)}`);

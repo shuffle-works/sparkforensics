@@ -167,7 +167,7 @@ describe('underBroadcast: effective broadcast threshold', () => {
   it('judges against the logged static threshold without AQE', () => {
     const [f] = under(join('Inner', small, large), { config: { 'spark.sql.autoBroadcastJoinThreshold': '1m' } });
     expect(f.broadcastThreshold).toBe('limits');
-    expect(f.remediation).toEqual([{ kind: 'conf', key: 'spark.sql.autoBroadcastJoinThreshold', direction: 'increase', suggested: null }]);
+    expect(f.remediation).toEqual([{ kind: 'conf', surface: 'config', key: 'spark.sql.autoBroadcastJoinThreshold', direction: 'increase', suggested: null }]);
   });
 
   it('uses the adaptive threshold when AQE ran and it is set, and names that key', () => {
@@ -302,7 +302,7 @@ describe('overBroadcast: effective broadcast threshold', () => {
     const config = { 'spark.sql.adaptive.autoBroadcastJoinThreshold': '2g' };
     const [f] = findingsOf('overBroadcast', aqe(broadcast(1.5 * GiB)), { config });
     expect(f.broadcastThreshold).toBe('limits');
-    expect(f.remediation).toEqual([{ kind: 'conf', key: 'spark.sql.adaptive.autoBroadcastJoinThreshold', direction: 'decrease', suggested: null }]);
+    expect(f.remediation).toEqual([{ kind: 'conf', surface: 'config', key: 'spark.sql.adaptive.autoBroadcastJoinThreshold', direction: 'decrease', suggested: null }]);
     expect(f.recommendation).toContain('misconfigured spark.sql.adaptive.autoBroadcastJoinThreshold');
     expect(coreFindingGenericRecommendation(f)).toContain('misconfigured spark.sql.adaptive.autoBroadcastJoinThreshold');
   });
@@ -311,7 +311,7 @@ describe('overBroadcast: effective broadcast threshold', () => {
     const config = { 'spark.sql.autoBroadcastJoinThreshold': '4g', 'spark.sql.adaptive.autoBroadcastJoinThreshold': '10m' };
     const [f] = findingsOf('overBroadcast', aqe(broadcast(1.5 * GiB)), { config });
     expect(f.broadcastThreshold).toBe('limits');
-    expect(f.remediation).toEqual([{ kind: 'conf', key: 'spark.sql.autoBroadcastJoinThreshold', direction: 'decrease', suggested: null }]);
+    expect(f.remediation).toEqual([{ kind: 'conf', surface: 'config', key: 'spark.sql.autoBroadcastJoinThreshold', direction: 'decrease', suggested: null }]);
     expect(f.recommendation).toContain('misconfigured spark.sql.autoBroadcastJoinThreshold.');
   });
 

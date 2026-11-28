@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 
 import type { Finding } from '../src/types';
-import { findingActionLabel } from '../src/finding-action-label';
+import { findingActionLabel, remediationSurfaces } from '../src/finding-action-label';
+import { codeFix, decreaseConf, increaseConf, setConf } from '../src/remediation';
 
 // The one action-label function the dashboard, the run verdict and the
 // evidence report share: each type's FINDING_PRESENTATION row, then the type's
@@ -117,4 +118,14 @@ test('falls back to the name for a type with no action label, and to the raw typ
   expect(findingActionLabel(finding({ type: 'incompleteRun' }))).toBe('incomplete run');
   // Intentionally invalid value, to exercise the fallback.
   expect(findingActionLabel(finding({ type: 'notARealDetector' } as unknown as FindingFixture))).toBe('notARealDetector');
+});
+
+test('lists each distinct remediation surface once, in the fixed order', () => {
+  expect(remediationSurfaces([codeFix('salt the key'), increaseConf('spark.executor.memory'), setConf('spark.sql.adaptive.enabled', true), decreaseConf('spark.executor.cores')]))
+    .toEqual(['config', 'infra', 'code']);
+});
+
+test('lists no surface when a finding names no change', () => {
+  expect(remediationSurfaces([])).toEqual([]);
+  expect(remediationSurfaces(undefined)).toEqual([]);
 });

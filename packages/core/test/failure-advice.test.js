@@ -6,8 +6,8 @@ import { createState, processEvent } from '../src/parser-worker.js';
 import { makeTypedStage, makeApp } from './fixtures/stage-app-fixtures.js';
 import { present, firstOfType } from './fixtures/present.js';
 
-const OVERHEAD = [{ kind: 'conf', key: 'spark.executor.memoryOverhead', direction: 'increase', suggested: null }];
-const MAX_ATTEMPTS = [{ kind: 'conf', key: 'spark.stage.maxConsecutiveAttempts', direction: 'increase', suggested: null }];
+const OVERHEAD = [{ kind: 'conf', surface: 'infra', key: 'spark.executor.memoryOverhead', direction: 'increase', suggested: null }];
+const MAX_ATTEMPTS = [{ kind: 'conf', surface: 'config', key: 'spark.stage.maxConsecutiveAttempts', direction: 'increase', suggested: null }];
 
 /** @typedef {import('../src/types.ts').Finding} Finding */
 

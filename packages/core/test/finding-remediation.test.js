@@ -6,6 +6,7 @@ import { recommendationParts } from '../src/finding-names.js';
 import { coreFindingGenericRecommendation } from '../src/finding-generic-recommendation.ts';
 import { makeTypedStage, makeApp, dataTail } from './fixtures/stage-app-fixtures.js';
 import { present } from './fixtures/present.js';
+import { codeFix, decreaseConf, increaseConf, setConf } from '../src/remediation.ts';
 
 const MiB = 1024 * 1024;
 const KRYO = 'org.apache.spark.serializer.KryoSerializer';
@@ -70,7 +71,7 @@ function catalogOf(stages, app = makeApp(), sql = new Map()) {
 }
 
 // What a skew finding with no property to set reports: the fix is in the job's code or data.
-const SKEW_CODE_FIX = [{ kind: 'code', hint: 'salt the key or repartition on a better key' }];
+const SKEW_CODE_FIX = [{ kind: 'code', surface: 'code', hint: 'salt the key or repartition on a better key' }];
 
 // A SQL execution whose plan joins two exchanges: the shape AQE skew-join handling acts on.
 /** @type {SqlMap} */
@@ -86,7 +87,7 @@ describe('structured remediation', () => {
       makeApp({ config, sparkVersion }),
     ).find(ofRule('lowShuffleParallelism')));
     const run = (/** @type {Config} */ config, /** @type {string | null} */ sparkVersion = null) => finding(config, sparkVersion).remediation;
-    const increase = (/** @type {number} */ suggested) => [{ kind: 'conf', key: 'spark.sql.shuffle.partitions', direction: 'increase', suggested }];
+    const increase = (/** @type {number} */ suggested) => [{ kind: 'conf', surface: 'config', key: 'spark.sql.shuffle.partitions', direction: 'increase', suggested }];
 
     it('suggests the count that reaches the ideal partition size when the logged value is below it', () => {
       // 2 GiB / 128 MiB
@@ -121,7 +122,7 @@ describe('structured remediation', () => {
     it('points at the advisory partition size when AQE coalesced the shuffle into few tasks', () => {
       const f = finding({}, '3.5.3');
       expect(f.partitions).toBe('aqeCoalesced');
-      expect(f.remediation).toEqual([{ kind: 'conf', key: 'spark.sql.adaptive.advisoryPartitionSizeInBytes', direction: 'decrease', suggested: null }]);
+      expect(f.remediation).toEqual([{ kind: 'conf', surface: 'config', key: 'spark.sql.adaptive.advisoryPartitionSizeInBytes', direction: 'decrease', suggested: null }]);
       expect(coreFindingGenericRecommendation(f)).toMatch(/advisoryPartitionSizeInBytes/);
       // A stage outside any SQL execution is never coalesced by AQE.
       expect(finding({}, '3.5.3', null).partitions).toBe('ownPartitioning');
@@ -138,9 +139,9 @@ describe('structured remediation', () => {
       .find(ofType('autoscalingChurn')));
     expect(churn.recommendation).toMatch(/executorIdleTimeout or widening the minExecutors\/maxExecutors bounds/);
     expect(churn.remediation).toEqual([
-      { kind: 'conf', key: 'spark.dynamicAllocation.executorIdleTimeout', direction: 'increase', suggested: null },
-      { kind: 'conf', key: 'spark.dynamicAllocation.minExecutors', direction: 'decrease', suggested: null },
-      { kind: 'conf', key: 'spark.dynamicAllocation.maxExecutors', direction: 'increase', suggested: null },
+      { kind: 'conf', surface: 'config', key: 'spark.dynamicAllocation.executorIdleTimeout', direction: 'increase', suggested: null },
+      { kind: 'conf', surface: 'infra', key: 'spark.dynamicAllocation.minExecutors', direction: 'decrease', suggested: null },
+      { kind: 'conf', surface: 'infra', key: 'spark.dynamicAllocation.maxExecutors', direction: 'increase', suggested: null },
     ]);
   });
 
@@ -173,7 +174,7 @@ describe('structured remediation', () => {
     const tiny = { taskCount: 200, taskDurationP50: 80, taskDurationP95: 150 };
     const onShuffle = present(catalogOf([makeTypedStage({ ...tiny, shuffleReadBytes: 10 * MiB })]).find(ofType('tinyTask')));
     expect(onShuffle.remediation).toEqual([
-      { kind: 'conf', key: 'spark.sql.shuffle.partitions', direction: 'decrease', suggested: null },
+      { kind: 'conf', surface: 'config', key: 'spark.sql.shuffle.partitions', direction: 'decrease', suggested: null },
     ]);
     const noShuffle = present(catalogOf([makeTypedStage(tiny)]).find(ofType('tinyTask')));
     expect(noShuffle.remediation).toEqual([]);
@@ -185,7 +186,7 @@ describe('structured remediation', () => {
     const f = present(catalogOf([makeTypedStage({ shuffleReadBytes: 200 * MiB, taskCount: 1 })], app).find(ofType('shuffle')));
     expect(f.partitions).toBe('raise');
     expect(f.remediation).toEqual([
-      { kind: 'conf', key: 'spark.sql.shuffle.partitions', direction: 'increase', suggested: null },
+      { kind: 'conf', surface: 'config', key: 'spark.sql.shuffle.partitions', direction: 'increase', suggested: null },
     ]);
   });
 
@@ -201,10 +202,10 @@ describe('structured remediation', () => {
     };
     const findings = auditConfig(app, new Map([[1, makeTypedStage()]]));
     expect(present(findings.find(ofProperty('spark.serializer'))).remediation).toEqual([
-      { kind: 'conf', key: 'spark.serializer', direction: 'set', suggested: KRYO },
+      { kind: 'conf', surface: 'config', key: 'spark.serializer', direction: 'set', suggested: KRYO },
     ]);
     expect(present(findings.find(ofProperty('spark.executor.memoryOverhead'))).remediation).toEqual([
-      { kind: 'conf', key: 'spark.executor.memoryOverhead', direction: 'increase', suggested: '1024m' },
+      { kind: 'conf', surface: 'infra', key: 'spark.executor.memoryOverhead', direction: 'increase', suggested: '1024m' },
     ]);
   });
 
@@ -280,9 +281,9 @@ describe('structured remediation', () => {
     const key = (/** @type {Finding} */ f) => (f.remediation ?? []).map((r) => (r.kind === 'conf' ? `${r.direction} ${r.key}` : r.kind));
     const idleCores = (/** @type {App} */ app) => present(lowUtil(app).find((f) => f.type === 'memoryUtilization' && f.variant === 'idleCores'));
     const utilization = (/** @type {App} */ app) => present(lowUtil(app).find(ofType('utilization')));
-    const enable = { kind: 'conf', key: 'spark.dynamicAllocation.enabled', direction: 'set', suggested: true };
-    const lowerInstances = { kind: 'conf', key: 'spark.executor.instances', direction: 'decrease', suggested: null };
-    const lowerMax = { kind: 'conf', key: 'spark.dynamicAllocation.maxExecutors', direction: 'decrease', suggested: null };
+    const enable = { kind: 'conf', surface: 'config', key: 'spark.dynamicAllocation.enabled', direction: 'set', suggested: true };
+    const lowerInstances = { kind: 'conf', surface: 'infra', key: 'spark.executor.instances', direction: 'decrease', suggested: null };
+    const lowerMax = { kind: 'conf', surface: 'infra', key: 'spark.dynamicAllocation.maxExecutors', direction: 'decrease', suggested: null };
 
     it('suggests enabling it and a smaller fixed cluster when the run has it off or unset', () => {
       const off = makeApp({ config: { 'spark.dynamicAllocation.enabled': 'false' }, resources: { dynamicAllocationEnabled: false } });
@@ -302,7 +303,7 @@ describe('structured remediation', () => {
     });
 
     it('also lowers the executor floor when the logged minExecutors holds one', () => {
-      const lowerMin = { kind: 'conf', key: 'spark.dynamicAllocation.minExecutors', direction: 'decrease', suggested: null };
+      const lowerMin = { kind: 'conf', surface: 'infra', key: 'spark.dynamicAllocation.minExecutors', direction: 'decrease', suggested: null };
       const on = (/** @type {string | null} */ min) => makeApp({ config: { 'spark.dynamicAllocation.enabled': 'true', ...(min == null ? {} : { 'spark.dynamicAllocation.minExecutors': min }) } });
       for (const f of [utilization(on('4')), idleCores(on('4'))]) {
         expect(f.remediation, f.type).toEqual([lowerMax, lowerMin]);
@@ -387,7 +388,7 @@ describe('structured remediation', () => {
       };
     };
     /** @param {string} key @returns {Remediation[]} */
-    const set = (key) => [{ kind: 'conf', key, direction: 'set', suggested: true }];
+    const set = (key) => [{ kind: 'conf', surface: 'config', key, direction: 'set', suggested: true }];
 
     it('suggests the switch when the run has it off or unset', () => {
       for (const config of /** @type {Config[]} */ ([{}, { 'spark.sql.adaptive.skewJoin.enabled': 'false', 'spark.speculation': 'false' }])) {
@@ -425,7 +426,7 @@ describe('structured remediation', () => {
 
     it('treats the Spark version default as the effective value when the key is not logged', () => {
       /** @type {Remediation[]} */
-      const aqe = [{ kind: 'conf', key: 'spark.sql.adaptive.enabled', direction: 'set', suggested: true }];
+      const aqe = [{ kind: 'conf', surface: 'config', key: 'spark.sql.adaptive.enabled', direction: 'set', suggested: true }];
       // 3.2+: AQE and skew-join handling both default on, so there is nothing to suggest.
       for (const version of ['3.2.0', '3.5.3', '4.0.0']) {
         const { skew, partitionSkew } = pick({}, version);
@@ -459,7 +460,7 @@ describe('structured remediation', () => {
 
     it('counts skew-join as on only while AQE is not logged off, and suggests enabling AQE otherwise', () => {
       /** @type {Remediation[]} */
-      const aqe = [{ kind: 'conf', key: 'spark.sql.adaptive.enabled', direction: 'set', suggested: true }];
+      const aqe = [{ kind: 'conf', surface: 'config', key: 'spark.sql.adaptive.enabled', direction: 'set', suggested: true }];
       const skewJoin = set('spark.sql.adaptive.skewJoin.enabled');
       for (const [config, remediation] of /** @type {[Config, Remediation[]][]} */ ([
         [{ 'spark.sql.adaptive.enabled': 'false', 'spark.sql.adaptive.skewJoin.enabled': 'true' }, aqe],
@@ -503,7 +504,7 @@ describe('structured remediation', () => {
       // Only a threshold above the broadcast could have admitted it, so only then is lowering it advice.
       for (const config of /** @type {Config[]} */ ([{ 'spark.sql.autoBroadcastJoinThreshold': '4g' }, { 'spark.sql.autoBroadcastJoinThreshold': '4294967296' }])) {
         const f = over(config);
-        expect(f.remediation).toEqual([{ kind: 'conf', key: 'spark.sql.autoBroadcastJoinThreshold', direction: 'decrease', suggested: null }]);
+        expect(f.remediation).toEqual([{ kind: 'conf', surface: 'config', key: 'spark.sql.autoBroadcastJoinThreshold', direction: 'decrease', suggested: null }]);
         expect(coreFindingGenericRecommendation(f)).toMatch(/misconfigured spark\.sql\.autoBroadcastJoinThreshold/);
       }
     });
@@ -538,7 +539,7 @@ describe('structured remediation', () => {
       const res = /** @type {AppResources} */ ({ executor: {}, driver: {}, dynamicAllocationEnabled: false, shuffleServiceEnabled: true, serializer: null });
       const rddStages = new Map([[1, makeTypedStage()]]);
       const java = present(auditConfig({ config: { 'spark.app.name': 'x' }, resources: res }, rddStages).find(ofProperty('spark.serializer')));
-      expect(java.remediation).toEqual([{ kind: 'conf', key: 'spark.serializer', direction: 'set', suggested: KRYO }]);
+      expect(java.remediation).toEqual([{ kind: 'conf', surface: 'config', key: 'spark.serializer', direction: 'set', suggested: KRYO }]);
       const kryo = auditConfig({ config: { 'spark.serializer': KRYO }, resources: res }, rddStages).find(ofProperty('spark.serializer'));
       expect(kryo).toBeUndefined();
     });
@@ -562,7 +563,7 @@ describe('skew remediation follows what the stage reads', () => {
   it('points a scan with uneven input at file sizes, not at skew-join handling', () => {
     const f = skewOf(makeTypedStage({ ...skewed, sqlExecutionId: 7, inputBytes: 220 * MiB }), JOIN_SQL);
     expect(f.origin).toBe('inputScan');
-    expect(f.remediation).toEqual([{ kind: 'conf', key: 'spark.sql.files.maxPartitionBytes', direction: 'decrease', suggested: null }]);
+    expect(f.remediation).toEqual([{ kind: 'conf', surface: 'config', key: 'spark.sql.files.maxPartitionBytes', direction: 'decrease', suggested: null }]);
     expect(f.recommendation).toMatch(/compact small files.*maxPartitionBytes/);
     expect(f.recommendation).not.toMatch(/skewJoin|AQE/);
     expect(coreFindingGenericRecommendation(f)).toMatch(/compact small files/);
@@ -626,7 +627,7 @@ describe('findings for stages that read no shuffle or that have an even host cou
     expect(shuffle.recommendation).not.toMatch(/default\.parallelism/);
     const scan = slow({ inputBytes: 10 * MiB });
     expect(scan.reads).toBe('input');
-    expect(scan.remediation).toEqual([{ kind: 'conf', key: 'spark.sql.files.maxPartitionBytes', direction: 'decrease', suggested: null }]);
+    expect(scan.remediation).toEqual([{ kind: 'conf', surface: 'config', key: 'spark.sql.files.maxPartitionBytes', direction: 'decrease', suggested: null }]);
     expect(scan.recommendation).not.toMatch(/shuffle\.partitions/);
     expect(coreFindingGenericRecommendation(scan)).toMatch(/maxPartitionBytes/);
     const neither = slow({});
@@ -655,7 +656,7 @@ describe('remediation fits the stage, plan and effective conf across finding typ
    * @param {SqlMap} [sql]
    */
   const of = (type, stages, app, sql = new Map()) => present(catalogOf(stages, app, sql).find(/** @returns {f is Extract<Finding, { type: T }>} */ (f) => f.type === type));
-  const key = (/** @type {string} */ name, /** @type {string} */ direction) => ({ kind: 'conf', key: name, direction, suggested: null });
+  const key = (/** @type {string} */ name, /** @type {string} */ direction) => ({ kind: 'conf', surface: 'config', key: name, direction, suggested: null });
 
   describe('spill', () => {
     /** @type {Partial<Stage>} */
@@ -868,7 +869,7 @@ describe('partition-count advice follows what sized the stage', () => {
 
     it('raises the advisory size once parallelismFirst is already off', () => {
       const f = of('tinyTask', { ...tiny, taskCount: 120 }, { 'spark.sql.shuffle.partitions': '400', [PARALLELISM_FIRST]: 'false' });
-      expect(f.remediation).toEqual([{ kind: 'conf', key: ADVISORY, direction: 'increase', suggested: null }]);
+      expect(f.remediation).toEqual([{ kind: 'conf', surface: 'config', key: ADVISORY, direction: 'increase', suggested: null }]);
     });
 
     it('treats a stage outside any SQL execution as its own partitioning, never as AQE coalescing', () => {
@@ -1058,5 +1059,26 @@ describe('partition-count advice follows what sized the stage', () => {
       expect(keys(of('stageSlowness', { ...slow, taskCount: 120 }, { 'spark.sql.shuffle.partitions': '400' }))).toEqual([ADVISORY]);
       expect(keys(of('stageSlowness', slow, { 'spark.sql.shuffle.partitions': '64' }, '3.5.0', REPARTITIONED))).toEqual(['code']);
     });
+  });
+});
+
+describe('remediation surface', () => {
+  it('marks a property that sizes executors, the driver or the executor count as infra', () => {
+    for (const key of ['spark.executor.memory', 'spark.executor.cores', 'spark.executor.instances', 'spark.executor.memoryOverhead', 'spark.driver.memory',
+      'spark.dynamicAllocation.maxExecutors', 'spark.dynamicAllocation.minExecutors']) {
+      expect(increaseConf(key).surface, key).toBe('infra');
+    }
+  });
+
+  it('marks any other property as config, whatever the direction', () => {
+    for (const make of [increaseConf, decreaseConf, setConf]) {
+      expect(make('spark.sql.shuffle.partitions').surface).toBe('config');
+      expect(make('spark.dynamicAllocation.enabled').surface).toBe('config');
+      expect(make('spark.dynamicAllocation.executorIdleTimeout').surface).toBe('config');
+    }
+  });
+
+  it('marks a change to the job as code', () => {
+    expect(codeFix('salt the key').surface).toBe('code');
   });
 });

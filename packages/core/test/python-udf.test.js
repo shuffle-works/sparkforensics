@@ -45,7 +45,7 @@ describe('pythonUdf', () => {
       metric: 'dataSentBytes', value: 200 * MB, dataSentBytes: 200 * MB, dataReturnedBytes: 50 * MB, stageDurationMs: 60_000,
     });
     expect(finding.recommendation).toContain('sent 210 MB to Python workers and received 52 MB back over 1m 0s');
-    expect(finding.remediation).toEqual([{ kind: 'conf', key: ARROW_KEY, direction: 'set', suggested: true }]);
+    expect(finding.remediation).toEqual([{ kind: 'conf', surface: 'config', key: ARROW_KEY, direction: 'set', suggested: true }]);
   });
 
   it('does not flag ArrowEvalPython, which Arrow-optimized and pandas UDFs run in', () => {

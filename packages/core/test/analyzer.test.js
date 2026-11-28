@@ -1322,7 +1322,7 @@ describe('analyze: tiny tasks', () => {
     const catalog = analyze(makeApp(), stages, [], []);
     const found = catalog.filter(ofType('tinyTask'));
     expect(found).toHaveLength(1);
-    expect(found[0].remediation).toEqual([{ kind: 'conf', key: 'spark.sql.shuffle.partitions', direction: 'decrease', suggested: null }]);
+    expect(found[0].remediation).toEqual([{ kind: 'conf', surface: 'config', key: 'spark.sql.shuffle.partitions', direction: 'decrease', suggested: null }]);
   });
 
   it('omits spark.sql.shuffle.partitions wording when the stage has no shuffle read', () => {
@@ -1667,7 +1667,7 @@ describe('auditConfig: static config sanity', () => {
       // 10 GiB executor → default = max(384, 1024) = 1024 MiB; overhead 256 is below.
       const f = present(overheadFinding({ 'spark.executor.memory': '10g', 'spark.executor.memoryOverhead': '256' }, { memoryMB: 10240, memoryOverheadMB: 256 }, '3.5.3'));
       expect(f.impactBand).toBe('info');
-      expect(f.remediation).toEqual([{ kind: 'conf', key: 'spark.executor.memoryOverhead', direction: 'increase', suggested: '1024m' }]);
+      expect(f.remediation).toEqual([{ kind: 'conf', surface: 'infra', key: 'spark.executor.memoryOverhead', direction: 'increase', suggested: '1024m' }]);
       expect(f.recommendation).toContain('10% of executor memory');
     });
 
@@ -1681,7 +1681,7 @@ describe('auditConfig: static config sanity', () => {
       const executor = { memoryMB: 10240, memoryOverheadMB: 2048 };
       const f = present(overheadFinding(config, executor, '3.5.3'));
       expect(f.recommendation).toContain('25% of executor memory');
-      expect(f.remediation).toEqual([{ kind: 'conf', key: 'spark.executor.memoryOverhead', direction: 'increase', suggested: '2560m' }]);
+      expect(f.remediation).toEqual([{ kind: 'conf', surface: 'infra', key: 'spark.executor.memoryOverhead', direction: 'increase', suggested: '2560m' }]);
     });
 
     it('ignores spark.executor.memoryOverheadFactor on a Spark version that predates it', () => {
@@ -1694,7 +1694,7 @@ describe('auditConfig: static config sanity', () => {
       const config = { 'spark.executor.memory': '1g', 'spark.executor.memoryOverhead': '512', 'spark.executor.minMemoryOverhead': '1g' };
       const executor = { memoryMB: 1024, memoryOverheadMB: 512 };
       const f = present(overheadFinding(config, executor, '4.0.0'));
-      expect(f.remediation).toEqual([{ kind: 'conf', key: 'spark.executor.memoryOverhead', direction: 'increase', suggested: '1024m' }]);
+      expect(f.remediation).toEqual([{ kind: 'conf', surface: 'infra', key: 'spark.executor.memoryOverhead', direction: 'increase', suggested: '1024m' }]);
       expect(f.recommendation).toContain('max of 1024 MiB');
     });
 
@@ -1706,7 +1706,7 @@ describe('auditConfig: static config sanity', () => {
     it('ignores spark.executor.minMemoryOverhead before Spark 4, where the 384 MiB minimum is fixed', () => {
       const config = { 'spark.executor.memory': '1g', 'spark.executor.memoryOverhead': '256', 'spark.executor.minMemoryOverhead': '128m' };
       expect(present(overheadFinding(config, { memoryMB: 1024, memoryOverheadMB: 256 }, '3.5.3')).remediation).toEqual([
-        { kind: 'conf', key: 'spark.executor.memoryOverhead', direction: 'increase', suggested: '384m' },
+        { kind: 'conf', surface: 'infra', key: 'spark.executor.memoryOverhead', direction: 'increase', suggested: '384m' },
       ]);
     });
 
@@ -2222,7 +2222,7 @@ describe('analyze: memoryUtilization detector (§1)', () => {
       expect(band?.dataUnavailable).toBe(true);
       // The cause is a task shorter than the heartbeat, and the fix is the stage-level metrics log.
       expect(band.recommendation).toMatch(/tasks shorter than the heartbeat interval report zeros/);
-      expect(band.remediation).toEqual([{ kind: 'conf', key: 'spark.eventLog.logStageExecutorMetrics', direction: 'set', suggested: true }]);
+      expect(band.remediation).toEqual([{ kind: 'conf', surface: 'config', key: 'spark.eventLog.logStageExecutorMetrics', direction: 'set', suggested: true }]);
       expect(bands(run(undefined))[0]?.dataUnavailable).toBe(true);
     });
 
@@ -2466,7 +2466,7 @@ describe('analyze, cacheUtilization detector', () => {
       expect(findings[0]).toMatchObject({
         variant: 'storageUnobserved', dataUnavailable: true, impactBand: 'info', metric: 'persistedRdds', value: 2,
       });
-      expect(findings[0].remediation).toEqual([{ kind: 'conf', key: 'spark.eventLog.logBlockUpdates.enabled', direction: 'set', suggested: true }]);
+      expect(findings[0].remediation).toEqual([{ kind: 'conf', surface: 'config', key: 'spark.eventLog.logBlockUpdates.enabled', direction: 'set', suggested: true }]);
     });
 
     it('stays silent when the log has block updates: a persisted RDD with no blocks was never cached', () => {
@@ -2671,7 +2671,7 @@ describe('analyze, coreLocality detector', () => {
     const finding = present(run({ 'spark.locality.wait': '10s' }));
     expect(finding.recommendation).toContain('on a run of 2 hosts, highest in stage 1 (40% of 100). Raise');
     expect(finding.recommendation).toContain('spark.locality.wait (10s)');
-    expect(finding.remediation).toEqual([{ kind: 'conf', key: 'spark.locality.wait', direction: 'increase', suggested: null }]);
+    expect(finding.remediation).toEqual([{ kind: 'conf', surface: 'config', key: 'spark.locality.wait', direction: 'increase', suggested: null }]);
     expect(FINDING_PRESENTATION.coreLocality.genericRecommendation(finding)).toContain('Raise spark.locality.wait');
     expect(present(run({})).recommendation).toContain('spark.locality.wait (3s)');
   });

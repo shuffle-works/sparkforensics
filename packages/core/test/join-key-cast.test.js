@@ -197,7 +197,7 @@ describe('joinKeyCast finding', () => {
     });
     expect(f.recommendation).toContain('cast(k as decimal(20,0))');
     expect(f.recommendation).toContain('same type');
-    expect(f.remediation).toEqual([{ kind: 'code', hint: expect.stringContaining('same type') }]);
+    expect(f.remediation).toEqual([{ kind: 'code', surface: 'code', hint: expect.stringContaining('same type') }]);
   });
 
   it('reports each cast join once', () => {

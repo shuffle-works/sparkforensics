@@ -102,7 +102,9 @@ note as something to act on, so no step, lead or finding count comes from one. I
 also says how its savings figure was estimated (measured or modeled, and
 whether the stage ran alone or shared the cluster, which makes the figure a
 range from a floor to an optimistic high), shows any confidence marker, and
-a line states how the steps are ordered. The scorecard switches from
+a line states how the steps are ordered. When it has a structured fix, a verdict step or
+stage-details finding adds an **Applies to** line naming where the fix goes (`config`, `infra`, `data` or
+`code`, see [CI and automation](./ci-and-automation.md)). The scorecard switches from
 plain captions to the raw run and idle-time breakdown, and the newcomer
 primer is hidden. Advanced view also turns on single-key triage shortcuts:
 `j` and `k` step through the verdict's steps and then every finding row,
