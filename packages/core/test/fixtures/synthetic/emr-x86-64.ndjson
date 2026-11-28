@@ -1,0 +1,4 @@
+{"Event":"SparkListenerLogStart","Spark Version":"3.4.1-amzn-0"}
+{"Event":"SparkListenerEnvironmentUpdate","JVM Information":{"Java Version":"1.8.0_382 (Amazon.com Inc.)","Scala Version":"version 2.12.17"},"Spark Properties":{"spark.master":"yarn","spark.executor.instances":"2","spark.executor.cores":"4","spark.executor.memory":"8g","spark.app.name":"synthetic-emr-x86-64"},"Hadoop Properties":{},"System Properties":{"EMR_RELEASE_LABEL":"emr-6.13.0","os.arch":"amd64","java.vendor":"Amazon.com Inc."},"Metrics Properties":{},"Classpath Entries":{}}
+{"Event":"SparkListenerApplicationStart","App Name":"synthetic-emr-x86-64","App ID":"application_0000000000000_0001","Timestamp":1760000000000,"User":"etl"}
+{"Event":"SparkListenerApplicationEnd","Timestamp":1760000600000}

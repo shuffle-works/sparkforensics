@@ -71,6 +71,14 @@
       "type": "gc"
     }
   },
+  "gravitonCandidate": {
+    "source": "synthetic",
+    "log": "emr-x86-64.ndjson",
+    "finding": {
+      "id": "bdf37e52",
+      "type": "gravitonCandidate"
+    }
+  },
   "incompleteRun": {
     "source": "corpus",
     "log": "failure-killed-run.ndjson",
@@ -261,6 +269,14 @@
     "finding": {
       "id": "acb13e23",
       "type": "unprunedScan"
+    }
+  },
+  "unsupportedRuntime": {
+    "source": "synthetic",
+    "log": "databricks-unsupported-runtime.ndjson",
+    "finding": {
+      "id": "d07771d3",
+      "type": "unsupportedRuntime"
     }
   },
   "utilization": {

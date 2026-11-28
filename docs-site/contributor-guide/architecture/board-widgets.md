@@ -101,8 +101,8 @@ Documented ALL-CAPS tag vocabulary: `SKEW`, `SHFL`, `SPILL`, `GC`, `COLD`,
 `PART` (partition sizing), `SLOW` (stage overall slowness), `SHAPE` (stage
 shape smells), `CACHE` (caching opportunity), `CHRN` (autoscaling churn),
 `TINY` (tiny tasks), `RETRY` (retry waste), `HOST` (slow executor host),
-`STRAG` (straggling task), `SPEC` (speculation waste) and `INCMP` (incomplete
-run); `packages/core/test/tag-vocabulary.test.js` checks the list.
+`STRAG` (straggling task), `SPEC` (speculation waste), `INCMP` (incomplete
+run), `ARCH` (Arm instances) and `EOS` (unsupported runtime); `packages/core/test/tag-vocabulary.test.js` checks the list.
 
 ETL Phase Attribution (`packages/core/src/etl-phases.ts` + `EtlPhases.tsx`),
 What-If Executor Scaling (`packages/core/src/scaling-sim.ts` + `ScalingSim.tsx`,

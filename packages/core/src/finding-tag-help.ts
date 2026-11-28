@@ -10,6 +10,14 @@ type TagHelp = {
 
 // One entry for every tag the presentation table declares and no other: the type is the check.
 export const TAG_HELP: Record<FindingTag, TagHelp> = {
+  ARCH: {
+    expansion: 'Arm instances',
+    description: 'The run used x86_64 instances on a platform release that supports lower-priced Arm instances.',
+  },
+  EOS: {
+    expansion: 'Unsupported runtime',
+    description: 'The run used a platform release past its vendor\'s end-of-support date.',
+  },
   INCMP: {
     expansion: 'Incomplete run',
     description: 'This event log never recorded an application-end event, so other findings and metrics reflect only what was captured.',

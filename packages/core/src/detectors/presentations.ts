@@ -34,6 +34,8 @@ import * as joinKeyCast from './join-key-cast/presentation.ts';
 import * as mergeRewrite from './merge-rewrite/presentation.ts';
 import * as unprunedScan from './unpruned-scan/presentation.ts';
 import * as broadcastSizing from './broadcast-sizing/presentation.ts';
+import * as gravitonCandidate from './graviton-candidate/presentation.ts';
+import * as unsupportedRuntime from './unsupported-runtime/presentation.ts';
 
 export default [
   incompleteRun,
@@ -69,4 +71,6 @@ export default [
   mergeRewrite,
   unprunedScan,
   broadcastSizing,
+  gravitonCandidate,
+  unsupportedRuntime,
 ] as const;

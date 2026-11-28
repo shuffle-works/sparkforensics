@@ -112,13 +112,16 @@ export const ApplicationStartEventSchema = z.object({
 // object | array | null. Property VALUES are string|number|boolean (a real config can carry a
 // bare JSON number/boolean); normalizeSparkProperties coerces each to a string at the boundary.
 const SparkPropertyValueSchema = z.union([z.string(), z.number(), z.boolean()]);
+const PropertiesSchema = z.union([
+  z.record(z.string(), SparkPropertyValueSchema),
+  z.array(z.tuple([z.string(), SparkPropertyValueSchema])),
+  z.null(),
+]).optional();
 export const EnvironmentUpdateEventSchema = z.object({
   Event: z.literal('SparkListenerEnvironmentUpdate'),
-  'Spark Properties': z.union([
-    z.record(z.string(), SparkPropertyValueSchema),
-    z.array(z.tuple([z.string(), SparkPropertyValueSchema])),
-    z.null(),
-  ]).optional(),
+  'Spark Properties': PropertiesSchema,
+  // Read only by identifyRunPlatform, which keeps two entries of it.
+  'System Properties': PropertiesSchema,
 });
 
 export const ApplicationEndEventSchema = z.object({
