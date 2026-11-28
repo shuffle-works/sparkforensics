@@ -11,6 +11,8 @@ export const MCP_ERROR_CODES = [
   'invalid-shs-base-url',
   'run-not-found',
   'finding-not-found',
+  'stage-not-found',
+  'sql-execution-not-found',
   'directory-not-found',
   'application-not-found',
   'archive-too-large',

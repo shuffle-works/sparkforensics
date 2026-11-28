@@ -142,6 +142,13 @@ same upstream fetch the local server's `/shs-proxy` route uses) fetches the zip,
 `collectViaDispatch` assembles into an `AppModel`. `runParseFromUrl` calls the same
 `decodeShsArchive` after fetching through the proxy.
 
+`get_stage`, `get_failed_tasks` and `get_sql_plan` read one stage, its failed tasks and one SQL
+plan from the cached run's model. `packages/core/src/run-detail.ts` builds them: the parser
+caps the task samples, and every other list is cut in `run-detail.ts` (the plan at `maxNodes`)
+with the rest counted. Under `redact`
+they read the model that `redactRunModel` returns, so they pseudonymize the same fields as
+`diagnose_run`.
+
 Two transports connect to that one factory: `packages/mcp/bin/sparkforensics-mcp.mjs` (stdio, for
 local MCP clients) and `packages/server/index.js`'s `/mcp` route (streamable HTTP, for
 the local server). The run cache (`packages/core/src/mcp-tools.ts`) is a module-level LRU

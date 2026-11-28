@@ -1,6 +1,6 @@
 # MCP tools reference
 
-SparkForensics has an MCP server with nine tools, so an MCP-aware client (or
+SparkForensics has an MCP server with twelve tools, so an MCP-aware client (or
 an AI agent) can diagnose a run without opening the dashboard.
 
 | Tool | What it does |
@@ -12,6 +12,9 @@ an AI agent) can diagnose a run without opening the dashboard.
 | [`compare_runs`](./mcp-tools/compare-runs.md) | Compares a baseline run with a candidate run: verdict, metric deltas and findings delta. |
 | [`evaluate_budgets`](./mcp-tools/evaluate-budgets.md) | Checks a run, or a candidate against a baseline, against pass/fail budgets. |
 | [`get_finding_evidence`](./mcp-tools/get-finding-evidence.md) | Returns the row of one finding by id. |
+| [`get_stage`](./mcp-tools/get-stage.md) | Returns one stage with its task quantiles, totals, stragglers and busiest hosts. |
+| [`get_failed_tasks`](./mcp-tools/get-failed-tasks.md) | Returns the failed tasks of one stage, grouped by cause, with Spark's reason. |
+| [`get_sql_plan`](./mcp-tools/get-sql-plan.md) | Returns one SQL execution's plan as a bounded operator list. |
 | [`get_finding_documentation`](./mcp-tools/get-finding-documentation.md) | Returns the detection and tuning notes for one finding type. |
 | [`get_reference_doc`](./mcp-tools/get-reference-doc.md) | Returns one tuning-reference chapter by anchor. |
 
@@ -28,13 +31,16 @@ and leave nested payloads open. The CLI gives the same data as most tools:
 | `compare_runs` | `sparkforensics-analyze <log> --baseline <log>` |
 | `evaluate_budgets` | `sparkforensics-analyze <log>` with the budget flags, and `--baseline <log>` for regression budgets |
 | `get_finding_evidence` | `sparkforensics-analyze <log>` |
+| `get_stage` | None: the CLI report lists per-stage rows in `metrics.stages` and has no single-stage drill-down. |
+| `get_failed_tasks` | None: the CLI report carries failed-task evidence on its failures findings and has no per-stage listing. |
+| `get_sql_plan` | None: the CLI report summarizes plan findings and does not print a plan. |
 | `get_finding_documentation` | None: the CLI lists a type's documentation paths in `detectors` but does not print the text. |
 | `get_reference_doc` | None: the tuning reference is bundled documentation, not analysis of a log. |
 
 ## Common parameters {#common-parameters}
 
-The tools that load a run (`diagnose_run`, `get_run_summary`, `compare_runs`
-and `evaluate_budgets`) take `source` and `runId`. Each tool page lists the
+The tools that load a run (`diagnose_run`, `get_run_summary`, `compare_runs`,
+`evaluate_budgets`, `get_stage`, `get_failed_tasks` and `get_sql_plan`) take `source` and `runId`. Each tool page lists the
 other parameters.
 
 - `source`: where to load a run from. Either `{ path: string }` for a local
@@ -49,12 +55,13 @@ other parameters.
 - `runId`: a run already loaded in this server process, as returned by an
   earlier call. Pass `source` or `runId`. When you pass both, `runId` wins.
 - `redact`: `boolean`, default `false`. `list_runs`, `diagnose_run`,
-  `get_run_summary`, `compare_runs` and `get_finding_evidence` accept it. See
+  `get_run_summary`, `compare_runs`, `get_finding_evidence`, `get_stage`,
+  `get_failed_tasks` and `get_sql_plan` accept it. See
   [Redaction](#redaction).
 
-`compare_runs` takes two runs, so it names them `baselineRunId`/`sourceA` and
-`candidateRunId`/`sourceB`. `evaluate_budgets` takes `runId`/`source` and an optional
-second run as `runIdB`/`sourceB`. `get_finding_evidence` takes a
+`compare_runs` names its two runs `baselineRunId`/`sourceA` and
+`candidateRunId`/`sourceB`. `evaluate_budgets` accepts `runId`/`source` and an optional
+second run as `runIdB`/`sourceB`. `get_finding_evidence` accepts a
 `runId`, or a `source` with an optional `appId` to load the run again.
 `list_runs` returns one `source` per run, in this shape, so a row can be passed
 to the other tools.
@@ -77,17 +84,19 @@ were evaluated on.
 
 ## Redaction {#redaction}
 
-Five of the nine tools (`list_runs`, `diagnose_run`, `get_run_summary`,
-`compare_runs`, `get_finding_evidence`) accept an optional `redact: boolean`
+Eight of the twelve tools (`list_runs`, `diagnose_run`, `get_run_summary`,
+`compare_runs`, `get_finding_evidence`, `get_stage`, `get_failed_tasks`, `get_sql_plan`) accept an optional `redact: boolean`
 parameter (default `false`) that pseudonymizes the app id and any host name or IP
 address in the response (`app-1`, `host-1`, ...), including the host of a URL, and
 replaces a recognizable user name with `redacted-user`, so a result can be shared
 outside the environment that produced it. [What `--redact` covers](getting-started/ci-and-automation.md#what-redact-covers)
 lists what is and is not replaced. The app name is as identifying as
 the id, so every tool replaces it with the app id's pseudonym. It also
-pseudonymizes the value of any field named `host`, and drops the message and
-stack text of failed-task errors and the failure reason of a failed stage or job,
-which can carry file paths and data values that no pattern recognizes. On
+pseudonymizes the value of any field named `host`.
+
+The message and stack text of failed-task errors and the failure reason of a failed
+stage or job can carry file paths and data values that no pattern recognizes, so `redact`
+drops them. On
 `compare_runs`, `baselineRunId`/`candidateRunId` are caller-supplied identifiers, not Spark application ids, so
 there's no single app-id field to redact beyond `baselineApp` and `candidateApp`; `redact` instead scans stage names
 and other free text for embedded app ids and host/IP tokens and
@@ -145,7 +154,7 @@ each finding and clean check from a tuned detector carries its own
 
 The local server (`npx sparkforensics-server`, see
 [Run it locally](./getting-started.md#local-server-mode)) also serves the
-same nine tools over MCP's streamable HTTP transport at
+same twelve tools over MCP's streamable HTTP transport at
 `http://127.0.0.1:4173/mcp` (or the port you pass with `--port`). Point a
 client that speaks streamable HTTP, such as Claude Code, at that URL:
 
@@ -174,7 +183,7 @@ pass an absolute path when in doubt.
 ## Errors
 
 Errors a tool raises carry `structuredContent.code`, the same way in all
-nine tools:
+twelve tools:
 
 ```json
 {
@@ -195,6 +204,8 @@ The codes:
   of `get_finding_evidence` holds another application than its `appId`.
 - `invalid-cursor`: the `cursor` of `diagnose_run` does not match this call.
 - `finding-not-found`: that `findingId` isn't on that run.
+- `stage-not-found`: that `stageId` isn't a stage of that run.
+- `sql-execution-not-found`: that `executionId` isn't a SQL execution of that run.
 - `invalid-date-filter`: `list_runs`'s `minDate` or `maxDate` isn't a
   parseable date.
 - `invalid-type`: that finding `type` isn't one `get_finding_documentation` recognizes; the message lists the valid types (a long list is capped and points to `list_detectors`).

@@ -31,6 +31,7 @@ import { tuningDocSlugForAnchor, pageForAnchor } from './docs-config.ts';
 import { presentationOf, typeTag } from './finding-presentation.ts';
 import type { AppModel, ImpactBand, TunedThresholds } from './types.ts';
 import type { RunShape } from './run-shape.ts';
+import { detailModel, stageDetail, stageFailedTasks, sqlPlanDetail, type StageDetail, type StageFailedTasks, type SqlPlanDetail } from './run-detail.ts';
 
 export type RunSource = { path: string } | { shsBaseUrl: string; appId: string; attemptId?: string };
 // RunRef uses a nested `source` key, matching every real call site (resolveOrCreateRun's
@@ -499,6 +500,24 @@ export async function resolveFindingEvidence(
     throw mcpError('run-not-found', `The source holds application ${actualAppId ?? '(none)'}, not ${appId}.`);
   }
   return getFindingEvidence(resolved.runId, findingId, opts);
+}
+
+/** One stage of a cached run: task quantiles, totals, stragglers, busiest hosts. */
+export function getStage(runId: string, stageId: number, opts?: { redact?: boolean; thresholds?: ThresholdOverrides }): { runId: string; stage: StageDetail } {
+  const model = detailModel(getCachedAppModel(runId), opts?.redact, opts?.thresholds);
+  return { runId, stage: stageDetail(model, stageId) };
+}
+
+/** The failed tasks of one stage of a cached run, grouped by cause. */
+export function getFailedTasks(runId: string, stageId: number, opts?: { redact?: boolean; thresholds?: ThresholdOverrides }): { runId: string; failures: StageFailedTasks } {
+  const model = detailModel(getCachedAppModel(runId), opts?.redact, opts?.thresholds);
+  return { runId, failures: stageFailedTasks(model, stageId) };
+}
+
+/** One SQL execution's plan of a cached run, as a bounded operator list. */
+export function getSqlPlan(runId: string, executionId: number, opts?: { redact?: boolean; thresholds?: ThresholdOverrides; maxNodes?: number }): { runId: string; plan: SqlPlanDetail } {
+  const model = detailModel(getCachedAppModel(runId), opts?.redact, opts?.thresholds);
+  return { runId, plan: sqlPlanDetail(model, executionId, opts?.maxNodes) };
 }
 
 export function getRunSummary(runId: string, opts?: { redact?: boolean; thresholds?: ThresholdOverrides }): RunSummary {
