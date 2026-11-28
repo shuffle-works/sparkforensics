@@ -88,13 +88,21 @@ describe('renderConfigPatch', () => {
     expect(glue.skipped).toHaveLength(1);
   });
 
-  it('writes a spark-defaults classification with string values for EMR Serverless', () => {
+  it('writes sparkSubmitParameters and a spark-defaults classification for EMR Serverless', () => {
     expect(JSON.parse(renderConfigPatch(patch, 'emr-serverless').text)).toEqual({
+      sparkSubmitParameters: '--conf spark.sql.shuffle.partitions=800 --conf spark.executor.memory=8g',
       applicationConfiguration: [{
         classification: 'spark-defaults',
         properties: { 'spark.sql.shuffle.partitions': '800', 'spark.executor.memory': '8g' },
       }],
     });
+  });
+
+  it('keeps a value with whitespace out of the EMR Serverless sparkSubmitParameters string only', () => {
+    const javaOptions = { key: 'spark.driver.extraJavaOptions', value: '-Da -Db' };
+    const emr = JSON.parse(renderConfigPatch({ ...patch, properties: [patch.properties[0], javaOptions] }, 'emr-serverless').text);
+    expect(emr.sparkSubmitParameters).toBe('--conf spark.sql.shuffle.partitions=800');
+    expect(emr.applicationConfiguration[0].properties['spark.driver.extraJavaOptions']).toBe('-Da -Db');
   });
 
   it('renders empty text when there is nothing to apply', () => {

@@ -40,8 +40,9 @@ export interface SkippedProperty {
 
 export interface RenderedConfigPatch {
   platform: ConfigPatchPlatform;
-  /** Copy-ready text: `--conf` flags, a Glue arguments JSON object, or EMR Serverless
-   * `configurationOverrides` JSON. Empty when no property can be applied. */
+  /** Copy-ready text: `--conf` flags, a Glue arguments JSON object, or EMR Serverless JSON with a
+   * `sparkSubmitParameters` string and an `applicationConfiguration` list. Empty when no property
+   * can be applied. */
   text: string;
   /** Properties the platform cannot take, so `text` leaves them out. */
   skipped: SkippedProperty[];
@@ -77,10 +78,19 @@ function glueText(properties: PatchProperty[]): { text: string; skipped: Skipped
   return { text: JSON.stringify({ '--conf': chained }, null, 2), skipped };
 }
 
+// `sparkSubmitParameters` is one plain string that EMR Serverless splits on spaces, so it has no
+// shell quoting and leaves out a value with whitespace; `applicationConfiguration` carries every property.
 function emrServerlessText(properties: PatchProperty[]): string {
   if (properties.length === 0) return '';
+  const sparkSubmitParameters = properties
+    .filter(({ value }) => !/\s/.test(value))
+    .map(({ key, value }) => `--conf ${key}=${value}`)
+    .join(' ');
   const props = Object.fromEntries(properties.map(({ key, value }) => [key, value]));
-  return JSON.stringify({ applicationConfiguration: [{ classification: 'spark-defaults', properties: props }] }, null, 2);
+  return JSON.stringify({
+    sparkSubmitParameters,
+    applicationConfiguration: [{ classification: 'spark-defaults', properties: props }],
+  }, null, 2);
 }
 
 export function renderConfigPatch(patch: ConfigPatch, platform: ConfigPatchPlatform): RenderedConfigPatch {

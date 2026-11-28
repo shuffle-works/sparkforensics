@@ -188,9 +188,9 @@ Options:
                                     copy: report.configPatch.rendered.text in the JSON, a "Config
                                     patch" section in --format md. platform is spark-submit (--conf
                                     flags), glue (job arguments JSON) or emr-serverless
-                                    (configurationOverrides JSON). configPatch.properties lists the
-                                    properties for any platform. Nothing is applied. An unknown
-                                    platform is a usage error.
+                                    (sparkSubmitParameters and applicationConfiguration JSON).
+                                    configPatch.properties lists the properties for any platform.
+                                    Nothing is applied. An unknown platform is a usage error.
   --conf-keys <key[,key]>           Narrow the JSON output's effectiveConf to these Spark
                                     properties. Keys the log does not contain are listed as absent.
   --conf-redact-regex <pattern>     Also withhold the value of any Spark property whose key or
