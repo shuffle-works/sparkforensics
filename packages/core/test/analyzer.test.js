@@ -1723,8 +1723,9 @@ describe('detector contract', () => {
       expect(typeof d.type).toBe('string');
       expect(['stage', 'app', 'config', 'sql']).toContain(d.scope);
       expect(typeof d.detect).toBe('function');
-      // incompleteRun deliberately has no docAnchor (documented deviation)
-      if (d.type !== 'incompleteRun') {
+      // incompleteRun, gravitonCandidate and unsupportedRuntime deliberately have no docAnchor: the tuning
+      // reference has no section for a capture caveat or a platform finding, so their tags open the findings guide.
+      if (!['incompleteRun', 'gravitonCandidate', 'unsupportedRuntime'].includes(d.type)) {
         expect(typeof d.docAnchor).toBe('string');
         expect(d.docAnchor?.startsWith('#')).toBe(true);
       }

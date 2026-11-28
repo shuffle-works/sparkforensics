@@ -6,6 +6,7 @@ import { collectRun } from './cli/collect-run.ts';
 import { analyzeRun, runFindings, type AnalyzedRun } from './analyzed-run.ts';
 import { resolveFromShs, isShsAttemptsError, DEFAULT_MAX_ARCHIVE_BYTES, DEFAULT_IDLE_TIMEOUT_MS } from './shs-load.ts';
 import { mcpError } from './mcp-error.ts';
+import { findShsBaseline, redactBaselineSelection, type BaselineSelection } from './baseline-lookup.ts';
 import {
   buildEvidenceReport, toFindingsFilter,
   type FindingRow, type RecommendationRow, type CleanCheckEntry, type NotRunCheckEntry, type EvidenceReportJson, type RunOutcomeSummary, type VerdictJson, type VerdictStepRow,
@@ -60,6 +61,14 @@ export interface RunSummary extends RunOutcomeSummary {
 export interface McpCompareRunsResult extends ComparisonOutput {
   baselineRunId: string;
   candidateRunId: string;
+}
+
+/** compareRuns with `autoBaseline` when no baseline fits: the run analyzed alone (diagnoseRun's compact view). */
+export interface McpRunAloneResult {
+  candidateRunId: string;
+  baselineSelection: BaselineSelection;
+  run: Omit<DiagnoseRunResult, 'markdown'>;
+  markdown?: string;
 }
 
 function envInt(name: string, fallback: number): number {
@@ -550,11 +559,28 @@ async function resolveAndAnalyze(
   return { runId, run: { appModel, catalog, configFindings: config } };
 }
 
-export async function compareRuns(
-  a: RunRef, b: RunRef, opts?: { redact?: boolean; markdown?: boolean; thresholds?: ThresholdOverrides; normalizePath?: readonly string[];
-    ignoreConf?: readonly string[]; noiseBand?: number; caveatThresholds?: CompareOptions['caveatThresholds']; generator?: ReportGenerator;
-    /** `stagePairs`: add the per-pair rows, which the default view leaves out. */ include?: Array<'stagePairs'> },
-): Promise<McpCompareRunsResult & { markdown?: string; tunedThresholds?: Record<string, TunedThresholds> }> {
+interface CompareRunsOptions {
+  redact?: boolean; markdown?: boolean; thresholds?: ThresholdOverrides; normalizePath?: readonly string[];
+  ignoreConf?: readonly string[]; noiseBand?: number; caveatThresholds?: CompareOptions['caveatThresholds']; generator?: ReportGenerator;
+  /** `stagePairs`: add the per-pair rows, which the default view leaves out. */ include?: Array<'stagePairs'>;
+  /** Find `a` on the History Server of the History Server run `b`, see `findShsBaseline`. */ autoBaseline?: boolean;
+}
+export type CompareRunsOutput = McpCompareRunsResult & { markdown?: string; tunedThresholds?: Record<string, TunedThresholds>; baselineSelection?: BaselineSelection };
+
+export function compareRuns(a: RunRef, b: RunRef, opts?: CompareRunsOptions & { autoBaseline?: false }): Promise<CompareRunsOutput>;
+export function compareRuns(a: RunRef, b: RunRef, opts?: CompareRunsOptions): Promise<CompareRunsOutput | McpRunAloneResult>;
+export async function compareRuns(a: RunRef, b: RunRef, opts?: CompareRunsOptions): Promise<CompareRunsOutput | McpRunAloneResult> {
+  let baselineSelection: BaselineSelection | undefined;
+  if (opts?.autoBaseline) {
+    if (a.runId || a.source) throw mcpError('invalid-argument', 'autoBaseline finds the baseline: leave out sourceA and baselineRunId.');
+    if (!b.source || 'path' in b.source) {
+      throw mcpError('invalid-argument', 'autoBaseline needs sourceB to name a run on a History Server (shsBaseUrl and appId).');
+    }
+    const found = await findShsBaseline(b.source);
+    baselineSelection = opts.redact ? redactBaselineSelection(found) : found;
+    if (!found.baseline) return analyzeAlone(b, baselineSelection, opts);
+    a = { source: found.baseline };
+  }
   // Before any log is read: a bad pattern refuses the call, as the CLI's usage error does.
   try {
     compileNormalizePatterns(opts?.normalizePath);
@@ -602,9 +628,28 @@ export async function compareRuns(
     baselineRunId,
     candidateRunId,
     ...output,
+    ...(baselineSelection ? { baselineSelection } : {}),
     ...tunedField(opts?.thresholds),
-    ...(opts?.markdown ? { markdown: renderComparisonMarkdown(comparison, output.verdict, tunedDetectors(opts?.thresholds)) } : {}),
+    ...(opts?.markdown ? { markdown: withSelectionReason(baselineSelection, renderComparisonMarkdown(comparison, output.verdict, tunedDetectors(opts?.thresholds))) } : {}),
   };
+}
+
+async function analyzeAlone(
+  ref: RunRef, baselineSelection: BaselineSelection,
+  opts: { redact?: boolean; markdown?: boolean; thresholds?: ThresholdOverrides; generator?: ReportGenerator },
+): Promise<McpRunAloneResult> {
+  const { runId } = await resolveOrCreateRun(ref, { thresholds: opts.thresholds });
+  const { markdown, ...run } = diagnoseRun(runId, {
+    redact: opts.redact, markdown: opts.markdown, thresholds: opts.thresholds, generator: opts.generator, view: 'compact',
+  });
+  return {
+    candidateRunId: runId, baselineSelection, run,
+    ...(markdown !== undefined ? { markdown: withSelectionReason(baselineSelection, markdown) } : {}),
+  };
+}
+
+function withSelectionReason(baselineSelection: BaselineSelection | undefined, markdown: string): string {
+  return baselineSelection ? `${baselineSelection.reason}\n\n${markdown}` : markdown;
 }
 
 // Both runs of a comparison use the same overrides, so a tuned delta compares like with like.

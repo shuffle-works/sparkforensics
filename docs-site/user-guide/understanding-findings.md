@@ -7,7 +7,7 @@ which several tags (`PLAN`, `UTIL`) cover more than one of.
 
 Each tag links to the matching section of the Spark
 [tuning reference](https://shuffle-works.github.io/spark-tuning-reference/), opened in an in-app **Reference**
-panel next to the board. `INCMP` has no reference section, so its tag opens
+panel next to the board. `INCMP`, `ARCH` and `EOS` have no reference section, so their tags open
 this page instead. Turn on [Advanced view](./getting-started/reading-the-dashboard.md#advanced-view)
 to also see a finding's confidence when it is below high (the
 [glossary](./getting-started.md#glossary) says what confidence means; "self-flags a
@@ -442,6 +442,58 @@ This event log never recorded an `ApplicationEnd` event: capture stopped
 before the run finished (an in-flight job, a rotated-away log, or a
 cut-short capture). Every other finding and metric on the board reflects
 only what was captured up to that point, not the full run.
+
+### `ARCH`: Arm instances {#arch}
+
+The driver ran on x86_64 on a platform whose release supports Arm (Graviton)
+instances, and the platform's vendor documents Arm as lower priced for the
+same size. The log identifies the platform from its own properties: Amazon
+EMR from the `EMR_RELEASE_LABEL` system property, Databricks on AWS from
+`spark.databricks.clusterUsageTags.cloudProvider` and
+`spark.databricks.clusterUsageTags.sparkVersion`. No other platform is
+recognized, and a run on GPU instances is never flagged.
+
+The finding is informational and low confidence. The log holds the driver's
+architecture and the release, not the instance types, the job's native
+libraries or whether the workload gains from Arm. Run the job on an Arm
+cluster and compare runtime and cost before switching. On Amazon EMR the
+finding needs release 5.30, 6.1 or 7.0 and later. On Databricks it needs
+Runtime 15.2 and later, or 15.4 for a machine-learning runtime, because
+earlier runtimes lack Arm support for Python UDFs.
+
+On Databricks the architecture comes from the driver's `os.arch` system
+property, or from an `aarch64` token in the runtime string when the log
+has no `os.arch`.
+
+### `EOS`: Unsupported runtime {#eos}
+
+The run started on or after the date its platform release left vendor
+support, so the release gets no fixes or security patches. The platform is
+identified the same way as for `ARCH`. The finding shows the release and
+the date support ended. Move the job to a supported release and compare
+its runtime and output before switching.
+
+The dates are a table copied from the vendors' lifecycle pages, not
+fetched at run time: for Amazon EMR, the "End of support start date"
+column of the
+[EMR support lifecycle](https://docs.aws.amazon.com/emr/latest/ReleaseGuide/emr-standard-support.html);
+for Databricks, the end-of-support dates on the
+[Databricks Runtime release notes](https://docs.databricks.com/aws/en/release-notes/runtime/)
+and the
+[end-of-support releases](https://docs.databricks.com/aws/en/release-notes/runtime/eos)
+pages. A release newer than the table is never flagged. The
+end-of-support page's oldest row is 10.5, and for older releases it says
+only "Databricks Runtime 10.4 LTS and earlier have reached end-of-life",
+with no date. For Databricks Runtime 10.4 LTS and earlier the finding uses
+2026-11-28, the day the page was read and confirmed end of life, so it
+flags runs from that day on and says the date is that confirmation, not
+the vendor's own end-of-support date.
+
+There is no table-format finding for Iceberg or Delta. The log can show
+that a session loaded the Iceberg or Delta extensions, but the vendor
+guidance for these formats on EMR and Databricks is about table
+properties and catalog state, which the event log does not record, so no
+recommendation could be proven to apply to a run.
 
 ## Configuration scope
 

@@ -178,9 +178,11 @@ const getRunSummaryOutput = {
 };
 
 const compareRunsOutput = {
-  baselineRunId: outputRunId, candidateRunId: outputRunId,
+  baselineRunId: outputRunId.optional(), candidateRunId: outputRunId,
   verdict: z.unknown().optional(), metrics: z.unknown().optional(), findings: z.unknown().optional(),
   comparability: z.unknown().optional(), stagePairs: z.unknown().optional(), runtimeCoverage: z.unknown().optional(),
+  baselineSelection: z.unknown().optional(),
+  run: z.unknown().optional().describe('Present when autoBaseline found no baseline: the candidate analyzed alone, as diagnose_run\'s compact view returns it.'),
 };
 
 const evaluateBudgetsOutput = {
@@ -270,6 +272,8 @@ export function mcpToolEntries({ thresholds, generator, defaultShsBaseUrl }: Mcp
         baselineRunId: z.string().optional().describe('The baseline run, by the run id of an earlier call.'),
         candidateRunId: z.string().optional().describe('The candidate run, by the run id of an earlier call.'),
         sourceA: sourceSchema.optional(), sourceB: sourceSchema.optional(),
+        autoBaseline: z.boolean().optional()
+          .describe('Find the baseline instead of passing sourceA: with sourceB naming a History Server run, the baseline is the most recent completed application on that server with the same application name that started before sourceB. The result names it, and why, in baselineSelection. With no such application the result has no comparison fields: it gives the reason in baselineSelection and the candidate analyzed alone in run, as diagnose_run\'s compact view returns it.'),
         redact: z.boolean().optional(),
         include: z.array(z.enum(['stagePairs'])).optional()
           .describe('Extra blocks to return. stagePairs: one row per paired stage with its deltas, which can be large.'),
@@ -289,8 +293,8 @@ export function mcpToolEntries({ thresholds, generator, defaultShsBaseUrl }: Mcp
       },
       outputSchema: compareRunsOutput,
       cli: { twin: 'sparkforensics-analyze <log> --baseline <log>' },
-      handler: ({ baselineRunId, candidateRunId, sourceA, sourceB, redact, include, normalizePath, ignoreConf, noiseBand, executorRatio, unmatchedShare, taskCountChange, format }) => toolResultWithMarkdown(
-        compareRuns({ runId: baselineRunId, source: sourceA }, { runId: candidateRunId, source: sourceB }, { redact, markdown: format === 'md', thresholds, normalizePath, ignoreConf, noiseBand, caveatThresholds: { executorRatio, unmatchedShare, taskCountChange }, include, generator }),
+      handler: ({ baselineRunId, candidateRunId, sourceA, sourceB, autoBaseline, redact, include, normalizePath, ignoreConf, noiseBand, executorRatio, unmatchedShare, taskCountChange, format }) => toolResultWithMarkdown(
+        compareRuns({ runId: baselineRunId, source: sourceA }, { runId: candidateRunId, source: sourceB }, { redact, markdown: format === 'md', thresholds, normalizePath, ignoreConf, noiseBand, caveatThresholds: { executorRatio, unmatchedShare, taskCountChange }, include, generator, autoBaseline }),
       ),
     }),
 

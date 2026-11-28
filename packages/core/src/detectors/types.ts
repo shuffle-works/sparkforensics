@@ -26,7 +26,7 @@ export type DetectorStage = Pick<FinalizedStage,
 
 export type DetectorSqlExec = Pick<SqlExecution, 'id' | 'planTree' | 'description' | 'modifiedConfigs' | 'rootExecutionId' | 'commandArguments'>;
 
-export type DetectorApp = Pick<SparkAppInfo, 'startTime' | 'endTime' | 'resources' | 'config' | 'sparkVersion' | 'rddInfo' | 'rddBlockUpdates'>;
+export type DetectorApp = Pick<SparkAppInfo, 'startTime' | 'endTime' | 'resources' | 'config' | 'platform' | 'sparkVersion' | 'rddInfo' | 'rddBlockUpdates'>;
 
 type DetectorExecutorAddedEvent = Pick<ExecutorAddedEvent, 'executorId' | 'timestamp' | 'totalCores' | 'host'>;
 type DetectorExecutorRemovedEvent = Pick<ExecutorRemovedEvent, 'executorId' | 'timestamp'>;

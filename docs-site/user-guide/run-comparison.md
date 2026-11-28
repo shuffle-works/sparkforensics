@@ -166,3 +166,20 @@ the comparison
 started](./getting-started/ci-and-automation.md#ci-and-automation)). The MCP server's
 `compare_runs` and `evaluate_budgets` tools do the same for an AI assistant;
 see [MCP tools reference](./mcp-tools.md).
+
+### Finding the baseline automatically
+
+With a run on a Spark History Server, `--shs-base-url <url> --app-id <id> --auto-baseline`
+picks the baseline for you. It lists the applications on that server and takes the most
+recent one that is completed, has exactly the same application name as the run, and
+started before it. An application's most recent attempt stands for it. The application name
+is the only data that says two runs are the same job, so a job whose name changes per run
+(a date in the name, for example) never finds a baseline.
+
+The CLI writes the choice and the reason to stderr, and the JSON output carries it as
+`baselineSelection` (`baseline` and `reason`, or only `reason` when nothing fit). When no
+application fits, the run is analyzed alone. With a flag that requires a baseline, such as
+`--max-regression-pct`, the report is still written, and the exit code is 5 instead of a pass
+without a check.
+`--auto-baseline` takes exactly one `--app-id` and cannot be combined with `--baseline` or
+`--baseline-shs-base-url`. With `--redact`, `baselineSelection` names no application, job name, start time or server URL. The MCP `compare_runs` tool does the same with `autoBaseline`.

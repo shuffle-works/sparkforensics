@@ -22,7 +22,7 @@ const { loadNodeCore } = await import(pathToFileURL(bootstrapPath).href);
 const { core, buildId: coreBuildId } = await loadNodeCore(pkgDir);
 
 const {
-  collectRun, collectRunPair, resolveFromShs, isShsAttemptsError, validateShsRequest, analyzeRun,
+  collectRun, collectRunPair, findShsBaseline, redactBaselineSelection, resolveFromShs, isShsAttemptsError, validateShsRequest, analyzeRun,
   buildEvidenceReport, toFindingsFilter, evaluateBudgets, regressionPairingError,
   renderComparisonMarkdown, COMPARISON_METRIC_KEYS, DEFAULT_NOISE_BAND, buildComparisonOutput, comparedFindings,
   compileNormalizePatterns, MAX_NORMALIZE_PATTERN_LENGTH, MAX_NORMALIZE_PATTERNS, compileConfIgnorePatterns,
@@ -57,6 +57,7 @@ const USAGE = `Usage: sparkforensics-analyze <event-log-file|rolling-log-dir> [o
        sparkforensics-analyze --shs-base-url <url> --app-id <id> [--attempt-id <id>] [options]
        sparkforensics-analyze --shs-base-url <url> --app-id <id>[:<attempt>] --app-id <id>[:<attempt>]...
                               (--baseline <path> | --baseline-shs-base-url <url> --baseline-app-id <id>) [options]
+       sparkforensics-analyze --shs-base-url <url> --app-id <id> --auto-baseline [options]
 ${subcommandUsageLines()}
 
 Options:
@@ -93,6 +94,14 @@ Options:
                                     With --baseline-app-id, defaults to $SPARKFORENSICS_SHS_BASE_URL.
   --baseline-app-id <id>            Baseline application ID. Required with --baseline-shs-base-url.
   --baseline-attempt-id <id>        Optional baseline attempt ID, used with --baseline-shs-base-url.
+  --auto-baseline                   With --shs-base-url and one --app-id, compare the run against the most
+                                    recent completed application on that server with the same
+                                    application name that started before it. The report names the
+                                    baseline and the reason (baselineSelection). With no such
+                                    application the run is analyzed alone; with a flag that
+                                    requires a baseline, the report is still written and the exit
+                                    code is 5. Mutually exclusive
+                                    with --baseline and --baseline-shs-base-url.
   --max-regression-pct <pct>        Requires a baseline. Fail if the regression metric (see
                                     --regression-metric) regressed by more than this percent.
   --regression-metric <key>         Metric key to check with --max-regression-pct (default:
@@ -196,7 +205,8 @@ of positional logs and --shs-base-url. --format ndjson with a single --app-id is
 Exit codes: 0 pass, 1 a budget was violated, 2 usage error (bad flags or arguments, an unreadable
 or invalid --thresholds or --budgets file), 3 a budget was inconclusive, 4 the candidate log could
 not be read or parsed (or the --shs-base-url fetch failed), 5 the baseline could not be read
-or parsed (no candidate lines are written), 6 internal error (including a failed --export-html).
+or parsed (no candidate lines are written), or --auto-baseline found no baseline for a flag that
+needs one (the report is still written), 6 internal error (including a failed --export-html).
 With --redact, a log that cannot be read, parsed or analyzed is reported by its role (the baseline,
 the candidate, or candidate N with several candidates) instead of the error text, which may carry
 its path.
@@ -222,6 +232,7 @@ function parseCliArgs(argv) {
       'baseline-shs-base-url': { type: 'string' },
       'baseline-app-id': { type: 'string' },
       'baseline-attempt-id': { type: 'string' },
+      'auto-baseline': { type: 'boolean' },
       'max-regression-pct': { type: 'string' },
       'regression-metric': { type: 'string' },
       'regression-budget': { type: 'string', multiple: true },
@@ -522,7 +533,16 @@ async function runCli(argv, { fetchImpl } = {}) {
     }
   }
 
-  const usingBaselineShs = values['baseline-shs-base-url'] !== undefined;
+  let usingBaselineShs = values['baseline-shs-base-url'] !== undefined;
+  const autoBaseline = values['auto-baseline'] === true;
+  if (autoBaseline) {
+    if (!usingShs || shsCandidates.length !== 1) {
+      return bail(`--auto-baseline requires --shs-base-url and exactly one --app-id.\n${USAGE}`, 2);
+    }
+    if (values.baseline !== undefined || usingBaselineShs || values['baseline-app-id'] !== undefined) {
+      return bail(`--auto-baseline cannot be combined with --baseline or --baseline-shs-base-url.\n${USAGE}`, 2);
+    }
+  }
   if (usingBaselineShs) {
     if (values.baseline !== undefined) {
       return bail(`Pass either --baseline <path> or --baseline-shs-base-url, not both.\n${USAGE}`, 2);
@@ -537,7 +557,7 @@ async function runCli(argv, { fetchImpl } = {}) {
   } else if (values['baseline-app-id'] !== undefined || values['baseline-attempt-id'] !== undefined) {
     return bail(`--baseline-app-id/--baseline-attempt-id require --baseline-shs-base-url or SPARKFORENSICS_SHS_BASE_URL.\n${USAGE}`, 2);
   }
-  const usingBaseline = values.baseline !== undefined || usingBaselineShs;
+  let usingBaseline = values.baseline !== undefined || usingBaselineShs;
 
   if (values.format !== undefined && !['json', 'md', 'ndjson'].includes(values.format)) {
     return bail(`Invalid value for --format (expected "json", "md" or "ndjson").\n${USAGE}`, 2);
@@ -585,7 +605,7 @@ async function runCli(argv, { fetchImpl } = {}) {
   // flag here rather than adding its own OR-condition (easy to forget).
   /** @type {CliFlag[]} */
   const BASELINE_DEPENDENT_FLAGS = ['max-regression-pct', 'regression-metric', 'fail-on-introduced', 'regression-budget', 'budgets', 'normalize-path', 'ignore-conf', 'noise-band-pct', 'executor-ratio', 'unmatched-stages-pct', 'task-count-change-pct', 'stage-regression-budget', 'stage-quality'];
-  if (!usingBaseline && BASELINE_DEPENDENT_FLAGS.some((flag) => values[flag] !== undefined)) {
+  if (!usingBaseline && !autoBaseline && BASELINE_DEPENDENT_FLAGS.some((flag) => values[flag] !== undefined)) {
     return bail(`--max-regression-pct/--regression-metric/--regression-budget/--budgets/--stage-regression-budget/--stage-quality/--fail-on-introduced/--ignore-conf/--noise-band-pct/--executor-ratio/--unmatched-stages-pct/--task-count-change-pct/--normalize-path require --baseline or --baseline-shs-base-url.\n${USAGE}`, 2);
   }
   const pairingError = regressionPairingError(
@@ -742,6 +762,32 @@ async function runCli(argv, { fetchImpl } = {}) {
   }
 
   const shsOpts = fetchImpl !== undefined ? { fetchImpl } : {};
+  /** @type {import('@sparkforensics/core/node').BaselineSelection | undefined} */
+  let baselineSelection;
+  let baselineMissingForFlags = false;
+  if (autoBaseline) {
+    const [{ appId, attemptId }] = shsCandidates;
+    try {
+      baselineSelection = await findShsBaseline({ shsBaseUrl: /** @type {string} */ (values['shs-base-url']), appId, attemptId }, shsOpts);
+    } catch (e) {
+      process.stderr.write(`${values.redact ? redactedFailure('The candidate', EXIT.CANDIDATE_UNREADABLE) : asCaught(e).message}\n`);
+      process.exitCode = EXIT.CANDIDATE_UNREADABLE;
+      return;
+    }
+    const { baseline } = baselineSelection;
+    if (values.redact) baselineSelection = redactBaselineSelection(baselineSelection);
+    process.stderr.write(`${baselineSelection.reason}${baseline ? '' : ' Analyzing the run alone.'}\n`);
+    if (baseline) {
+      values['baseline-shs-base-url'] = baseline.shsBaseUrl;
+      values['baseline-app-id'] = baseline.appId;
+      values['baseline-attempt-id'] = baseline.attemptId;
+      usingBaselineShs = true;
+      usingBaseline = true;
+    } else if (BASELINE_DEPENDENT_FLAGS.some((flag) => values[flag] !== undefined)) {
+      process.stderr.write('A flag that requires a baseline was given, so the run is not checked against it.\n');
+      baselineMissingForFlags = true;
+    }
+  }
   const loadBaseline = () => (usingBaselineShs
     ? fetchFromShs(/** @type {string} */ (values['baseline-shs-base-url']), /** @type {string} */ (values['baseline-app-id']), values['baseline-attempt-id'], shsOpts, BASELINE_SHS_FLAG_BY_FIELD.attemptId)
     : collectRun(/** @type {string} */ (values.baseline)));
@@ -849,7 +895,7 @@ async function runCli(argv, { fetchImpl } = {}) {
       redact: values.redact, thresholds, confKeys, confRedactRegex: values['conf-redact-regex'],
       generator: generatorInfo(),
     });
-    const envelope = cliEnvelope({ run: cliRunReport({ json, notesHidden }, machineReadable), comparison: comparisonJson, budgets: results });
+    const envelope = cliEnvelope({ run: cliRunReport({ json, notesHidden }, machineReadable), comparison: comparisonJson, budgets: results, baselineSelection });
     output = `${JSON.stringify(envelope, null, 2)}\n`;
   }
   if (values.out) writeFileSync(values.out, output);
@@ -860,7 +906,8 @@ async function runCli(argv, { fetchImpl } = {}) {
     else if (r.status === 'violation') process.stderr.write(`[violation] ${r.name}: ${r.detail}\n`);
   }
 
-  if (violated) process.exitCode = 1;
+  if (baselineMissingForFlags) process.exitCode = EXIT.BASELINE_UNREADABLE;
+  else if (violated) process.exitCode = 1;
   else if (inconclusive) process.exitCode = 3;
   else process.exitCode = 0;
 }

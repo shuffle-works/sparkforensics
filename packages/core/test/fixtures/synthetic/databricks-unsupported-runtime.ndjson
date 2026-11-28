@@ -1,0 +1,4 @@
+{"Event":"SparkListenerLogStart","Spark Version":"3.3.2"}
+{"Event":"SparkListenerEnvironmentUpdate","JVM Information":{"Java Version":"1.8.0_362 (Azul Systems, Inc.)","Scala Version":"version 2.12.15"},"Spark Properties":{"spark.master":"spark://10.0.0.1:7077","spark.executor.memory":"8g","spark.app.name":"synthetic-databricks-unsupported-runtime","spark.databricks.clusterUsageTags.cloudProvider":"AWS","spark.databricks.clusterUsageTags.sparkVersion":"12.2.x-scala2.12"},"Hadoop Properties":{},"System Properties":{"os.arch":"amd64","java.vendor":"Azul Systems, Inc."},"Metrics Properties":{},"Classpath Entries":{}}
+{"Event":"SparkListenerApplicationStart","App Name":"synthetic-databricks-unsupported-runtime","App ID":"application_0000000000000_0002","Timestamp":1780272000000,"User":"etl"}
+{"Event":"SparkListenerApplicationEnd","Timestamp":1780272600000}
