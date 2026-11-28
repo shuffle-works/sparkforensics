@@ -1,9 +1,8 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 
-const preload = pathToFileURL(new URL('./deny-network-preload.mjs', import.meta.url).pathname).href;
+const preload = new URL('./deny-network-preload.mjs', import.meta.url).href;
 
 /**
  * Environment that makes a spawned Node process record and reject network calls.

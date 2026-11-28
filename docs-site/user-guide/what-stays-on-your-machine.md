@@ -43,13 +43,14 @@ On Linux, `strace` shows whether the process asks the kernel for any
 connection:
 
 ```bash
+npm i -g sparkforensics-cli
 strace -f -qq -e trace=connect,sendto -o net.log \
-  npx -p sparkforensics-cli sparkforensics-analyze path/to/eventlog > report.json
+  sparkforensics-analyze path/to/eventlog > report.json
 wc -l net.log
 ```
 
-A log-path run writes nothing to `net.log`. Install the package first if
-you want the trace to contain only the analysis and not the package download.
+A log-path run writes nothing to `net.log`. Trace the installed command, not
+`npx`: `npx` and `npm` make their own registry calls, which land in the trace.
 Start the MCP tools the same way, with `sparkforensics-mcp` as the command.
 
 The test suites run the same check on every change. The CLI and MCP suites
