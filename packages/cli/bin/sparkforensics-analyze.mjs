@@ -205,7 +205,8 @@ of positional logs and --shs-base-url. --format ndjson with a single --app-id is
 Exit codes: 0 pass, 1 a budget was violated, 2 usage error (bad flags or arguments, an unreadable
 or invalid --thresholds or --budgets file), 3 a budget was inconclusive, 4 the candidate log could
 not be read or parsed (or the --shs-base-url fetch failed), 5 the baseline could not be read
-or parsed (no candidate lines are written), 6 internal error (including a failed --export-html).
+or parsed (no candidate lines are written), or --auto-baseline found no baseline for a flag that
+needs one (the report is still written), 6 internal error (including a failed --export-html).
 With --redact, a log that cannot be read, parsed or analyzed is reported by its role (the baseline,
 the candidate, or candidate N with several candidates) instead of the error text, which may carry
 its path.

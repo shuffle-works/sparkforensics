@@ -53,7 +53,8 @@ is inconclusive, 2 for a usage error (bad flags or arguments, a budget value
 that is not a non-negative decimal, an unknown `--impact`, `--type` or
 `--fail-on-introduced` value, an invalid `--thresholds` or `--budgets` file),
 4 when the candidate log can't be read or parsed or its History Server fetch
-fails, 5 when the `--baseline` log can't be read or parsed, and 6 for an
+fails, 5 when the `--baseline` log can't be read or parsed or when `--auto-baseline`
+finds no baseline for a flag that needs one (the report is still written), and 6 for an
 internal error, including a failed `--export-html`.
 
 The report lists critical and warning findings only. Info findings are notes:
