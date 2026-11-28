@@ -946,15 +946,33 @@ describe('compareRuns with autoBaseline', () => {
   it('compares sourceB against the most recent earlier run of the same name and names the pick', async () => {
     stubShs();
     const result = await compareRuns({}, { source: { shsBaseUrl: SHS, appId: 'application_0_0002' } }, { autoBaseline: true });
+    if ('run' in result) throw new Error('expected a comparison');
     expect(result.baselineSelection?.baseline).toEqual({ shsBaseUrl: `${SHS}/`, appId: 'application_0_0001' });
     expect(result.baselineApp?.id).toBe('app-a');
     expect(result.candidateApp?.id).toBe('app-b');
   });
 
-  it('fails with no-baseline-found, giving the reason, when no earlier run has the same name', async () => {
+  it('analyzes sourceB alone, giving the reason, when no earlier run has the same name', async () => {
     stubShs();
-    await expect(compareRuns({}, { source: { shsBaseUrl: SHS, appId: 'application_0_0003' } }, { autoBaseline: true }))
-      .rejects.toMatchObject({ code: 'no-baseline-found', message: expect.stringContaining('named "weekly"') });
+    const result = await compareRuns({}, { source: { shsBaseUrl: SHS, appId: 'application_0_0003' } }, { autoBaseline: true });
+    if (!('run' in result)) throw new Error('expected the run analyzed alone');
+    expect(result.baselineSelection.baseline).toBeUndefined();
+    expect(result.baselineSelection.reason).toContain('named "weekly"');
+    expect(result).not.toHaveProperty('baselineRunId');
+    expect(result).not.toHaveProperty('verdict');
+    expect(result.run).toMatchObject({ runId: result.candidateRunId, view: 'compact', app: { id: 'app-c' } });
+  });
+
+  it.each([
+    ['a baseline is found', 'application_0_0002'],
+    ['no baseline fits', 'application_0_0003'],
+  ])('with redact, names no app id, job name, start time or server when %s', async (_label, appId) => {
+    stubShs();
+    const result = await compareRuns({}, { source: { shsBaseUrl: SHS, appId } }, { autoBaseline: true, redact: true });
+    const text = JSON.stringify(result);
+    for (const secret of ['application_0_000', '"nightly"', '"weekly"', '2026-03', 'auto-baseline.example.test']) {
+      expect(text).not.toContain(secret);
+    }
   });
 
   it.each([

@@ -22,7 +22,7 @@ const { loadNodeCore } = await import(pathToFileURL(bootstrapPath).href);
 const { core, buildId: coreBuildId } = await loadNodeCore(pkgDir);
 
 const {
-  collectRun, collectRunPair, findShsBaseline, resolveFromShs, isShsAttemptsError, validateShsRequest, analyzeRun,
+  collectRun, collectRunPair, findShsBaseline, redactBaselineSelection, resolveFromShs, isShsAttemptsError, validateShsRequest, analyzeRun,
   buildEvidenceReport, toFindingsFilter, evaluateBudgets, regressionPairingError,
   renderComparisonMarkdown, COMPARISON_METRIC_KEYS, DEFAULT_NOISE_BAND, buildComparisonOutput, comparedFindings,
   compileNormalizePatterns, MAX_NORMALIZE_PATTERN_LENGTH, MAX_NORMALIZE_PATTERNS, compileConfIgnorePatterns,
@@ -772,7 +772,8 @@ async function runCli(argv, { fetchImpl } = {}) {
       return;
     }
     const { baseline } = baselineSelection;
-    process.stderr.write(`${values.redact ? 'Baseline lookup done.' : baselineSelection.reason}${baseline ? '' : ' Analyzing the run alone.'}\n`);
+    if (values.redact) baselineSelection = redactBaselineSelection(baselineSelection);
+    process.stderr.write(`${baselineSelection.reason}${baseline ? '' : ' Analyzing the run alone.'}\n`);
     if (baseline) {
       values['baseline-shs-base-url'] = baseline.shsBaseUrl;
       values['baseline-app-id'] = baseline.appId;

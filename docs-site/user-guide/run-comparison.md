@@ -181,4 +181,4 @@ The CLI writes the choice and the reason to stderr, and the JSON output carries 
 application fits, the run is analyzed alone. A flag that requires a baseline, such as
 `--max-regression-pct`, then exits with code 5 instead of passing without a check.
 `--auto-baseline` takes exactly one `--app-id` and cannot be combined with `--baseline` or
-`--baseline-shs-base-url`. The MCP `compare_runs` tool does the same with `autoBaseline`.
+`--baseline-shs-base-url`. With `--redact`, `baselineSelection` names no application, job name, start time or server URL. The MCP `compare_runs` tool does the same with `autoBaseline`.

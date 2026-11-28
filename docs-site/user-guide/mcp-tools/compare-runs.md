@@ -36,8 +36,11 @@ Parameters:
   must name a History Server run. The baseline is the most recent completed
   application on that server with the same application name that started before
   `sourceB`. The result adds `baselineSelection` (`baseline` and `reason`). With no such
-  application the call fails with `no-baseline-found`, and `diagnose_run` analyzes the run
-  alone. `sourceA` and `baselineRunId` must be left out.
+  application the result has no comparison fields and no `baselineRunId`: it has
+  `candidateRunId`, `baselineSelection` (only `reason`) and `run`, the candidate analyzed
+  alone as `diagnose_run`'s compact view returns it. With `redact`, `baselineSelection`
+  names no application, job name, start time or server URL. `sourceA` and `baselineRunId`
+  must be left out.
 - `redact`: `boolean` (default `false`), pseudonymizes any app id, host name
   or user name embedded in free text (stage names and similar) in the
   response: see [the MCP tools reference](../mcp-tools.md) and [What `--redact` covers](../getting-started/ci-and-automation.md#what-redact-covers)

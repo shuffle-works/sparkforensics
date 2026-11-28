@@ -100,6 +100,22 @@ describe('--auto-baseline', () => {
     expect(envelope.baselineSelection?.baseline).toBeUndefined();
   });
 
+  it.each([
+    ['a baseline is found', RUN_ID, true],
+    ['no baseline fits', LONE_ID, false],
+  ])('with --redact names no app id, job name, start time or server when %s', async (_label, appId, found) => {
+    const { fetchImpl } = fakeShs();
+    const { status, stdout, stderr } = await run(autoBaseline(appId, '--redact'), { fetchImpl });
+    expect(status).toBe(0);
+    for (const secret of [OLD_ID, PREVIOUS_ID, RUN_ID, LONE_ID, '"nightly"', '"weekly"', '2026-03', 'history.example.test']) {
+      expect(stdout).not.toContain(secret);
+      expect(stderr).not.toContain(secret);
+    }
+    const envelope = parseEnvelope(stdout);
+    expect(envelope.baselineSelection?.baseline !== undefined).toBe(found);
+    expect(envelope.comparison !== undefined).toBe(found);
+  });
+
   it('exits 5 when a flag that requires a baseline has none to use', async () => {
     const { fetchImpl } = fakeShs();
     const { status, stdout } = await run(autoBaseline(LONE_ID, '--max-regression-pct', '10'), { fetchImpl });

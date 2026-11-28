@@ -746,6 +746,9 @@ Replaced:
 - Failed-task messages and stack text, a stage's or job's failure reason and an executor's
   removal reason (`[redacted]`).
 - A per-query setting that no finding reads (`*********(redacted)`).
+- In `baselineSelection`, the History Server URL (`redacted-shs`) and the baseline's
+  application id (`baseline`). The reason becomes a fixed sentence with no application,
+  job name or start time.
 
 Not replaced:
 

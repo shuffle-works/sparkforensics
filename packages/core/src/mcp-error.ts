@@ -13,7 +13,6 @@ export const MCP_ERROR_CODES = [
   'finding-not-found',
   'directory-not-found',
   'application-not-found',
-  'no-baseline-found',
   'archive-too-large',
   'upstream-unreachable',
   'access-or-upstream-failure',

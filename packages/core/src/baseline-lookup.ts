@@ -54,3 +54,21 @@ export async function findShsBaseline(
   };
 }
 
+
+const REDACTED_SHS = 'redacted-shs';
+
+/**
+ * The `redact` form of a selection: the History Server URL and the baseline's app id become fixed
+ * pseudonyms, and the reason names no application, job name or start time.
+ */
+export function redactBaselineSelection(selection: BaselineSelection): BaselineSelection {
+  if (!selection.baseline) {
+    return { shsBaseUrl: REDACTED_SHS, reason: 'No baseline: no earlier completed application of the same job could be matched on the History Server.' };
+  }
+  const { attemptId } = selection.baseline;
+  return {
+    shsBaseUrl: REDACTED_SHS,
+    baseline: { shsBaseUrl: REDACTED_SHS, appId: 'baseline', ...(attemptId ? { attemptId } : {}) },
+    reason: 'Baseline: the most recent completed application with the same application name that started before the run.',
+  };
+}
