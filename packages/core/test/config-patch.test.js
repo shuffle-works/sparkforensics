@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { buildConfigPatch } from '../src/config-patch.ts';
 import { renderConfigPatch } from '../src/config-patch-format.ts';
-import { increaseConf, decreaseConf, setConf, codeFix } from '../src/remediation.ts';
+import { increaseConf, decreaseConf, setConf, codeFix, alternatives } from '../src/remediation.ts';
+import { idleCapacityFix } from '../src/detectors/fixes.ts';
 
 /** @typedef {import('../src/types.ts').Finding} Finding */
 
@@ -11,7 +12,7 @@ import { increaseConf, decreaseConf, setConf, codeFix } from '../src/remediation
  * @param {'critical' | 'warning' | 'info'} impactBand
  * @returns {Finding}
  */
-const finding = (remediation, impactBand = 'warning') => /** @type {Finding} */ (/** @type {unknown} */ ({ type: 'spill', impactBand, remediation }));
+const finding = (remediation, impactBand = 'warning', type = 'spill') => /** @type {Finding} */ (/** @type {unknown} */ ({ type, impactBand, remediation }));
 
 describe('buildConfigPatch', () => {
   it('collects conf remediations that carry a value and ignores code fixes', () => {
@@ -51,7 +52,47 @@ describe('buildConfigPatch', () => {
   });
 
   it('returns an empty patch without remediations', () => {
-    expect(buildConfigPatch([finding([])])).toEqual({ properties: [], withoutValue: [], conflicts: [] });
+    expect(buildConfigPatch([finding([])])).toEqual({ properties: [], withoutValue: [], conflicts: [], alternatives: [] });
+  });
+
+  // The "either reduce cluster size or enable dynamic allocation" fix of an idle-capacity finding
+  // offers two options; applying both would be a change no detector recommends.
+  it('lists an either/or fix as options to choose from, never merged into the patch', () => {
+    const idle = idleCapacityFix(/** @type {any} */ ({ config: {} }), 'either reduce cluster size or enable dynamic allocation', 'lower it');
+    const patch = buildConfigPatch([finding(idle.remediation, 'warning', 'utilization')]);
+    expect(patch.properties).toEqual([]);
+    expect(patch.withoutValue).toEqual([]);
+    expect(patch.alternatives).toEqual([{
+      findingType: 'utilization',
+      options: [
+        { properties: [{ key: 'spark.dynamicAllocation.enabled', value: 'true' }], codeChanges: [] },
+        { properties: [{ key: 'spark.executor.instances', value: null }], codeChanges: [] },
+      ],
+    }]);
+  });
+
+  it('keeps an option of several entries whole, lists a code option and dedupes the same choice', () => {
+    const remediation = alternatives(
+      [increaseConf('spark.sql.shuffle.partitions', 800), setConf('spark.sql.adaptive.coalescePartitions.minPartitionNum', 800)],
+      [codeFix('repartition the input')],
+      [increaseConf('spark.executor.memory')],
+    );
+    const patch = buildConfigPatch([finding(remediation), finding(remediation), finding([setConf('spark.sql.adaptive.enabled', true)])]);
+    expect(patch.properties).toEqual([{ key: 'spark.sql.adaptive.enabled', value: 'true' }]);
+    expect(patch.alternatives).toEqual([{
+      findingType: 'spill',
+      options: [
+        { properties: [{ key: 'spark.sql.shuffle.partitions', value: '800' }, { key: 'spark.sql.adaptive.coalescePartitions.minPartitionNum', value: '800' }], codeChanges: [] },
+        { properties: [], codeChanges: ['repartition the input'] },
+        { properties: [{ key: 'spark.executor.memory', value: null }], codeChanges: [] },
+      ],
+    }]);
+  });
+
+  it('marks no alternatives when only one option is offered', () => {
+    const patch = buildConfigPatch([finding(alternatives([], [increaseConf('spark.executor.memory', '8g')]))]);
+    expect(patch.properties).toEqual([{ key: 'spark.executor.memory', value: '8g' }]);
+    expect(patch.alternatives).toEqual([]);
   });
 });
 
@@ -63,6 +104,7 @@ describe('renderConfigPatch', () => {
     ],
     withoutValue: [],
     conflicts: [],
+    alternatives: [],
   };
 
   it('writes one --conf flag per property for spark-submit', () => {
@@ -107,7 +149,7 @@ describe('renderConfigPatch', () => {
 
   it('renders empty text when there is nothing to apply', () => {
     for (const platform of /** @type {const} */ (['spark-submit', 'glue', 'emr-serverless'])) {
-      expect(renderConfigPatch({ properties: [], withoutValue: [], conflicts: [] }, platform).text).toBe('');
+      expect(renderConfigPatch({ properties: [], withoutValue: [], conflicts: [], alternatives: [] }, platform).text).toBe('');
     }
   });
 });

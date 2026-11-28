@@ -127,8 +127,11 @@ and no change to the job.
   `fix applies to` line, and the Advanced view of the dashboard shows them as `Applies to`.
 - `direction` is `"increase"` or `"decrease"` (move the current value that
   way) or `"set"` (take the `suggested` value, for a switch or a class name).
-- Entries apply together unless the `recommendation` words them as
-  alternatives ("either ... or"). An idle-capacity finding (`utilization`, `rightSizing`,
+- Entries without `alternative` apply together. When the `recommendation`
+  words its fixes as alternatives ("either ... or"), each entry carries
+  `alternative`, a 1-based option number: entries with the same number form
+  one option, so apply one option. `spill` (fewer cores, more partitions or more memory) and
+  `autoscalingChurn` (a longer idle timeout or wider bounds) do this. An idle-capacity finding (`utilization`, `rightSizing`,
   `memoryUtilization` with `variant: "idleCores"`) does this with dynamic
   allocation off or unset: `set spark.dynamicAllocation.enabled` and `decrease
   spark.executor.instances` are alternatives, so apply one. With dynamic
@@ -756,6 +759,11 @@ nothing.
 - `withoutValue`: property names a remediation raises or lowers without a computed value.
 - `conflicts`: a property two findings set to different values. The highest-ranked
   finding's value is in `properties`; `dropped` lists the other values.
+- `alternatives`: findings whose remediations are alternatives, as
+  `{ findingType, options }`. Each option is `{ properties, codeChanges }`: the
+  `{ key, value }` entries it sets (`value` is `null` without a computed value) and the
+  changes to the job it makes instead. Choose one option. These properties are in
+  neither `properties` nor `rendered`, so the patch never merges two options.
 - `rendered`: only with `--config-patch <platform>`. `text` is ready to paste, and
   `skipped` names the properties the platform cannot take, each with its reason.
 

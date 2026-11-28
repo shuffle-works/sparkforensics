@@ -103,7 +103,8 @@ error, and when both are given `runId` wins):
   it also adds `effectiveConf`, without `include: ["effectiveConf"]`
 - `configPatchPlatform`: `"spark-submit"`, `"glue"` or `"emr-serverless"`. Adds
   `configPatch.rendered`, the Spark properties the remediations set as paste-ready text for that
-  platform. `configPatch.properties` is in every result. The field contract is the CLI's
+  platform. `configPatch.properties` and `configPatch.alternatives`, a finding's alternative
+  fixes to choose one from, are in every result. The field contract is the CLI's
   [Config patch](../getting-started/ci-and-automation.md#config-patch).
 - `impactBand`: array of impact bands (`"critical"`, `"warning"`, `"info"`, e.g.
   `["critical", "warning"]`), narrows the `findings` array to only these bands

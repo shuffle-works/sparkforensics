@@ -1,6 +1,6 @@
 import { runTiming } from '../../run-timing.ts';
 import { EXECUTOR_STARTUP_OVERHEAD_MS, costOnly } from '../../impact-model.ts';
-import { decreaseConf, increaseConf } from '../../remediation.ts';
+import { alternatives, decreaseConf, increaseConf } from '../../remediation.ts';
 import type { Finding, ImpactEstimate, FindingOf } from '../../types.ts';
 import { dynamicAllocationOff } from '../conf.ts';
 import { autoscalingChurnConfidence } from '../confidence.ts';
@@ -62,11 +62,10 @@ export const autoscalingChurnDetector = defineAppDetector({
       recommendation: daOff
         ? `${pct}% of removed executors ran for under 2 minutes: dynamic allocation is off, so the churn comes from executors lost or preempted, not from autoscaling bounds; check the cluster manager's preemption and executor-loss logs.`
         : `${pct}% of removed executors ran for under 2 minutes: this looks like wasteful re-provisioning rather than normal scale-down; consider raising spark.dynamicAllocation.executorIdleTimeout or widening the minExecutors/maxExecutors bounds to reduce flapping.`,
-      remediation: daOff ? [] : [
-        increaseConf('spark.dynamicAllocation.executorIdleTimeout'),
-        decreaseConf('spark.dynamicAllocation.minExecutors'),
-        increaseConf('spark.dynamicAllocation.maxExecutors'),
-      ],
+      remediation: daOff ? [] : alternatives(
+        [increaseConf('spark.dynamicAllocation.executorIdleTimeout')],
+        [decreaseConf('spark.dynamicAllocation.minExecutors'), increaseConf('spark.dynamicAllocation.maxExecutors')],
+      ),
     };
   },
   estimate(finding): ImpactEstimate | null {

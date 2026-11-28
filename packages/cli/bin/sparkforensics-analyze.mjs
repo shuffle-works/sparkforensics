@@ -190,6 +190,8 @@ Options:
                                     flags), glue (job arguments JSON) or emr-serverless
                                     (sparkSubmitParameters and applicationConfiguration JSON).
                                     configPatch.properties lists the properties for any platform.
+                                    A finding's alternative fixes are in configPatch.alternatives
+                                    as options to choose from, never in the patch.
                                     Nothing is applied. An unknown platform is a usage error.
   --conf-keys <key[,key]>           Narrow the JSON output's effectiveConf to these Spark
                                     properties. Keys the log does not contain are listed as absent.

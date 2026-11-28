@@ -15,6 +15,7 @@ const patch: ConfigPatch = {
   ],
   withoutValue: ['spark.executor.instances'],
   conflicts: [],
+  alternatives: [],
 };
 
 afterEach(() => {
@@ -31,7 +32,7 @@ function renderOpen(value: ConfigPatch) {
 
 describe('ConfigPatchPanel', () => {
   it('shows nothing when no remediation carries a value', () => {
-    const { container } = render(<ConfigPatchPanel patch={{ properties: [], withoutValue: [], conflicts: [] }} />);
+    const { container } = render(<ConfigPatchPanel patch={{ properties: [], withoutValue: [], conflicts: [], alternatives: [] }} />);
     expect(container).toBeEmptyDOMElement();
   });
 
@@ -60,9 +61,30 @@ describe('ConfigPatchPanel', () => {
   });
 
   it('disables copy when the platform takes none of the properties', () => {
-    renderOpen({ properties: [{ key: 'spark.executor.memory', value: '8g' }], withoutValue: [], conflicts: [] });
+    renderOpen({ properties: [{ key: 'spark.executor.memory', value: '8g' }], withoutValue: [], conflicts: [], alternatives: [] });
     fireEvent.click(screen.getByRole('button', { name: 'AWS Glue' }));
     expect(screen.getByTestId('copy-config-patch')).toHaveProperty('disabled', true);
     expect(screen.getByText(/No property here can be applied on AWS Glue/)).toBeTruthy();
+  });
+
+  it('lists alternative fixes as options outside the copied patch, even with no fixed property', () => {
+    renderOpen({
+      properties: [], withoutValue: [], conflicts: [],
+      alternatives: [{
+        findingType: 'utilization',
+        options: [
+          { properties: [{ key: 'spark.dynamicAllocation.enabled', value: 'true' }], codeChanges: [] },
+          { properties: [{ key: 'spark.executor.instances', value: null }], codeChanges: [] },
+        ],
+      }],
+    });
+    expect(screen.getByText(/offers alternatives, left out of the patch/)).toBeTruthy();
+    const options = screen.getAllByRole('listitem').filter((item) => item.closest('ol'));
+    expect(options.map((item) => item.textContent)).toEqual([
+      'spark.dynamicAllocation.enabled=true',
+      'spark.executor.instances (no value computed)',
+    ]);
+    expect(screen.queryByTestId('config-patch-text')).toBeNull();
+    expect(screen.getByTestId('copy-config-patch')).toHaveProperty('disabled', true);
   });
 });

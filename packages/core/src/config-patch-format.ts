@@ -25,12 +25,28 @@ export interface PatchConflict {
   dropped: string[];
 }
 
+/** One option of a finding's alternatives: the entries it applies together. */
+export interface PatchOption {
+  /** `value` is null where the detector computes none. */
+  properties: { key: string; value: string | null }[];
+  /** Changes to the job's code or data, worded as the recommendation words them. */
+  codeChanges: string[];
+}
+
+/** A finding whose recommendation offers alternatives ("either ... or"): apply one option. */
+export interface PatchChoice {
+  findingType: string;
+  options: PatchOption[];
+}
+
 /** The properties a run's remediations ask to change, in finding rank order. */
 export interface ConfigPatch {
   properties: PatchProperty[];
   /** Properties a remediation names without a value: the patch cannot set them. */
   withoutValue: string[];
   conflicts: PatchConflict[];
+  /** Alternatives to choose from. Their properties are in neither `properties` nor a rendered patch. */
+  alternatives: PatchChoice[];
 }
 
 export interface SkippedProperty {

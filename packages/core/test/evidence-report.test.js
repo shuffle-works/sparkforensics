@@ -105,6 +105,22 @@ describe('buildEvidenceReport', () => {
     expect(spill.validationRequired).toBeTruthy();
   });
 
+  // A shuffle-reading spill is fixed by smaller partitions or more memory: two options, not one change.
+  it('lists a spill finding\'s alternative fixes as options in the Markdown config patch section', () => {
+    const fx = fixture();
+    fx.stages.set(3, makeTypedStage({ id: 3, memoryBytesSpilled: 4 * 1024 ** 3, diskBytesSpilled: 2 * 1024 ** 3, shuffleReadBytes: 8 * 1024 ** 3 }));
+    const { json, markdown } = buildEvidenceReport(fx, { configPatchPlatform: 'spark-submit' });
+    const choice = present(json.configPatch.alternatives.find((c) => c.findingType === 'spill'));
+    expect(choice.options).toHaveLength(2);
+    expect(choice.options[0].properties).toEqual([]);
+    expect(choice.options[0].codeChanges).toHaveLength(1);
+    expect(choice.options[1]).toEqual({ properties: [{ key: 'spark.executor.memory', value: null }], codeChanges: [] });
+    expect(json.configPatch.properties.map((p) => p.key)).not.toContain('spark.executor.memory');
+    expect(markdown).toContain('- spill offers alternatives, left out of the patch. Apply one:');
+    expect(markdown).toContain('  1. change the job: ');
+    expect(markdown).toContain('  2. spark.executor.memory (no value computed)');
+  });
+
   it('excludes planNodeIds from the evidence dump: view-layer graph ids, not human-readable, unlike stageIds', () => {
     const readNode = {
       id: 'node-1', name: 'Scan parquet', detail: '', children: [],

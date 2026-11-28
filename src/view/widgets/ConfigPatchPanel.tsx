@@ -8,10 +8,20 @@ import { copyText } from '@/lib/clipboard';
 import { useWidgetState } from '@/view/useWidgetState';
 import {
   CONFIG_PATCH_PLATFORMS, CONFIG_PATCH_PLATFORM_LABELS, renderConfigPatch,
-  type ConfigPatch, type ConfigPatchPlatform,
+  type ConfigPatch, type ConfigPatchPlatform, type PatchOption,
 } from '@sparkforensics/core/view-model';
 
 const NO_OPEN_ITEMS: string[] = [];
+
+function OptionText({ option }: { option: PatchOption }) {
+  const parts = [
+    ...option.properties.map(({ key, value }) => (value === null
+      ? <><code className="font-mono">{key}</code> (no value computed)</>
+      : <code className="font-mono">{key}={value}</code>)),
+    ...option.codeChanges.map((hint) => <>change the job: {hint}</>),
+  ];
+  return <>{parts.map((part, i) => <span key={i}>{i > 0 ? ', ' : ''}{part}</span>)}</>;
+}
 
 /** The Spark properties the findings' remediations set, as text to paste into a spark-submit
  * command, an AWS Glue job or an EMR Serverless run. Folded away like "Clean checks"; it applies nothing. */
@@ -19,7 +29,7 @@ export function ConfigPatchPanel({ patch }: { patch: ConfigPatch }) {
   const [openItems, setOpenItems] = useWidgetState<string[]>('config-patch:open', NO_OPEN_ITEMS);
   const [platform, setPlatform] = useState<ConfigPatchPlatform>('spark-submit');
   const [copied, setCopied] = useState(false);
-  if (patch.properties.length === 0) return null;
+  if (patch.properties.length === 0 && patch.alternatives.length === 0) return null;
   const { text, skipped } = renderConfigPatch(patch, platform);
   return (
     <Accordion value={openItems} onValueChange={setOpenItems}>
@@ -69,7 +79,7 @@ export function ConfigPatchPanel({ patch }: { patch: ConfigPatch }) {
             </Button>
             <span role="status" className="sr-only">{copied ? 'Copied' : ''}</span>
           </div>
-          {text === '' ? (
+          {patch.properties.length === 0 ? null : text === '' ? (
             <p className="text-xs text-muted-foreground">No property here can be applied on {CONFIG_PATCH_PLATFORM_LABELS[platform]}.</p>
           ) : (
             <pre className="overflow-x-auto rounded-md border border-border bg-muted/40 p-3 font-mono text-xs" data-testid="config-patch-text">{text}</pre>
@@ -88,6 +98,14 @@ export function ConfigPatchPanel({ patch }: { patch: ConfigPatch }) {
             )}
             {patch.conflicts.map(({ key, kept, dropped }) => (
               <li key={key}><code className="font-mono">{key}</code> is {kept}; other findings ask for {dropped.join(', ')}.</li>
+            ))}
+            {patch.alternatives.map(({ findingType, options }, i) => (
+              <li key={i}>
+                <code className="font-mono">{findingType}</code> offers alternatives, left out of the patch. Apply one:
+                <ol className="ml-4 list-decimal">
+                  {options.map((option, j) => <li key={j}><OptionText option={option} /></li>)}
+                </ol>
+              </li>
             ))}
           </ul>
         </AccordionContent>

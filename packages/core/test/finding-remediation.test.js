@@ -140,8 +140,8 @@ describe('structured remediation', () => {
     expect(churn.recommendation).toMatch(/executorIdleTimeout or widening the minExecutors\/maxExecutors bounds/);
     expect(churn.recommendation).toMatch(/Other findings ask for a lower spark\.dynamicAllocation\.maxExecutors, so confirm before raising it\.$/);
     expect(churn.remediation).toEqual([
-      { kind: 'conf', surface: 'config', key: 'spark.dynamicAllocation.executorIdleTimeout', direction: 'increase', suggested: null },
-      { kind: 'conf', surface: 'infra', key: 'spark.dynamicAllocation.minExecutors', direction: 'decrease', suggested: null },
+      { kind: 'conf', surface: 'config', key: 'spark.dynamicAllocation.executorIdleTimeout', direction: 'increase', suggested: null, alternative: 1 },
+      { kind: 'conf', surface: 'infra', key: 'spark.dynamicAllocation.minExecutors', direction: 'decrease', suggested: null, alternative: 2 },
     ]);
     expect(present(catalog.find(ofType('utilization'))).remediation)
       .toContainEqual({ kind: 'conf', surface: 'infra', key: 'spark.dynamicAllocation.maxExecutors', direction: 'decrease', suggested: null });
@@ -287,11 +287,12 @@ describe('structured remediation', () => {
     const lowerInstances = { kind: 'conf', surface: 'infra', key: 'spark.executor.instances', direction: 'decrease', suggested: null };
     const lowerMax = { kind: 'conf', surface: 'infra', key: 'spark.dynamicAllocation.maxExecutors', direction: 'decrease', suggested: null };
 
-    it('suggests enabling it and a smaller fixed cluster when the run has it off or unset', () => {
+    it('suggests enabling it or a smaller fixed cluster, as alternatives, when the run has it off or unset', () => {
       const off = makeApp({ config: { 'spark.dynamicAllocation.enabled': 'false' }, resources: { dynamicAllocationEnabled: false } });
+      const options = [{ ...enable, alternative: 1 }, { ...lowerInstances, alternative: 2 }];
       for (const app of [off, makeApp()]) {
-        expect(utilization(app).remediation).toEqual([enable, lowerInstances]);
-        expect(idleCores(app).remediation).toEqual([enable, lowerInstances]);
+        expect(utilization(app).remediation).toEqual(options);
+        expect(idleCores(app).remediation).toEqual(options);
       }
     });
 

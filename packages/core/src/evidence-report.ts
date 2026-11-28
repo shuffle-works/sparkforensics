@@ -32,7 +32,7 @@ import type {
 import type { AllKeys } from './finding-types.ts';
 import { EVIDENCE_KEYS } from './finding-meta.ts';
 import { buildConfigPatch } from './config-patch.ts';
-import { renderConfigPatch, type ConfigPatch, type ConfigPatchPlatform, type RenderedConfigPatch } from './config-patch-format.ts';
+import { renderConfigPatch, type ConfigPatch, type ConfigPatchPlatform, type PatchOption, type RenderedConfigPatch } from './config-patch-format.ts';
 
 export const EVIDENCE_SCHEMA_VERSION: number = 5;
 
@@ -642,7 +642,14 @@ function renderSlowHostGroup(rows: FindingRow[]): string[] {
   return lines;
 }
 
-function renderConfigPatchSection({ rendered, withoutValue, conflicts }: EvidenceReportJson['configPatch']): string[] {
+function renderPatchOption({ properties, codeChanges }: PatchOption): string {
+  return [
+    ...properties.map(({ key, value }) => (value === null ? `${mdInline(key)} (no value computed)` : mdInline(`${key}=${value}`))),
+    ...codeChanges.map((hint) => `change the job: ${mdInline(hint)}`),
+  ].join(', ');
+}
+
+function renderConfigPatchSection({ rendered, withoutValue, conflicts, alternatives }: EvidenceReportJson['configPatch']): string[] {
   if (!rendered) return [];
   const lines = [`## Config patch (${rendered.platform})`, ''];
   if (rendered.text) lines.push('```' + (rendered.platform === 'spark-submit' ? 'sh' : 'json'), rendered.text, '```');
@@ -650,6 +657,10 @@ function renderConfigPatchSection({ rendered, withoutValue, conflicts }: Evidenc
   for (const { key, reason } of rendered.skipped) lines.push(`- Left out ${mdInline(key)}: ${reason}.`);
   if (withoutValue.length > 0) lines.push(`- No value computed for ${withoutValue.map(mdInline).join(', ')}.`);
   for (const { key, kept, dropped } of conflicts) lines.push(`- ${mdInline(key)} is ${mdInline(kept)}; other findings ask for ${dropped.map(mdInline).join(', ')}.`);
+  for (const { findingType, options } of alternatives) {
+    lines.push(`- ${mdInline(findingType)} offers alternatives, left out of the patch. Apply one:`);
+    options.forEach((option, i) => lines.push(`  ${i + 1}. ${renderPatchOption(option)}`));
+  }
   lines.push('');
   return lines;
 }
