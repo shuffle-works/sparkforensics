@@ -106,8 +106,8 @@ export function ImpactBoard({ layout, widgetProps, onRoute }: ImpactBoardProps) 
       {layout.bands.map((band) => (
         <ImpactGroup key={band.band} band={band} widgetProps={widgetProps} onRoute={onRoute} subheading={hasVerdictLeads} />
       ))}
-      {interpretation ? <ConfigPatchPanel patch={interpretation.data.configPatch} /> : null}
       {interpretation ? <CleanChecks activeTypes={layout.evidenceTypes} coverage={interpretation.data.coverage} detectors={interpretation.data.detectors} /> : null}
+      {interpretation ? <ConfigPatchPanel patch={interpretation.data.configPatch} /> : null}
     </div>
   );
 }
