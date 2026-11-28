@@ -898,12 +898,16 @@ describe('sparkforensics-analyze CLI', () => {
         const plain = parseRun(runCli([path, '--impact', 'critical,warning,info']).stdout);
         expect(plain).not.toHaveProperty('intent');
         expect(plain.findings.every((f) => !('intentNote' in f))).toBe(true);
-        const { stdout, status } = runCli([path, '--impact', 'critical,warning,info', '--intent', 'performance']);
+        expect(plain.findings.map((f) => f.type)).toEqual(['straggler', 'memoryUtilization', 'stageShape']);
+        const { stdout, status } = runCli([path, '--impact', 'critical,warning,info', '--intent', 'cost']);
         expect(status).toBe(0);
         const run = parseRun(stdout);
-        expect(run.intent).toBe('performance');
+        expect(run.intent).toBe('cost');
+        // The slow task holds a core 1,900 ms past the 100 ms its peers take; stageShape idles none; memoryUtilization has no core-time figure.
+        expect(run.findings.map((f) => [f.type, f.intentNote?.savings?.value ?? null])).toEqual([
+          ['straggler', 1900], ['stageShape', 0], ['memoryUtilization', null],
+        ]);
         expect(run.findings.every((f) => Array.isArray(f.intentNote?.guards))).toBe(true);
-        expect(run.findings.map((f) => f.id).sort()).toEqual(plain.findings.map((f) => f.id).sort());
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }

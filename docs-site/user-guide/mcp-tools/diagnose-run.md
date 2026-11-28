@@ -118,7 +118,8 @@ error, and when both are given `runId` wins):
   out info findings: `notesHidden` counts them, and `minBand: "info"` lists
   every band.
 - `maxFindings`: non-negative integer, lists at most this many findings after
-  every other filter, most severe first. `findingsOmitted` counts the
+  every other filter, most severe first, or by the intent figure when `intent`
+  is given. `findingsOmitted` counts the
   matching findings the limit left out (always present, `0` when none).
 - `intent`: `"cost" | "performance"`, orders `findings` and `recommendations` by what their
   fixes recover: core time for `cost`, run time for `performance`. A finding with no figure on

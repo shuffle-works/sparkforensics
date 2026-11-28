@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import { collectRun } from '../src/cli/collect-run.ts';
 import { buildEvidenceReport } from '../src/evidence-report.ts';
-import { intentGuards, intentSavings, rankedByIntent } from '../src/intent.ts';
+import { intentGuards, intentSavings, rankedByIntent, rightSizingTimeCostMs } from '../src/intent.ts';
 import { decreaseConf, increaseConf, setConf, codeFix } from '../src/remediation.ts';
 
 /** @param {string} name */
@@ -60,6 +60,13 @@ describe('rankedByIntent', () => {
   });
 });
 
+describe('rightSizingTimeCostMs', () => {
+  it('is how much longer the modeled stages run than the observed ones', () => {
+    expect(rightSizingTimeCostMs({ observedActiveMs: 10_000, modeledActiveMs: 11_500 })).toBe(1_500);
+    expect(rightSizingTimeCostMs({ observedActiveMs: 10_000, modeledActiveMs: 10_000 })).toBe(0);
+  });
+});
+
 describe('buildEvidenceReport with an intent', () => {
   it('leaves the report as it is without one', async () => {
     const appModel = await fixtureModel('right-sizing');
@@ -69,12 +76,14 @@ describe('buildEvidenceReport with an intent', () => {
   });
 
   it('shows the modeled time cost of right-sizing under cost, and guards its capacity cut under performance', async () => {
+    // Every stage runs 8 tasks on 16 cores, so at 8 cores each stage still runs in one wave: no time cost.
     const appModel = await fixtureModel('right-sizing');
     const cost = buildEvidenceReport(appModel, { markdown: false, intent: 'cost' }).json;
     expect(cost.intent).toBe('cost');
     const row = cost.findings.find((r) => r.type === 'rightSizing');
     if (row?.type !== 'rightSizing') throw new Error('expected a rightSizing row');
-    expect(row.intentNote?.timeCostMs).toBe(row.evidence.modeledActiveMs - row.evidence.observedActiveMs);
+    expect(row.value).toBe(8);
+    expect(row.intentNote?.timeCostMs).toBe(0);
     expect(row.intentNote?.guards).toEqual([]);
 
     const performance = buildEvidenceReport(appModel, { markdown: false, intent: 'performance' }).json;

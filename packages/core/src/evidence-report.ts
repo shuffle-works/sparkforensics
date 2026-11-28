@@ -33,7 +33,7 @@ import type { AllKeys } from './finding-types.ts';
 import { EVIDENCE_KEYS } from './finding-meta.ts';
 import { buildConfigPatch } from './config-patch.ts';
 import { directionVerb, patchChoiceSubject, renderConfigPatch, type ConfigPatch, type ConfigPatchPlatform, type PatchOption, type RenderedConfigPatch, type SkippedProperty } from './config-patch-format.ts';
-import { intentGuards, intentSavings, rankedByIntent, type Intent, type IntentNote } from './intent.ts';
+import { intentGuards, intentSavings, rankedByIntent, rightSizingTimeCostMs, type Intent, type IntentNote } from './intent.ts';
 
 export const EVIDENCE_SCHEMA_VERSION: number = 5;
 
@@ -829,7 +829,7 @@ function applyIntent(json: EvidenceReportJson, intent: Intent): EvidenceReportJs
       guards: intentGuards(row.remediation, intent),
     };
     if (intent === 'cost' && row.type === 'rightSizing') {
-      intentNote.timeCostMs = row.evidence.modeledActiveMs - row.evidence.observedActiveMs;
+      intentNote.timeCostMs = rightSizingTimeCostMs(row.evidence);
     }
     return { ...row, intentNote };
   });

@@ -68,6 +68,11 @@ export function intentGuards(remediation: readonly Remediation[], intent: Intent
   });
 }
 
+/** How much longer the scaling model puts the stages at the right-sized core count. */
+export function rightSizingTimeCostMs({ observedActiveMs, modeledActiveMs }: { observedActiveMs: number; modeledActiveMs: number }): number {
+  return modeledActiveMs - observedActiveMs;
+}
+
 /** Items with a figure first, largest first; the rest keep their order. */
 export function rankedByIntent<T>(items: readonly T[], figureOf: (item: T) => number | null): T[] {
   return [...items].sort((a, b) => {

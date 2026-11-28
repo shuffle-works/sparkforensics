@@ -530,14 +530,17 @@ describe('diagnoseRun / getFindingEvidence', () => {
       expect(present(first.findings.find((f) => f.type === 'memoryUtilization')).key).toMatch(/^memoryUtilization\|[^|]+\|run$/);
     });
 
-    it('adds the intent and an intentNote per row to the compact view only when asked', async () => {
+    it('orders the compact view by the intent and adds an intentNote per row only when asked', async () => {
       const plain = await diagnose({ view: 'compact', minBand: 'info' });
       expect(plain).not.toHaveProperty('intent');
       expect(plain.findings.every((f) => !('intentNote' in f))).toBe(true);
+      expect(plain.findings.map((f) => f.type)).toEqual(['straggler', 'memoryUtilization', 'stageShape']);
       const intent = await diagnose({ view: 'compact', minBand: 'info', intent: 'cost' });
       expect(intent.intent).toBe('cost');
-      expect(intent.findings.every((f) => 'intentNote' in f)).toBe(true);
-      expect(intent.findings.map((f) => f.id).sort()).toEqual(plain.findings.map((f) => f.id).sort());
+      // The slow task holds a core 1,900 ms past the 100 ms its peers take; stageShape idles none; memoryUtilization has no core-time figure.
+      expect(intent.findings.map((f) => [f.type, f.intentNote?.savings?.value ?? null])).toEqual([
+        ['straggler', 1900], ['stageShape', 0], ['memoryUtilization', null],
+      ]);
     });
 
     it('lists one short row per finding and leaves out the check lists in the compact view', async () => {

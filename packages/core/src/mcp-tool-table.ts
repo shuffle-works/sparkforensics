@@ -243,7 +243,7 @@ export function mcpToolEntries({ thresholds, generator, defaultShsBaseUrl }: Mcp
         minBand: impactBandSchema.optional()
           .describe('List only findings at this band or a more severe one. Without minBand or impactBand, info findings are left out and notesHidden counts them; "info" lists all.'),
         maxFindings: z.number().int().nonnegative().optional()
-          .describe('List at most this many findings, most severe first. findingsOmitted counts the ones left out; each verdict step still names its lead finding (leadFindingId).'),
+          .describe('List at most this many findings, most severe first, or by the intent figure when intent is given. findingsOmitted counts the ones left out; each verdict step still names its lead finding (leadFindingId).'),
         configPatchPlatform: z.enum(CONFIG_PATCH_PLATFORMS).optional()
           .describe('Adds configPatch.rendered: the Spark properties the remediations set, as copy-ready text for spark-submit (--conf flags), glue (job arguments JSON) or emr-serverless (JSON with a sparkSubmitParameters string and an applicationConfiguration list). configPatch.properties lists them for any platform. A finding whose fixes are alternatives is in configPatch.alternatives as options to choose one from, never in the patch. Nothing is applied.'),
         intent: intentSchema.optional()
