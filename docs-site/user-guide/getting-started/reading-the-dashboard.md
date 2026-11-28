@@ -72,7 +72,10 @@ Below it, two tabs split the rest of the board:
    detail widget (the chart and per-stage numbers behind it) in place,
    showing only that row's findings. A row whose widget has nothing to add
    to the row's own line has no button. A row inside an expanded summary row
-   opens the summary row's panel. Widgets that found nothing fold away into a "Clean checks"
+   opens the summary row's panel. When the remediations set Spark properties, a **Config
+   patch** panel below the bands shows them for `spark-submit`, AWS Glue or EMR Serverless
+   with a **Copy patch** button; it applies nothing (fields and platform rules in
+   [Config patch](./ci-and-automation.md#config-patch)). Widgets that found nothing fold away into a "Clean checks"
    disclosure. A check the log lacked the data for is listed there under
    **Not checked on this log**, not as a pass, with the reason and the
    setting to turn on: for example every per-stage check when no stage
