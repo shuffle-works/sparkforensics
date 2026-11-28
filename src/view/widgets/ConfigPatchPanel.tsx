@@ -8,16 +8,22 @@ import { copyText } from '@/lib/clipboard';
 import { useWidgetState } from '@/view/useWidgetState';
 import {
   CONFIG_PATCH_PLATFORMS, CONFIG_PATCH_PLATFORM_LABELS, patchChoiceSubject, renderConfigPatch,
-  type ConfigPatch, type ConfigPatchPlatform, type PatchOption,
+  type ConfigPatch, type ConfigPatchPlatform, type PatchOption, type SkippedProperty,
 } from '@sparkforensics/core/view-model';
 
 const NO_OPEN_ITEMS: string[] = [];
 
-function OptionText({ option }: { option: PatchOption }) {
+function OptionText({ option, skipped }: { option: PatchOption; skipped: readonly SkippedProperty[] }) {
   const parts = [
-    ...option.properties.map(({ key, value }) => (value === null
-      ? <><code className="font-mono">{key}</code> (no value computed)</>
-      : <code className="font-mono">{key}={value}</code>)),
+    ...option.properties.map(({ key, value }) => {
+      const notes = [value === null ? 'no value computed' : null, skipped.find((s) => s.key === key)?.reason].filter(Boolean);
+      return (
+        <>
+          <code className="font-mono">{value === null ? key : `${key}=${value}`}</code>
+          {notes.length > 0 ? ` (${notes.join('; ')})` : null}
+        </>
+      );
+    }),
     ...option.codeChanges.map((hint) => <>change the job: {hint}</>),
   ];
   return <>{parts.map((part, i) => <span key={i}>{i > 0 ? ', ' : ''}{part}</span>)}</>;
@@ -30,7 +36,7 @@ export function ConfigPatchPanel({ patch }: { patch: ConfigPatch }) {
   const [platform, setPlatform] = useState<ConfigPatchPlatform>('spark-submit');
   const [copied, setCopied] = useState(false);
   if (patch.properties.length === 0 && patch.alternatives.length === 0) return null;
-  const { text, skipped } = renderConfigPatch(patch, platform);
+  const { text, skipped, skippedInAlternatives } = renderConfigPatch(patch, platform);
   return (
     <Accordion value={openItems} onValueChange={setOpenItems}>
       <AccordionItem value="config-patch" data-testid="config-patch">
@@ -103,7 +109,7 @@ export function ConfigPatchPanel({ patch }: { patch: ConfigPatch }) {
               <li key={i}>
                 <code className="font-mono">{patchChoiceSubject(choice)}</code> offers alternatives, left out of the patch. Apply one:
                 <ol className="ml-4 list-decimal">
-                  {choice.options.map((option, j) => <li key={j}><OptionText option={option} /></li>)}
+                  {choice.options.map((option, j) => <li key={j}><OptionText option={option} skipped={skippedInAlternatives} /></li>)}
                 </ol>
               </li>
             ))}

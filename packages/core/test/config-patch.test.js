@@ -160,6 +160,28 @@ describe('renderConfigPatch', () => {
     expect(emr.applicationConfiguration[0].properties['spark.driver.extraJavaOptions']).toBe('-Da -Db');
   });
 
+  // Glue sizes executors from the worker type, so an option that changes executor instances or
+  // cores cannot be applied there either, and the platforms with no such rule skip nothing.
+  it('names the worker-sized properties of alternative options that Glue does not take', () => {
+    const withChoice = {
+      ...patch,
+      alternatives: [{
+        findingType: 'spill', stageId: 3,
+        options: [
+          { properties: [{ key: 'spark.sql.shuffle.partitions', value: '320' }], codeChanges: [] },
+          { properties: [{ key: 'spark.executor.cores', value: '2' }], codeChanges: [] },
+          { properties: [{ key: 'spark.executor.instances', value: null }], codeChanges: [] },
+        ],
+      }],
+    };
+    expect(renderConfigPatch(withChoice, 'glue').skippedInAlternatives).toEqual([
+      { key: 'spark.executor.cores', reason: 'Glue sets it from the worker type and worker count' },
+      { key: 'spark.executor.instances', reason: 'Glue sets it from the worker type and worker count' },
+    ]);
+    expect(renderConfigPatch(withChoice, 'spark-submit').skippedInAlternatives).toEqual([]);
+    expect(renderConfigPatch(withChoice, 'emr-serverless').skippedInAlternatives).toEqual([]);
+  });
+
   it('renders empty text when there is nothing to apply', () => {
     for (const platform of /** @type {const} */ (['spark-submit', 'glue', 'emr-serverless'])) {
       expect(renderConfigPatch({ properties: [], withoutValue: [], conflicts: [], alternatives: [] }, platform).text).toBe('');

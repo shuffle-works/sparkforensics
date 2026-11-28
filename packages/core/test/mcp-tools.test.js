@@ -589,7 +589,7 @@ describe('diagnoseRun / getFindingEvidence', () => {
         ].join('\n') + '\n');
         const { runId } = await resolveOrCreateRun({ source: { path } });
         expect(diagnoseRun(runId, { view: 'compact' }).configPatch).not.toHaveProperty('rendered');
-        expect(diagnoseRun(runId, { view: 'compact', configPatchPlatform: 'glue' }).configPatch.rendered).toEqual({ platform: 'glue', text: '', skipped: [] });
+        expect(diagnoseRun(runId, { view: 'compact', configPatchPlatform: 'glue' }).configPatch.rendered).toEqual({ platform: 'glue', text: '', skipped: [], skippedInAlternatives: [] });
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }

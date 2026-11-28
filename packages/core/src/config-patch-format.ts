@@ -69,6 +69,8 @@ export interface RenderedConfigPatch {
   text: string;
   /** Properties the platform cannot take, so `text` leaves them out. */
   skipped: SkippedProperty[];
+  /** Properties in `alternatives` options the platform cannot take, by the same rules as `skipped`. */
+  skippedInAlternatives: SkippedProperty[];
 }
 
 // Glue sets these from the worker type and worker count, so a job parameter does not size them.
@@ -88,13 +90,18 @@ function sparkSubmitText(properties: PatchProperty[]): string {
 
 // Glue keeps one value per job parameter, so one `--conf` value chains the properties with ` --conf `.
 // The value is split on spaces, which leaves no way to carry a value that has one.
+function glueSkipReason(key: string, value: string | null): string | null {
+  if (GLUE_WORKER_SIZED.has(key)) return 'Glue sets it from the worker type and worker count';
+  if (value !== null && /\s/.test(value)) return 'its value has whitespace, which a Glue --conf value cannot carry';
+  return null;
+}
+
 function glueText(properties: PatchProperty[]): { text: string; skipped: SkippedProperty[] } {
   const skipped: SkippedProperty[] = [];
   const usable = properties.filter(({ key, value }) => {
-    if (GLUE_WORKER_SIZED.has(key)) skipped.push({ key, reason: 'Glue sets it from the worker type and worker count' });
-    else if (/\s/.test(value)) skipped.push({ key, reason: 'its value has whitespace, which a Glue --conf value cannot carry' });
-    else return true;
-    return false;
+    const reason = glueSkipReason(key, value);
+    if (reason) skipped.push({ key, reason });
+    return reason === null;
   });
   if (usable.length === 0) return { text: '', skipped };
   const chained = usable.map(({ key, value }) => `${key}=${value}`).join(' --conf ');
@@ -116,14 +123,24 @@ function emrServerlessText(properties: PatchProperty[]): string {
   }, null, 2);
 }
 
+// Only Glue refuses properties, so the other platforms skip nothing in the alternatives either.
+function glueSkippedInAlternatives(alternatives: PatchChoice[]): SkippedProperty[] {
+  const skipped = new Map<string, SkippedProperty>();
+  for (const { key, value } of alternatives.flatMap((choice) => choice.options.flatMap((option) => option.properties))) {
+    const reason = glueSkipReason(key, value);
+    if (reason && !skipped.has(key)) skipped.set(key, { key, reason });
+  }
+  return [...skipped.values()];
+}
+
 export function renderConfigPatch(patch: ConfigPatch, platform: ConfigPatchPlatform): RenderedConfigPatch {
-  const { properties } = patch;
+  const { properties, alternatives } = patch;
   switch (platform) {
     case 'spark-submit':
-      return { platform, text: sparkSubmitText(properties), skipped: [] };
+      return { platform, text: sparkSubmitText(properties), skipped: [], skippedInAlternatives: [] };
     case 'glue':
-      return { platform, ...glueText(properties) };
+      return { platform, ...glueText(properties), skippedInAlternatives: glueSkippedInAlternatives(alternatives) };
     case 'emr-serverless':
-      return { platform, text: emrServerlessText(properties), skipped: [] };
+      return { platform, text: emrServerlessText(properties), skipped: [], skippedInAlternatives: [] };
   }
 }

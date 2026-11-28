@@ -122,6 +122,14 @@ describe('buildEvidenceReport', () => {
     expect(markdown).toContain('  2. spark.executor.memory (no value computed)');
   });
 
+  it('marks a worker-sized alternative option with the Glue reason in the Markdown section', () => {
+    const fx = fixture();
+    fx.stages.set(3, makeTypedStage({ id: 3, memoryBytesSpilled: 4 * 1024 ** 3, diskBytesSpilled: 2 * 1024 ** 3, shuffleReadBytes: 8 * 1024 ** 3 }));
+    const { json, markdown } = buildEvidenceReport(fx, { configPatchPlatform: 'glue' });
+    expect(json.configPatch.rendered?.skippedInAlternatives).toContainEqual({ key: 'spark.executor.memory', reason: 'Glue sets it from the worker type and worker count' });
+    expect(markdown).toContain('  2. spark.executor.memory (no value computed; Glue sets it from the worker type and worker count)');
+  });
+
   it('excludes planNodeIds from the evidence dump: view-layer graph ids, not human-readable, unlike stageIds', () => {
     const readNode = {
       id: 'node-1', name: 'Scan parquet', detail: '', children: [],

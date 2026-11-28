@@ -32,7 +32,7 @@ import type {
 import type { AllKeys } from './finding-types.ts';
 import { EVIDENCE_KEYS } from './finding-meta.ts';
 import { buildConfigPatch } from './config-patch.ts';
-import { patchChoiceSubject, renderConfigPatch, type ConfigPatch, type ConfigPatchPlatform, type PatchOption, type RenderedConfigPatch } from './config-patch-format.ts';
+import { patchChoiceSubject, renderConfigPatch, type ConfigPatch, type ConfigPatchPlatform, type PatchOption, type RenderedConfigPatch, type SkippedProperty } from './config-patch-format.ts';
 
 export const EVIDENCE_SCHEMA_VERSION: number = 5;
 
@@ -642,9 +642,13 @@ function renderSlowHostGroup(rows: FindingRow[]): string[] {
   return lines;
 }
 
-function renderPatchOption({ properties, codeChanges }: PatchOption): string {
+function renderPatchOption({ properties, codeChanges }: PatchOption, skipped: readonly SkippedProperty[]): string {
   return [
-    ...properties.map(({ key, value }) => (value === null ? `${mdInline(key)} (no value computed)` : mdInline(`${key}=${value}`))),
+    ...properties.map(({ key, value }) => {
+      const notes = [value === null ? 'no value computed' : null, skipped.find((s) => s.key === key)?.reason].filter(Boolean);
+      const name = value === null ? mdInline(key) : mdInline(`${key}=${value}`);
+      return notes.length > 0 ? `${name} (${notes.join('; ')})` : name;
+    }),
     ...codeChanges.map((hint) => `change the job: ${mdInline(hint)}`),
   ].join(', ');
 }
@@ -659,7 +663,7 @@ function renderConfigPatchSection({ rendered, withoutValue, conflicts, alternati
   for (const { key, kept, dropped } of conflicts) lines.push(`- ${mdInline(key)} is ${mdInline(kept)}; other findings ask for ${dropped.map(mdInline).join(', ')}.`);
   for (const choice of alternatives) {
     lines.push(`- ${mdInline(patchChoiceSubject(choice))} offers alternatives, left out of the patch. Apply one:`);
-    choice.options.forEach((option, i) => lines.push(`  ${i + 1}. ${renderPatchOption(option)}`));
+    choice.options.forEach((option, i) => lines.push(`  ${i + 1}. ${renderPatchOption(option, rendered.skippedInAlternatives)}`));
   }
   lines.push('');
   return lines;

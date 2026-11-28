@@ -767,6 +767,8 @@ nothing.
   neither `properties` nor `rendered`, so the patch never merges two options.
 - `rendered`: only with `--config-patch <platform>`. `text` is ready to paste, and
   `skipped` names the properties the platform cannot take, each with its reason.
+  `skippedInAlternatives` applies the same rules to the properties in `alternatives`
+  options, so on Glue a worker-sized option says why Glue does not take it.
 
 | Platform | `text` |
 |---|---|

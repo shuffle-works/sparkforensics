@@ -89,4 +89,24 @@ describe('ConfigPatchPanel', () => {
     expect(screen.queryByTestId('config-patch-text')).toBeNull();
     expect(screen.getByTestId('copy-config-patch')).toHaveProperty('disabled', true);
   });
+
+  it('says why Glue does not take a worker-sized alternative option', () => {
+    renderOpen({
+      ...patch,
+      alternatives: [{
+        findingType: 'utilization', stageId: null,
+        options: [
+          { properties: [{ key: 'spark.executor.instances', value: null }], codeChanges: [] },
+          { properties: [{ key: 'spark.dynamicAllocation.enabled', value: 'true' }], codeChanges: [] },
+        ],
+      }],
+    });
+    const optionText = () => screen.getAllByRole('listitem').filter((item) => item.closest('ol')).map((item) => item.textContent);
+    expect(optionText()).toEqual(['spark.executor.instances (no value computed)', 'spark.dynamicAllocation.enabled=true']);
+    fireEvent.click(screen.getByRole('button', { name: 'AWS Glue' }));
+    expect(optionText()).toEqual([
+      'spark.executor.instances (no value computed; Glue sets it from the worker type and worker count)',
+      'spark.dynamicAllocation.enabled=true',
+    ]);
+  });
 });
