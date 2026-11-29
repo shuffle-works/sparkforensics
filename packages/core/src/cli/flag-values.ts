@@ -2,6 +2,7 @@
 // failure throws an Error naming the flag and what it accepts, so the caller refuses to run
 // (exit 2) instead of treating a bad value as a pass or as an empty filter.
 import { FINDING_NAMES } from '../finding-names.ts';
+import { CONFIG_PATCH_PLATFORMS, type ConfigPatchPlatform } from '../config-patch-format.ts';
 import { IMPACT_BANDS } from '../impact-band-order.ts';
 import type { ImpactBand } from '../types.ts';
 
@@ -47,6 +48,14 @@ export function parseImpactBands(list: string, flag: string): ImpactBand[] {
 /** A comma list of finding types, for `--type`. */
 export function parseFindingTypes(list: string, flag: string): string[] {
   return parseKnownList(list, flag, FINDING_TYPES, 'finding type');
+}
+
+/** One platform name, for `--config-patch`. */
+export function parseConfigPatchPlatform(raw: string, flag: string): ConfigPatchPlatform {
+  if (!(CONFIG_PATCH_PLATFORMS as readonly string[]).includes(raw)) {
+    throw new Error(`${flag}: unknown platform "${raw}" (expected one of: ${CONFIG_PATCH_PLATFORMS.join(', ')}).`);
+  }
+  return raw as ConfigPatchPlatform;
 }
 
 /** `all` or one impact band, for `--fail-on-introduced`. */

@@ -13,7 +13,7 @@ import path from 'node:path';
  * something that only responds to what the viewer does. */
 export const ALLOWED_EXPORT_CORE_MODULES = [
   ...[
-    'core-count', 'docs-config', 'docs-site-config', 'evidence-availability', 'export', 'export-data',
+    'config-patch-format', 'core-count', 'docs-config', 'docs-site-config', 'evidence-availability', 'export', 'export-data',
     'finding-action-label', 'finding-filter-predicate', 'finding-generic-recommendation', 'finding-identity',
     'finding-names', 'finding-presentation', 'finding-tag-help', 'findings-of-type',
     'impact-band-order', 'intervals', 'plan-dot', 'plan-duration-attribution', 'plan-graph-model', 'plan-node-detail',

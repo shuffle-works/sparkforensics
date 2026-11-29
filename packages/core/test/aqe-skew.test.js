@@ -254,7 +254,10 @@ describe('diagnoseJoinSkew on hand-built final plans', () => {
       const d = diagnosed(withAbove(name, detail), { config: low });
       expect(d.case).toBe('extraShuffle');
       expect(d.text).toContain(`${noun} above the join needs the join's partitioning`);
-      expect(d.remediation).toEqual([{ kind: 'conf', surface: 'config', key: 'spark.sql.adaptive.forceOptimizeSkewedJoin', direction: 'set', suggested: true }]);
+      expect(d.remediation).toEqual([
+      { kind: 'conf', surface: 'config', key: 'spark.sql.adaptive.forceOptimizeSkewedJoin', direction: 'set', suggested: true, alternative: 1 },
+      { kind: 'code', surface: 'code', hint: KEY_REMEDY, alternative: 2 },
+    ]);
     }
   });
 
@@ -285,7 +288,10 @@ describe('diagnoseJoinSkew on hand-built final plans', () => {
     expect(unversioned({ 'spark.sql.adaptive.forceOptimizeSkewedJoin': 'true' }).case).toBe('notSplit');
     const notForced = unversioned({ 'spark.sql.adaptive.forceOptimizeSkewedJoin': 'false' });
     expect(notForced.case).toBe('extraShuffle');
-    expect(notForced.remediation).toEqual([{ kind: 'conf', surface: 'config', key: 'spark.sql.adaptive.forceOptimizeSkewedJoin', direction: 'set', suggested: true }]);
+    expect(notForced.remediation).toEqual([
+      { kind: 'conf', surface: 'config', key: 'spark.sql.adaptive.forceOptimizeSkewedJoin', direction: 'set', suggested: true, alternative: 1 },
+      { kind: 'code', surface: 'code', hint: KEY_REMEDY, alternative: 2 },
+    ]);
     const unlogged = unversioned({});
     expect(unlogged.case).toBe('extraShuffle');
     expect(unlogged.remediation).toEqual([{ kind: 'code', surface: 'code', hint: KEY_REMEDY }]);
@@ -306,7 +312,7 @@ describe('diagnoseJoinSkew on hand-built final plans', () => {
     const d = diagnosed(above, { config: low });
     expect(d.case).toBe('joinType');
     expect(d.text).toMatch(/only the left side.*if the skew is on the left side, AQE skipped it because an aggregate above the join/);
-    expect(d.remediation.map((r) => r.kind)).toEqual(['code', 'conf']);
+    expect(d.remediation.map((r) => [r.kind, r.alternative])).toEqual([['code', 1], ['conf', 2]]);
   });
 
   it('returns null when the plan cannot say', () => {

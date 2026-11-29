@@ -8,6 +8,7 @@ import { useInterpretation } from '@/view/interpretation';
 import { useLanding } from '@/view/route-landing';
 import type { TriageTarget } from '@/view/triage-target';
 import { CleanChecks, SUGGESTED_IMPROVEMENTS_ANCHOR_ID } from '@/view/widgets/Alerts';
+import { ConfigPatchPanel } from '@/view/widgets/ConfigPatchPanel';
 import { FindingRow, TypeGroupRow } from '@/view/widgets/FixTheseFirst';
 import { WidgetCardSkeleton } from '@/view/WidgetCard';
 import { useStore } from '@/store/store';
@@ -106,6 +107,7 @@ export function ImpactBoard({ layout, widgetProps, onRoute }: ImpactBoardProps) 
         <ImpactGroup key={band.band} band={band} widgetProps={widgetProps} onRoute={onRoute} subheading={hasVerdictLeads} />
       ))}
       {interpretation ? <CleanChecks activeTypes={layout.evidenceTypes} coverage={interpretation.data.coverage} detectors={interpretation.data.detectors} /> : null}
+      {interpretation ? <ConfigPatchPanel patch={interpretation.data.configPatch} /> : null}
     </div>
   );
 }

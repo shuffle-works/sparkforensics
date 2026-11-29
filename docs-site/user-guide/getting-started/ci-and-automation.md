@@ -127,11 +127,16 @@ and no change to the job.
   `fix applies to` line, and the Advanced view of the dashboard shows them as `Applies to`.
 - `direction` is `"increase"` or `"decrease"` (move the current value that
   way) or `"set"` (take the `suggested` value, for a switch or a class name).
-- Entries apply together unless the `recommendation` words them as
-  alternatives ("either ... or"). An idle-capacity finding (`utilization`, `rightSizing`,
+- Entries without `alternative` apply together. When the `recommendation`
+  words its fixes as alternatives ("either ... or"), each entry carries
+  `alternative`, a 1-based option number: entries with the same number form
+  one option, so apply one option. `spill` (fewer cores, more partitions or more memory) and
+  `autoscalingChurn` (a longer idle timeout or wider bounds) do this, as do skew
+  and straggler findings whose AQE case offers `spark.sql.adaptive.forceOptimizeSkewedJoin`
+  next to a change to the join key. An idle-capacity finding (`utilization`, `rightSizing`,
   `memoryUtilization` with `variant: "idleCores"`) does this with dynamic
-  allocation off or unset: `set spark.dynamicAllocation.enabled` and `decrease
-  spark.executor.instances` are alternatives, so apply one. With dynamic
+  allocation off or unset: `decrease spark.executor.instances` (option 1) and `set
+  spark.dynamicAllocation.enabled` (option 2) are alternatives, so apply one. With dynamic
   allocation on, it lowers `spark.dynamicAllocation.maxExecutors`, and also
   `spark.dynamicAllocation.minExecutors` when the run logs a value above 0.
 - `suggested` is the value the detector computed, or `null` when it computes
@@ -282,8 +287,8 @@ A `shuffleJoin` finding on a run with AQE skew-join handling on also carries
 `extraShuffle` or `notSplit` (see `SKEW`). The remediation matches the case: a
 `decrease` of the skew threshold or factor for `belowThreshold`, a `set` of
 `spark.sql.adaptive.forceOptimizeSkewedJoin` for `extraShuffle` from Spark 3.3
-(or on a run with no recorded version that logs the property), next to the `code`
-entry when a one-sided `joinType` is also blocked by an extra shuffle, none for
+(or on a run with no recorded version that logs the property) as an `alternative` to a
+`code` entry, the same two options when a one-sided `joinType` is also blocked by an extra shuffle, none for
 `split` and `evenReads`, and a `code` entry otherwise.
 `shufflePartitionSkew` carries the same fields but is judged on shuffle-read
 sizes, so it is only ever `shuffleJoin` or `other`. It also carries
@@ -743,6 +748,43 @@ With `--redact`, the host names and user names in every value are replaced as
 application's `app-N` pseudonym. A bare host name under a key that does not end in `host` or
 `hostname`, such as `spark.some.server=db01`, is left as is. Withhold such a property with
 `--conf-redact-regex` or leave it out with `--conf-keys`.
+
+## Config patch {#config-patch}
+
+`configPatch` lists the Spark properties the findings' remediations set, as one patch. It
+holds only what the detectors already computed: a conf remediation with a value. A fix that
+names a property but no value (a `decrease` with no figure) is listed in `withoutValue`, and a
+fix to the job's code or data is not in the patch. Like `recommendations`, it covers every
+finding: `--impact`, `--type` and `--stage` do not narrow it. The report is read-only: the
+patch applies nothing.
+
+- `properties`: `{ key, value }` entries in finding rank order, values as strings.
+- `withoutValue`: `{ key, direction }` entries for a property a remediation names without a
+  computed value. `direction` is `"increase"`, `"decrease"` or `"set"`, so the report reads
+  "raise", "lower" or "set" next to the name. Two findings that move one property opposite
+  ways give two entries.
+- `conflicts`: a property two findings set to different values. The highest-ranked
+  finding's value is in `properties`; `dropped` lists the other values.
+- `alternatives`: findings whose remediations are alternatives, as
+  `{ findingType, stageId, options }`, where `stageId` is the finding's stage, or `null`
+  for a run-wide finding. Each option is `{ properties, codeChanges }`: the
+  `{ key, value, direction }` entries it sets (`value` is `null` without a computed value,
+  and `direction` then says which way to move it) and the
+  changes to the job it makes instead. Choose one option. These properties are in
+  neither `properties` nor `rendered`, so the patch never merges two options.
+- `rendered`: only with `--config-patch <platform>`. `text` is ready to paste, and
+  `skipped` names the properties the platform cannot take, each with its reason.
+  `skippedInAlternatives` applies the same rules to the properties in `alternatives`
+  options, so on Glue a worker-sized option says why Glue does not take it.
+
+| Platform | `text` |
+|---|---|
+| `spark-submit` | One `--conf key=value` flag per property, shell-quoted, one per line. |
+| `glue` | A job arguments object, `{"--conf": "k1=v1 --conf k2=v2"}`. Glue sets executor and driver memory, cores and instance count from the worker type and count, so those properties are in `skipped`, with or without a computed value (a worker-sized name in `withoutValue` is in `skipped` too), as is a value with whitespace. |
+| `emr-serverless` | JSON with two fields that set the same properties, so use one. `sparkSubmitParameters` is one unquoted `--conf k1=v1 --conf k2=v2` line for the job driver; it leaves out a value with whitespace. `applicationConfiguration` is a `configurationOverrides` list with one `spark-defaults` classification that holds every property. |
+
+`--format md` adds a "Config patch" section for the platform. The MCP `diagnose_run` tool
+takes `configPatchPlatform` and returns the same block.
 
 ## What `--redact` covers {#what-redact-covers}
 

@@ -13,9 +13,10 @@
 import type detectFolders from './detectors/index.ts';
 import type { UnionToIntersection } from './detectors/types.ts';
 
-/** One concrete change a finding's fix makes, alongside its prose `recommendation`. Entries are
- * applied together unless the recommendation words them as alternatives ("either ... or"), as an
- * idle-capacity finding does with dynamic allocation off: then a consumer applies one. */
+/** One concrete change a finding's fix makes, alongside its prose `recommendation`. Entries
+ * without `alternative` are applied together. Entries with it are the options of a recommendation
+ * worded as alternatives ("either ... or"), as an idle-capacity finding does with dynamic
+ * allocation off: entries that share the number form one option, and a consumer applies one option. */
 export type Remediation = ConfRemediation | CodeRemediation;
 
 /** Where a fix is applied, which says how much review it needs. `config` is a job-level Spark
@@ -23,9 +24,14 @@ export type Remediation = ConfRemediation | CodeRemediation;
  * or statistics of the tables the job reads, and `code` is the job's own code. */
 export type RemediationSurface = 'config' | 'infra' | 'data' | 'code';
 
+interface RemediationOption {
+  /** The 1-based option this entry belongs to, set only when the finding offers two or more. */
+  alternative?: number;
+}
+
 /** A Spark property the detector already names; `suggested` is null when it computes no value.
  * Sizes carry a Spark unit suffix ("384m"), counts are plain numbers, switches are booleans. */
-export interface ConfRemediation {
+export interface ConfRemediation extends RemediationOption {
   kind: 'conf';
   surface: 'config' | 'infra';
   key: string;
@@ -35,7 +41,7 @@ export interface ConfRemediation {
 
 /** A fix no Spark property makes: the job's code or data has to change. `hint` is the same
  * wording the finding's `recommendation` gives. */
-export interface CodeRemediation {
+export interface CodeRemediation extends RemediationOption {
   kind: 'code';
   surface: 'code' | 'data';
   hint: string;

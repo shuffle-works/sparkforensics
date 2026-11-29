@@ -14,6 +14,7 @@ import { COMPARISON_METRIC_KEYS } from './run-comparison.ts';
 import { FINDING_TYPES } from './cli/flag-values.ts';
 import { listDetectors } from './detector-listing.ts';
 import { DEFAULT_PLAN_NODES, MAX_PLAN_NODES } from './run-detail.ts';
+import { CONFIG_PATCH_PLATFORMS } from './config-patch-format.ts';
 
 // z.enum wants a non-empty tuple; these lists are never empty.
 const nonEmpty = <T extends string>(values: readonly T[]) => values as [T, ...T[]];
@@ -156,7 +157,7 @@ const diagnoseRunOutput = {
   verdict: z.unknown().optional(),
   findings: z.array(z.unknown()).optional(),
   findingsOmitted: z.number().optional(), notesHidden: z.number().optional(),
-  recommendations: z.array(z.unknown()).optional(),
+  recommendations: z.array(z.unknown()).optional(), configPatch: z.unknown().optional(),
   cleanChecks: z.array(z.unknown()).optional(), notRunChecks: z.array(z.unknown()).optional(),
   writeTargets: z.unknown().optional(), metrics: z.unknown().optional(), effectiveConf: z.unknown().optional(),
   tunedThresholds: z.unknown().optional(),
@@ -240,15 +241,17 @@ export function mcpToolEntries({ thresholds, generator, defaultShsBaseUrl }: Mcp
           .describe('List only findings at this band or a more severe one. Without minBand or impactBand, info findings are left out and notesHidden counts them; "info" lists all.'),
         maxFindings: z.number().int().nonnegative().optional()
           .describe('List at most this many findings, most severe first. findingsOmitted counts the ones left out; each verdict step still names its lead finding (leadFindingId).'),
+        configPatchPlatform: z.enum(CONFIG_PATCH_PLATFORMS).optional()
+          .describe('Adds configPatch.rendered: the Spark properties the remediations set, as copy-ready text for spark-submit (--conf flags), glue (job arguments JSON) or emr-serverless (JSON with a sparkSubmitParameters string and an applicationConfiguration list). configPatch.properties lists them for any platform. A finding whose fixes are alternatives is in configPatch.alternatives as options to choose one from, never in the patch. Nothing is applied.'),
         cursor: z.string().optional()
           .describe('The pagination.nextCursor of the previous page. Not used with format "md".'),
         ...formatSchema,
       },
       outputSchema: diagnoseRunOutput,
       cli: { twin: 'sparkforensics-analyze <log>' },
-      handler: ({ source, runId, redact, include, confKeys, format, impactBand, type, stageId, view, minBand, maxFindings, cursor }) => diagnoseToolResult(
+      handler: ({ source, runId, redact, include, confKeys, format, impactBand, type, stageId, view, minBand, maxFindings, configPatchPlatform, cursor }) => diagnoseToolResult(
         resolveOrCreateRun({ source, runId }, { thresholds }).then(({ runId: id }) => paginateDiagnose(
-          diagnoseRun(id, { redact, include, confKeys, markdown: format === 'md', impactBand, type, stageId, thresholds, generator, view: view ?? 'compact', minBand, maxFindings }),
+          diagnoseRun(id, { redact, include, confKeys, markdown: format === 'md', impactBand, type, stageId, thresholds, generator, view: view ?? 'compact', minBand, maxFindings, configPatchPlatform }),
           { cursor },
         )),
       ),

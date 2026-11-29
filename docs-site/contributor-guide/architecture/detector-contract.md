@@ -13,8 +13,11 @@ properties that copy names (`increaseConf`, `decreaseConf` and `setConf` in
 `packages/core/src/remediation.ts`). A detector adds an entry only for a property its
 recommendation already names, and leaves `suggested` null unless it computes the value itself.
 Entries apply together unless the recommendation words them as alternatives ("either ... or"):
+then the detector builds them with `alternatives(...options)` (`remediation.ts`), which numbers
+each option's entries in `alternative`, and a consumer applies one option.
 `idleCapacityFix` in `detectors/fixes.ts` gives an idle-capacity finding with dynamic allocation off the
-alternatives `set spark.dynamicAllocation.enabled` and `decrease spark.executor.instances`, and with
+alternatives `decrease spark.executor.instances` (option 1) and `set spark.dynamicAllocation.enabled`
+(option 2), in the order its recommendation names them, and with
 it on `decrease spark.dynamicAllocation.maxExecutors` plus `decrease
 spark.dynamicAllocation.minExecutors` when the logged floor is above 0.
 `Remediation` is a union: `codeFix(hint)` builds the `{kind: 'code', surface, hint}` entry for a fix no

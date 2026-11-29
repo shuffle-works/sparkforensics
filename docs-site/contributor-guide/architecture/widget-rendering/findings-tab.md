@@ -150,3 +150,9 @@ impact-band indicator when a finding is active instead of collapsing to a
 clean-check line on a clean run. A `coreLocality` finding still lists in
 its impact band's recommendation rows, and its **Show evidence** switches
 to the Full app report tab.
+
+After Clean checks, `src/view/widgets/ConfigPatchPanel.tsx` renders a collapsed "Config patch"
+disclosure from the interpretation's `configPatch` (its open state in `useWidgetState`), with a
+platform switch and a copy button over core `renderConfigPatch`. It renders nothing when the
+patch has no properties and no alternatives (fields in
+[Config patch](../../../user-guide/getting-started/ci-and-automation.md#config-patch)).

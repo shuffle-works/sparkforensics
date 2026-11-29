@@ -4,7 +4,7 @@ import {
   IDEAL_BYTES_PER_PARTITION_TASK, SPILL_IO_THROUGHPUT_BPS, SPILL_TASK_TIME_SHARE_MAX, SPILL_TASK_TIME_SHARE_PER_PASS, spillTaskTimeShare, ioModelAssumption, singleStageImpact, stageIoParallelism, withAssumptions,
 } from '../../impact-model.ts';
 import { attributeSpill, describeSpillCause, spillToInputRatio } from '../../spill-attribution.ts';
-import { codeFix, decreaseConf, increaseConf, setConf } from '../../remediation.ts';
+import { alternatives, codeFix, decreaseConf, increaseConf, setConf } from '../../remediation.ts';
 import { parseSparkMemoryMB } from '../../spark-memory.ts';
 import type { Finding, ImpactEstimate, FindingOf } from '../../types.ts';
 import type { Remediation, AllKeys, StageReads } from '../../finding-types.ts';
@@ -144,7 +144,7 @@ function spillShuffleFix(stage: DetectorStage, ctx: DetectorCtx, userPartitioned
   const needed = Math.ceil(stage.shuffleReadBytes / IDEAL_BYTES_PER_PARTITION_TASK);
   if (userPartitioned) {
     const hint = "raise the partition count of the job's own repartition(n) so each partition is smaller";
-    return { text: `${hint}${coresText}, or increase executor memory`, remediation: [codeFix(hint), ...coresRemediation, memory] };
+    return { text: `${hint}${coresText}, or increase executor memory`, remediation: alternatives([codeFix(hint)], coresRemediation, [memory]) };
   }
   const { lever, count, key, explicitRepartition } = partitionLever(stage, ctx);
   if (lever === 'aqeCoalesced') {
@@ -152,24 +152,26 @@ function spillShuffleFix(stage: DetectorStage, ctx: DetectorCtx, userPartitioned
     const raisesFloor = cores != null && !raisesCount && needed > stage.taskCount && parallelismFirstOn(stageApp(ctx, stage));
     return {
       text: `AQE coalesced the ${count} configured shuffle partitions into ${stage.taskCount} tasks: lower ${ADVISORY_PARTITION_SIZE_KEY} so each partition is smaller${raisesFloor ? `, set ${COALESCE_MIN_PARTITIONS_KEY} to ${needed}` : ''}${raisesCount ? `, raise ${key} to ${needed}` : ''}${coresText}, or increase executor memory`,
-      remediation: [
-        decreaseConf(ADVISORY_PARTITION_SIZE_KEY),
-        ...(raisesFloor ? [setConf(COALESCE_MIN_PARTITIONS_KEY, needed)] : []),
-        ...(raisesCount ? [increaseConf(key, needed)] : []),
-        ...coresRemediation,
-        memory,
-      ],
+      remediation: alternatives(
+        [
+          decreaseConf(ADVISORY_PARTITION_SIZE_KEY),
+          ...(raisesFloor ? [setConf(COALESCE_MIN_PARTITIONS_KEY, needed)] : []),
+          ...(raisesCount ? [increaseConf(key, needed)] : []),
+        ],
+        coresRemediation,
+        [memory],
+      ),
     };
   }
   if (lever === 'ownPartitioning') {
     const hint = "raise this stage's own partition count (its repartition(n) or RDD parallelism) so each partition is smaller";
-    return { text: `the configured shuffle partition count is ${count} but this stage ran ${stage.taskCount} tasks, so ${hint}${coresText}, or increase executor memory`, remediation: [codeFix(hint), ...coresRemediation, memory] };
+    return { text: `the configured shuffle partition count is ${count} but this stage ran ${stage.taskCount} tasks, so ${hint}${coresText}, or increase executor memory`, remediation: alternatives([codeFix(hint)], coresRemediation, [memory]) };
   }
   const note = lever === 'aqeAdjusted' ? aqeAdjustedNote(stage, count, explicitRepartition) : '';
   const sized = cores != null && count != null && needed > count;
   return {
     text: `raise ${key}${sized ? ` to ${needed}` : ''}${coresText} or increase executor memory${note}`,
-    remediation: [increaseConf(key, sized ? needed : null), ...coresRemediation, memory],
+    remediation: alternatives([increaseConf(key, sized ? needed : null)], coresRemediation, [memory]),
   };
 }
 
@@ -218,7 +220,7 @@ export const spillDetector = defineStageDetector({
         ? 'Spill cause is inferred from the share of tasks that spilled: confirm against per-task spill metrics in the Spark UI.'
         : 'Spill cause could not be classified: inspect per-task spill metrics in the Spark UI before acting.',
       recommendation: cause ? `${advice} ${cause}` : advice,
-      remediation: cls === 'skew' ? [] : shuffleFix?.remediation ?? [...(cores?.remediation ?? []), increaseConf('spark.executor.memory')],
+      remediation: cls === 'skew' ? [] : shuffleFix?.remediation ?? alternatives(cores?.remediation ?? [], [increaseConf('spark.executor.memory')]),
     };
   },
   estimate(finding, ctx): ImpactEstimate | null {
