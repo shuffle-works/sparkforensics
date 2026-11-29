@@ -25,10 +25,26 @@ export interface PatchConflict {
   dropped: string[];
 }
 
+/** Which way a remediation moves a property, as `ConfRemediation.direction` gives it. */
+export type PatchDirection = 'increase' | 'decrease' | 'set';
+
+/** A property a remediation names without a computed value, and the way to move it. */
+export interface UnvaluedProperty {
+  key: string;
+  direction: PatchDirection;
+}
+
+const DIRECTION_VERBS: Record<PatchDirection, string> = { increase: 'raise', decrease: 'lower', set: 'set' };
+
+/** The verb for a property without a value: "raise", "lower" or "set". */
+export function directionVerb(direction: PatchDirection): string {
+  return DIRECTION_VERBS[direction];
+}
+
 /** One option of a finding's alternatives: the entries it applies together. */
 export interface PatchOption {
-  /** `value` is null where the detector computes none. */
-  properties: { key: string; value: string | null }[];
+  /** `value` is null where the detector computes none; `direction` then says which way to move it. */
+  properties: { key: string; value: string | null; direction: PatchDirection }[];
   /** Changes to the job's code or data, worded as the recommendation words them. */
   codeChanges: string[];
 }
@@ -44,8 +60,8 @@ export interface PatchChoice {
 /** The properties a run's remediations ask to change, in finding rank order. */
 export interface ConfigPatch {
   properties: PatchProperty[];
-  /** Properties a remediation names without a value: the patch cannot set them. */
-  withoutValue: string[];
+  /** Properties a remediation names without a value, with their direction: the patch cannot set them. */
+  withoutValue: UnvaluedProperty[];
   conflicts: PatchConflict[];
   /** Alternatives to choose from. Their properties are in neither `properties` nor a rendered patch. */
   alternatives: PatchChoice[];
@@ -98,16 +114,16 @@ function glueSkipReason(key: string, value: string | null): string | null {
 }
 
 // A worker-sized property without a computed value is skipped too: Glue sizes it whatever the value.
-function glueText(properties: PatchProperty[], withoutValue: string[]): { text: string; skipped: SkippedProperty[] } {
+function glueText(properties: PatchProperty[], withoutValue: UnvaluedProperty[]): { text: string; skipped: SkippedProperty[] } {
   const skipped: SkippedProperty[] = [];
   const usable = properties.filter(({ key, value }) => {
     const reason = glueSkipReason(key, value);
     if (reason) skipped.push({ key, reason });
     return reason === null;
   });
-  for (const key of withoutValue) {
+  for (const { key } of withoutValue) {
     const reason = glueSkipReason(key, null);
-    if (reason) skipped.push({ key, reason });
+    if (reason && !skipped.some((s) => s.key === key)) skipped.push({ key, reason });
   }
   if (usable.length === 0) return { text: '', skipped };
   const chained = usable.map(({ key, value }) => `${key}=${value}`).join(' --conf ');

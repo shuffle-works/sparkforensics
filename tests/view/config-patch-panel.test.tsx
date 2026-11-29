@@ -13,7 +13,7 @@ const patch: ConfigPatch = {
     { key: 'spark.sql.shuffle.partitions', value: '800' },
     { key: 'spark.executor.memory', value: '8g' },
   ],
-  withoutValue: ['spark.executor.instances'],
+  withoutValue: [{ key: 'spark.executor.instances', direction: 'decrease' }],
   conflicts: [],
   alternatives: [],
 };
@@ -42,6 +42,7 @@ describe('ConfigPatchPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: /Config patch/ }));
     expect(screen.getByTestId('config-patch-text').textContent).toContain('--conf spark.sql.shuffle.partitions=800');
     expect(screen.getByText('spark.executor.instances')).toBeTruthy();
+    expect(screen.getByText(/No value is computed/).textContent).toBe('No value is computed: lower spark.executor.instances.');
   });
 
   it('switches platform and names what Glue leaves out', () => {
@@ -83,8 +84,8 @@ describe('ConfigPatchPanel', () => {
         findingType: 'spill',
         stageId: 4,
         options: [
-          { properties: [{ key: 'spark.dynamicAllocation.enabled', value: 'true' }], codeChanges: [] },
-          { properties: [{ key: 'spark.executor.instances', value: null }], codeChanges: [] },
+          { properties: [{ key: 'spark.dynamicAllocation.enabled', value: 'true', direction: 'set' }], codeChanges: [] },
+          { properties: [{ key: 'spark.executor.instances', value: null, direction: 'decrease' }], codeChanges: [] },
         ],
       }],
     });
@@ -93,7 +94,7 @@ describe('ConfigPatchPanel', () => {
     const options = screen.getAllByRole('listitem').filter((item) => item.closest('ol'));
     expect(options.map((item) => item.textContent)).toEqual([
       'spark.dynamicAllocation.enabled=true',
-      'spark.executor.instances (no value computed)',
+      'lower spark.executor.instances (no value computed)',
     ]);
     expect(screen.queryByTestId('config-patch-text')).toBeNull();
     expect(screen.getByTestId('copy-config-patch')).toHaveProperty('disabled', true);
@@ -105,16 +106,16 @@ describe('ConfigPatchPanel', () => {
       alternatives: [{
         findingType: 'utilization', stageId: null,
         options: [
-          { properties: [{ key: 'spark.executor.instances', value: null }], codeChanges: [] },
-          { properties: [{ key: 'spark.dynamicAllocation.enabled', value: 'true' }], codeChanges: [] },
+          { properties: [{ key: 'spark.executor.instances', value: null, direction: 'decrease' }], codeChanges: [] },
+          { properties: [{ key: 'spark.dynamicAllocation.enabled', value: 'true', direction: 'set' }], codeChanges: [] },
         ],
       }],
     });
     const optionText = () => screen.getAllByRole('listitem').filter((item) => item.closest('ol')).map((item) => item.textContent);
-    expect(optionText()).toEqual(['spark.executor.instances (no value computed)', 'spark.dynamicAllocation.enabled=true']);
+    expect(optionText()).toEqual(['lower spark.executor.instances (no value computed)', 'spark.dynamicAllocation.enabled=true']);
     fireEvent.click(screen.getByRole('button', { name: 'AWS Glue' }));
     expect(optionText()).toEqual([
-      'spark.executor.instances (no value computed; Glue sets it from the worker type and worker count)',
+      'lower spark.executor.instances (no value computed; Glue sets it from the worker type and worker count)',
       'spark.dynamicAllocation.enabled=true',
     ]);
   });

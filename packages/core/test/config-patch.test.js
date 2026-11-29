@@ -28,10 +28,24 @@ describe('buildConfigPatch', () => {
     expect(patch.withoutValue).toEqual([]);
   });
 
+  // autoscalingChurn lowers minExecutors and raises maxExecutors, both without a value: the
+  // direction is the only instruction left, and opposite moves on one property must both show.
+  it('keeps the direction of each property without a value', () => {
+    const patch = buildConfigPatch([
+      finding([decreaseConf('spark.dynamicAllocation.minExecutors'), increaseConf('spark.dynamicAllocation.maxExecutors')], 'critical'),
+      finding([increaseConf('spark.dynamicAllocation.minExecutors'), decreaseConf('spark.dynamicAllocation.minExecutors')], 'info'),
+    ]);
+    expect(patch.withoutValue).toEqual([
+      { key: 'spark.dynamicAllocation.minExecutors', direction: 'decrease' },
+      { key: 'spark.dynamicAllocation.maxExecutors', direction: 'increase' },
+      { key: 'spark.dynamicAllocation.minExecutors', direction: 'increase' },
+    ]);
+  });
+
   it('lists a property with no suggested value instead of inventing one', () => {
     const patch = buildConfigPatch([finding([decreaseConf('spark.executor.instances')])]);
     expect(patch.properties).toEqual([]);
-    expect(patch.withoutValue).toEqual(['spark.executor.instances']);
+    expect(patch.withoutValue).toEqual([{ key: 'spark.executor.instances', direction: 'decrease' }]);
   });
 
   it('does not list a property as valueless when another finding gives it a value', () => {
@@ -68,8 +82,8 @@ describe('buildConfigPatch', () => {
       findingType: 'utilization',
       stageId: null,
       options: [
-        { properties: [{ key: 'spark.executor.instances', value: null }], codeChanges: [] },
-        { properties: [{ key: 'spark.dynamicAllocation.enabled', value: 'true' }], codeChanges: [] },
+        { properties: [{ key: 'spark.executor.instances', value: null, direction: 'decrease' }], codeChanges: [] },
+        { properties: [{ key: 'spark.dynamicAllocation.enabled', value: 'true', direction: 'set' }], codeChanges: [] },
       ],
     }]);
   });
@@ -86,9 +100,9 @@ describe('buildConfigPatch', () => {
       findingType: 'spill',
       stageId: 3,
       options: [
-        { properties: [{ key: 'spark.sql.shuffle.partitions', value: '800' }, { key: 'spark.sql.adaptive.coalescePartitions.minPartitionNum', value: '800' }], codeChanges: [] },
+        { properties: [{ key: 'spark.sql.shuffle.partitions', value: '800', direction: 'increase' }, { key: 'spark.sql.adaptive.coalescePartitions.minPartitionNum', value: '800', direction: 'set' }], codeChanges: [] },
         { properties: [], codeChanges: ['repartition the input'] },
-        { properties: [{ key: 'spark.executor.memory', value: null }], codeChanges: [] },
+        { properties: [{ key: 'spark.executor.memory', value: null, direction: 'increase' }], codeChanges: [] },
       ],
     }]);
   });
@@ -140,12 +154,12 @@ describe('renderConfigPatch', () => {
   // Glue sizes executors from the worker type whether or not a finding computed a figure, so a
   // worker-sized property with no value gets the same reason; other properties without a value do not.
   it('skips a worker-sized Glue property that has no computed value, with the same reason', () => {
-    const glue = renderConfigPatch({ ...patch, withoutValue: ['spark.sql.shuffle.partitions', 'spark.executor.instances'] }, 'glue');
+    const glue = renderConfigPatch({ ...patch, withoutValue: [{ key: 'spark.sql.shuffle.partitions', direction: 'increase' }, { key: 'spark.executor.instances', direction: 'decrease' }] }, 'glue');
     expect(glue.skipped).toEqual([
       { key: 'spark.executor.memory', reason: 'Glue sets it from the worker type and worker count' },
       { key: 'spark.executor.instances', reason: 'Glue sets it from the worker type and worker count' },
     ]);
-    expect(renderConfigPatch({ ...patch, withoutValue: ['spark.executor.instances'] }, 'spark-submit').skipped).toEqual([]);
+    expect(renderConfigPatch({ ...patch, withoutValue: [{ key: 'spark.executor.instances', direction: 'decrease' }] }, 'spark-submit').skipped).toEqual([]);
   });
 
   it('skips a Glue value with whitespace', () => {
@@ -174,14 +188,15 @@ describe('renderConfigPatch', () => {
   // Glue sizes executors from the worker type, so an option that changes executor instances or
   // cores cannot be applied there either, and the platforms with no such rule skip nothing.
   it('names the worker-sized properties of alternative options that Glue does not take', () => {
+    /** @type {import('../src/config-patch-format.ts').ConfigPatch} */
     const withChoice = {
       ...patch,
       alternatives: [{
         findingType: 'spill', stageId: 3,
         options: [
-          { properties: [{ key: 'spark.sql.shuffle.partitions', value: '320' }], codeChanges: [] },
-          { properties: [{ key: 'spark.executor.cores', value: '2' }], codeChanges: [] },
-          { properties: [{ key: 'spark.executor.instances', value: null }], codeChanges: [] },
+          { properties: [{ key: 'spark.sql.shuffle.partitions', value: '320', direction: 'increase' }], codeChanges: [] },
+          { properties: [{ key: 'spark.executor.cores', value: '2', direction: 'decrease' }], codeChanges: [] },
+          { properties: [{ key: 'spark.executor.instances', value: null, direction: 'decrease' }], codeChanges: [] },
         ],
       }],
     };

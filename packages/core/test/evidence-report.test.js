@@ -114,12 +114,12 @@ describe('buildEvidenceReport', () => {
     expect(choice.options).toHaveLength(2);
     expect(choice.options[0].properties).toEqual([]);
     expect(choice.options[0].codeChanges).toHaveLength(1);
-    expect(choice.options[1]).toEqual({ properties: [{ key: 'spark.executor.memory', value: null }], codeChanges: [] });
+    expect(choice.options[1]).toEqual({ properties: [{ key: 'spark.executor.memory', value: null, direction: 'increase' }], codeChanges: [] });
     expect(json.configPatch.properties.map((p) => p.key)).not.toContain('spark.executor.memory');
     expect(choice.stageId).toBe(3);
     expect(markdown).toContain('- spill on stage 3 offers alternatives, left out of the patch. Apply one:');
     expect(markdown).toContain('  1. change the job: ');
-    expect(markdown).toContain('  2. spark.executor.memory (no value computed)');
+    expect(markdown).toContain('  2. raise spark.executor.memory (no value computed)');
   });
 
   it('marks a worker-sized alternative option with the Glue reason in the Markdown section', () => {
@@ -127,7 +127,7 @@ describe('buildEvidenceReport', () => {
     fx.stages.set(3, makeTypedStage({ id: 3, memoryBytesSpilled: 4 * 1024 ** 3, diskBytesSpilled: 2 * 1024 ** 3, shuffleReadBytes: 8 * 1024 ** 3 }));
     const { json, markdown } = buildEvidenceReport(fx, { configPatchPlatform: 'glue' });
     expect(json.configPatch.rendered?.skippedInAlternatives).toContainEqual({ key: 'spark.executor.memory', reason: 'Glue sets it from the worker type and worker count' });
-    expect(markdown).toContain('  2. spark.executor.memory (no value computed; Glue sets it from the worker type and worker count)');
+    expect(markdown).toContain('  2. raise spark.executor.memory (no value computed; Glue sets it from the worker type and worker count)');
   });
 
   it('excludes planNodeIds from the evidence dump: view-layer graph ids, not human-readable, unlike stageIds', () => {

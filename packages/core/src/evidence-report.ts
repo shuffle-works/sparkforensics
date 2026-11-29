@@ -32,7 +32,7 @@ import type {
 import type { AllKeys } from './finding-types.ts';
 import { EVIDENCE_KEYS } from './finding-meta.ts';
 import { buildConfigPatch } from './config-patch.ts';
-import { patchChoiceSubject, renderConfigPatch, type ConfigPatch, type ConfigPatchPlatform, type PatchOption, type RenderedConfigPatch, type SkippedProperty } from './config-patch-format.ts';
+import { directionVerb, patchChoiceSubject, renderConfigPatch, type ConfigPatch, type ConfigPatchPlatform, type PatchOption, type RenderedConfigPatch, type SkippedProperty } from './config-patch-format.ts';
 
 export const EVIDENCE_SCHEMA_VERSION: number = 5;
 
@@ -644,9 +644,9 @@ function renderSlowHostGroup(rows: FindingRow[]): string[] {
 
 function renderPatchOption({ properties, codeChanges }: PatchOption, skipped: readonly SkippedProperty[]): string {
   return [
-    ...properties.map(({ key, value }) => {
+    ...properties.map(({ key, value, direction }) => {
       const notes = [value === null ? 'no value computed' : null, skipped.find((s) => s.key === key)?.reason].filter(Boolean);
-      const name = value === null ? mdInline(key) : mdInline(`${key}=${value}`);
+      const name = value === null ? `${directionVerb(direction)} ${mdInline(key)}` : mdInline(`${key}=${value}`);
       return notes.length > 0 ? `${name} (${notes.join('; ')})` : name;
     }),
     ...codeChanges.map((hint) => `change the job: ${mdInline(hint)}`),
@@ -660,8 +660,8 @@ function renderConfigPatchSection({ rendered, withoutValue, conflicts, alternati
   else lines.push('No property in the remediations can be applied on this platform.');
   for (const { key, reason } of rendered.skipped) lines.push(`- Left out ${mdInline(key)}: ${reason}.`);
   // A property the platform skips already has its reason above.
-  const unvalued = withoutValue.filter((key) => !rendered.skipped.some((s) => s.key === key));
-  if (unvalued.length > 0) lines.push(`- No value computed for ${unvalued.map(mdInline).join(', ')}.`);
+  const unvalued = withoutValue.filter(({ key }) => !rendered.skipped.some((s) => s.key === key));
+  if (unvalued.length > 0) lines.push(`- No value computed: ${unvalued.map(({ key, direction }) => `${directionVerb(direction)} ${mdInline(key)}`).join(', ')}.`);
   for (const { key, kept, dropped } of conflicts) lines.push(`- ${mdInline(key)} is ${mdInline(kept)}; other findings ask for ${dropped.map(mdInline).join(', ')}.`);
   for (const choice of alternatives) {
     lines.push(`- ${mdInline(patchChoiceSubject(choice))} offers alternatives, left out of the patch. Apply one:`);

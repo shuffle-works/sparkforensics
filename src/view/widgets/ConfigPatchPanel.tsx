@@ -7,7 +7,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { copyText } from '@/lib/clipboard';
 import { useWidgetState } from '@/view/useWidgetState';
 import {
-  CONFIG_PATCH_PLATFORMS, CONFIG_PATCH_PLATFORM_LABELS, patchChoiceSubject, renderConfigPatch,
+  CONFIG_PATCH_PLATFORMS, CONFIG_PATCH_PLATFORM_LABELS, directionVerb, patchChoiceSubject, renderConfigPatch,
   type ConfigPatch, type ConfigPatchPlatform, type PatchOption, type SkippedProperty,
 } from '@sparkforensics/core/view-model';
 
@@ -15,10 +15,11 @@ const NO_OPEN_ITEMS: string[] = [];
 
 function OptionText({ option, skipped }: { option: PatchOption; skipped: readonly SkippedProperty[] }) {
   const parts = [
-    ...option.properties.map(({ key, value }) => {
+    ...option.properties.map(({ key, value, direction }) => {
       const notes = [value === null ? 'no value computed' : null, skipped.find((s) => s.key === key)?.reason].filter(Boolean);
       return (
         <>
+          {value === null ? `${directionVerb(direction)} ` : null}
           <code className="font-mono">{value === null ? key : `${key}=${value}`}</code>
           {notes.length > 0 ? ` (${notes.join('; ')})` : null}
         </>
@@ -38,7 +39,7 @@ export function ConfigPatchPanel({ patch }: { patch: ConfigPatch }) {
   if (patch.properties.length === 0 && patch.alternatives.length === 0) return null;
   const { text, skipped, skippedInAlternatives } = renderConfigPatch(patch, platform);
   // A property the platform skips is listed with its reason, not as a missing value.
-  const unvalued = patch.withoutValue.filter((key) => !skipped.some((s) => s.key === key));
+  const unvalued = patch.withoutValue.filter(({ key }) => !skipped.some((s) => s.key === key));
   return (
     <Accordion value={openItems} onValueChange={setOpenItems}>
       <AccordionItem value="config-patch" data-testid="config-patch">
@@ -98,9 +99,9 @@ export function ConfigPatchPanel({ patch }: { patch: ConfigPatch }) {
             ))}
             {unvalued.length > 0 && (
               <li>
-                No value is computed for{' '}
-                {unvalued.map((key, i) => (
-                  <span key={key}>{i > 0 ? ', ' : ''}<code className="font-mono">{key}</code></span>
+                No value is computed:{' '}
+                {unvalued.map(({ key, direction }, i) => (
+                  <span key={`${direction} ${key}`}>{i > 0 ? ', ' : ''}{directionVerb(direction)} <code className="font-mono">{key}</code></span>
                 ))}.
               </li>
             )}

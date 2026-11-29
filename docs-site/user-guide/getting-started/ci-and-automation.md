@@ -759,13 +759,17 @@ finding: `--impact`, `--type` and `--stage` do not narrow it. The report is read
 patch applies nothing.
 
 - `properties`: `{ key, value }` entries in finding rank order, values as strings.
-- `withoutValue`: property names a remediation raises or lowers without a computed value.
+- `withoutValue`: `{ key, direction }` entries for a property a remediation names without a
+  computed value. `direction` is `"increase"`, `"decrease"` or `"set"`, so the report reads
+  "raise", "lower" or "set" next to the name. Two findings that move one property opposite
+  ways give two entries.
 - `conflicts`: a property two findings set to different values. The highest-ranked
   finding's value is in `properties`; `dropped` lists the other values.
 - `alternatives`: findings whose remediations are alternatives, as
   `{ findingType, stageId, options }`, where `stageId` is the finding's stage, or `null`
   for a run-wide finding. Each option is `{ properties, codeChanges }`: the
-  `{ key, value }` entries it sets (`value` is `null` without a computed value) and the
+  `{ key, value, direction }` entries it sets (`value` is `null` without a computed value,
+  and `direction` then says which way to move it) and the
   changes to the job it makes instead. Choose one option. These properties are in
   neither `properties` nor `rendered`, so the patch never merges two options.
 - `rendered`: only with `--config-patch <platform>`. `text` is ready to paste, and
