@@ -48,7 +48,16 @@ describe('ConfigPatchPanel', () => {
     renderOpen(patch);
     fireEvent.click(screen.getByRole('button', { name: 'AWS Glue' }));
     expect(screen.getByTestId('config-patch-text').textContent).toBe('{\n  "--conf": "spark.sql.shuffle.partitions=800"\n}');
-    expect(screen.getByText(/Glue sets it from the worker type/)).toBeTruthy();
+    // spark.executor.memory (valued) and spark.executor.instances (no value) are both worker-sized.
+    expect(screen.getAllByText(/Glue sets it from the worker type/)).toHaveLength(2);
+  });
+
+  it('gives the Glue reason for a worker-sized property without a value, not a missing value', () => {
+    renderOpen(patch);
+    fireEvent.click(screen.getByRole('button', { name: 'AWS Glue' }));
+    const item = screen.getByText('spark.executor.instances').closest('li');
+    expect(item?.textContent).toBe('spark.executor.instances is left out: Glue sets it from the worker type and worker count.');
+    expect(screen.queryByText(/No value is computed/)).toBeNull();
   });
 
   it('copies the text for the chosen platform and announces it', async () => {

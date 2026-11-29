@@ -67,7 +67,8 @@ export interface RenderedConfigPatch {
    * `sparkSubmitParameters` string and an `applicationConfiguration` list. Empty when no property
    * can be applied. */
   text: string;
-  /** Properties the platform cannot take, so `text` leaves them out. */
+  /** Properties the platform cannot take, so `text` leaves them out. On Glue this includes the
+   * worker-sized names in `withoutValue`. */
   skipped: SkippedProperty[];
   /** Properties in `alternatives` options the platform cannot take, by the same rules as `skipped`. */
   skippedInAlternatives: SkippedProperty[];
@@ -96,13 +97,18 @@ function glueSkipReason(key: string, value: string | null): string | null {
   return null;
 }
 
-function glueText(properties: PatchProperty[]): { text: string; skipped: SkippedProperty[] } {
+// A worker-sized property without a computed value is skipped too: Glue sizes it whatever the value.
+function glueText(properties: PatchProperty[], withoutValue: string[]): { text: string; skipped: SkippedProperty[] } {
   const skipped: SkippedProperty[] = [];
   const usable = properties.filter(({ key, value }) => {
     const reason = glueSkipReason(key, value);
     if (reason) skipped.push({ key, reason });
     return reason === null;
   });
+  for (const key of withoutValue) {
+    const reason = glueSkipReason(key, null);
+    if (reason) skipped.push({ key, reason });
+  }
   if (usable.length === 0) return { text: '', skipped };
   const chained = usable.map(({ key, value }) => `${key}=${value}`).join(' --conf ');
   return { text: JSON.stringify({ '--conf': chained }, null, 2), skipped };
@@ -134,12 +140,12 @@ function glueSkippedInAlternatives(alternatives: PatchChoice[]): SkippedProperty
 }
 
 export function renderConfigPatch(patch: ConfigPatch, platform: ConfigPatchPlatform): RenderedConfigPatch {
-  const { properties, alternatives } = patch;
+  const { properties, withoutValue, alternatives } = patch;
   switch (platform) {
     case 'spark-submit':
       return { platform, text: sparkSubmitText(properties), skipped: [], skippedInAlternatives: [] };
     case 'glue':
-      return { platform, ...glueText(properties), skippedInAlternatives: glueSkippedInAlternatives(alternatives) };
+      return { platform, ...glueText(properties, withoutValue), skippedInAlternatives: glueSkippedInAlternatives(alternatives) };
     case 'emr-serverless':
       return { platform, text: emrServerlessText(properties), skipped: [], skippedInAlternatives: [] };
   }

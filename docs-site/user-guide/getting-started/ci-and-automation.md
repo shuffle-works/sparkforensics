@@ -773,7 +773,7 @@ nothing.
 | Platform | `text` |
 |---|---|
 | `spark-submit` | One `--conf key=value` flag per property, shell-quoted, one per line. |
-| `glue` | A job arguments object, `{"--conf": "k1=v1 --conf k2=v2"}`. Glue sets executor and driver memory, cores and instance count from the worker type and count, so those properties are in `skipped`, as is a value with whitespace. |
+| `glue` | A job arguments object, `{"--conf": "k1=v1 --conf k2=v2"}`. Glue sets executor and driver memory, cores and instance count from the worker type and count, so those properties are in `skipped`, with or without a computed value (a worker-sized name in `withoutValue` is in `skipped` too), as is a value with whitespace. |
 | `emr-serverless` | JSON with two fields that set the same properties, so use one. `sparkSubmitParameters` is one unquoted `--conf k1=v1 --conf k2=v2` line for the job driver; it leaves out a value with whitespace. `applicationConfiguration` is a `configurationOverrides` list with one `spark-defaults` classification that holds every property. |
 
 `--format md` adds a "Config patch" section for the platform. The MCP `diagnose_run` tool

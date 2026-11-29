@@ -137,6 +137,17 @@ describe('renderConfigPatch', () => {
     expect(glue.skipped).toEqual([{ key: 'spark.executor.memory', reason: 'Glue sets it from the worker type and worker count' }]);
   });
 
+  // Glue sizes executors from the worker type whether or not a finding computed a figure, so a
+  // worker-sized property with no value gets the same reason; other properties without a value do not.
+  it('skips a worker-sized Glue property that has no computed value, with the same reason', () => {
+    const glue = renderConfigPatch({ ...patch, withoutValue: ['spark.sql.shuffle.partitions', 'spark.executor.instances'] }, 'glue');
+    expect(glue.skipped).toEqual([
+      { key: 'spark.executor.memory', reason: 'Glue sets it from the worker type and worker count' },
+      { key: 'spark.executor.instances', reason: 'Glue sets it from the worker type and worker count' },
+    ]);
+    expect(renderConfigPatch({ ...patch, withoutValue: ['spark.executor.instances'] }, 'spark-submit').skipped).toEqual([]);
+  });
+
   it('skips a Glue value with whitespace', () => {
     const glue = renderConfigPatch({ ...patch, properties: [{ key: 'spark.driver.extraJavaOptions', value: '-Da -Db' }] }, 'glue');
     expect(glue.text).toBe('');

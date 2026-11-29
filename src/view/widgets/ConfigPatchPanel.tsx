@@ -37,6 +37,8 @@ export function ConfigPatchPanel({ patch }: { patch: ConfigPatch }) {
   const [copied, setCopied] = useState(false);
   if (patch.properties.length === 0 && patch.alternatives.length === 0) return null;
   const { text, skipped, skippedInAlternatives } = renderConfigPatch(patch, platform);
+  // A property the platform skips is listed with its reason, not as a missing value.
+  const unvalued = patch.withoutValue.filter((key) => !skipped.some((s) => s.key === key));
   return (
     <Accordion value={openItems} onValueChange={setOpenItems}>
       <AccordionItem value="config-patch" data-testid="config-patch">
@@ -94,10 +96,10 @@ export function ConfigPatchPanel({ patch }: { patch: ConfigPatch }) {
             {skipped.map(({ key, reason }) => (
               <li key={key}><code className="font-mono">{key}</code> is left out: {reason}.</li>
             ))}
-            {patch.withoutValue.length > 0 && (
+            {unvalued.length > 0 && (
               <li>
                 No value is computed for{' '}
-                {patch.withoutValue.map((key, i) => (
+                {unvalued.map((key, i) => (
                   <span key={key}>{i > 0 ? ', ' : ''}<code className="font-mono">{key}</code></span>
                 ))}.
               </li>

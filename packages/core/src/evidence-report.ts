@@ -659,7 +659,9 @@ function renderConfigPatchSection({ rendered, withoutValue, conflicts, alternati
   if (rendered.text) lines.push('```' + (rendered.platform === 'spark-submit' ? 'sh' : 'json'), rendered.text, '```');
   else lines.push('No property in the remediations can be applied on this platform.');
   for (const { key, reason } of rendered.skipped) lines.push(`- Left out ${mdInline(key)}: ${reason}.`);
-  if (withoutValue.length > 0) lines.push(`- No value computed for ${withoutValue.map(mdInline).join(', ')}.`);
+  // A property the platform skips already has its reason above.
+  const unvalued = withoutValue.filter((key) => !rendered.skipped.some((s) => s.key === key));
+  if (unvalued.length > 0) lines.push(`- No value computed for ${unvalued.map(mdInline).join(', ')}.`);
   for (const { key, kept, dropped } of conflicts) lines.push(`- ${mdInline(key)} is ${mdInline(kept)}; other findings ask for ${dropped.map(mdInline).join(', ')}.`);
   for (const choice of alternatives) {
     lines.push(`- ${mdInline(patchChoiceSubject(choice))} offers alternatives, left out of the patch. Apply one:`);
