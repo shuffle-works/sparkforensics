@@ -11,7 +11,7 @@ import type { PlanNode } from './types.ts';
 import type { AqeSkewCase, Remediation } from './finding-types.ts';
 import { formatBytes } from './units.ts';
 import { walkPlanTree } from './plan-tree-walk.ts';
-import { codeFix, decreaseConf, setConf } from './remediation.ts';
+import { alternatives, codeFix, decreaseConf, setConf } from './remediation.ts';
 import { parseSparkBytes, sparkConfDefault } from './spark-conf.ts';
 
 export const SKEW_THRESHOLD_KEY = 'spark.sql.adaptive.skewJoin.skewedPartitionThresholdInBytes';
@@ -318,11 +318,11 @@ function diagnoseJoin(join: JoinInfo, input: JoinSkewInput): JoinSkewDiagnosis |
     return {
       case: 'joinType',
       text: `AQE can split only the ${only} side of a ${joinType} join, so a skewed partition on the ${other} side stays whole: if that is where the skew is, ${hotKey}${tail}`,
-      remediation: [codeFix(hotKey), ...(tail && canForce ? [setConf(FORCE_SKEW_JOIN_KEY, true)] : [])],
+      remediation: alternatives([codeFix(hotKey)], tail && canForce ? [setConf(FORCE_SKEW_JOIN_KEY, true)] : []),
     };
   }
   if (extraShuffleText != null) {
-    return { case: 'extraShuffle', text: extraShuffleText, remediation: [canForce ? setConf(FORCE_SKEW_JOIN_KEY, true) : codeFix(input.keyRemedy)] };
+    return { case: 'extraShuffle', text: extraShuffleText, remediation: canForce ? alternatives([setConf(FORCE_SKEW_JOIN_KEY, true)], [codeFix(input.keyRemedy)]) : [codeFix(input.keyRemedy)] };
   }
   return {
     case: 'notSplit',

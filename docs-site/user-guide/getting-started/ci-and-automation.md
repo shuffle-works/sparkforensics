@@ -131,7 +131,9 @@ and no change to the job.
   words its fixes as alternatives ("either ... or"), each entry carries
   `alternative`, a 1-based option number: entries with the same number form
   one option, so apply one option. `spill` (fewer cores, more partitions or more memory) and
-  `autoscalingChurn` (a longer idle timeout or wider bounds) do this. An idle-capacity finding (`utilization`, `rightSizing`,
+  `autoscalingChurn` (a longer idle timeout or wider bounds) do this, as do skew
+  and straggler findings whose AQE case offers `spark.sql.adaptive.forceOptimizeSkewedJoin`
+  next to a change to the join key. An idle-capacity finding (`utilization`, `rightSizing`,
   `memoryUtilization` with `variant: "idleCores"`) does this with dynamic
   allocation off or unset: `decrease spark.executor.instances` (option 1) and `set
   spark.dynamicAllocation.enabled` (option 2) are alternatives, so apply one. With dynamic
