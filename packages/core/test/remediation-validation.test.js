@@ -59,8 +59,8 @@ describe('dropIneffectiveRemediations', () => {
     const idle = finding({ type: 'memoryUtilization', variant: 'idleCores', recommendation: `40% of available core-time ran no task: ${fix.text}.`, remediation: fix.remediation });
     const [f] = dropIneffectiveRemediations([idle], app);
     expect(f.remediation).toEqual([]);
-    expect(f.removedRemediation?.map((r) => r.key)).toEqual(['spark.dynamicAllocation.enabled', 'spark.executor.instances']);
-    expect(f.recommendation).toBe('40% of available core-time ran no task: no config change applies to this run, since spark.dynamicAllocation.enabled has no effect in local mode and spark.executor.instances has no effect in local mode.');
+    expect(f.removedRemediation?.map((r) => r.key)).toEqual(['spark.executor.instances', 'spark.dynamicAllocation.enabled']);
+    expect(f.recommendation).toBe('40% of available core-time ran no task: no config change applies to this run, since spark.executor.instances has no effect in local mode and spark.dynamicAllocation.enabled has no effect in local mode.');
     expect(coreFindingGenericRecommendation(f)).toMatch(/^No config change applies/);
     expect(coreFindingGenericRecommendation(finding({ type: 'utilization', remediation: [], removedRemediation: f.removedRemediation }))).toMatch(/^No config change applies/);
   });
