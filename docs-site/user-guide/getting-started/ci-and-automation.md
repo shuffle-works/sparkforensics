@@ -248,7 +248,9 @@ findings follows the same effective conf.
 
 A `conf` entry that cannot take effect on the run is left out too: a property
 the run's `sparkVersion` predates, or one that sizes executors, scales them or
-speculates when `spark.master` is `local` or `local[...]`. A run with no logged
+speculates when `spark.master` is `local` or `local[...]`. On such a local run a
+`spark.executor.memory` entry becomes the same change to `spark.driver.memory`,
+since tasks run in the driver JVM. A run with no logged
 version keeps every property. When nothing is left, the fix half of the
 `recommendation` says no config change applies to the run. Where one finding
 lowers `spark.executor.memory` and another raises it, the raise stays and the

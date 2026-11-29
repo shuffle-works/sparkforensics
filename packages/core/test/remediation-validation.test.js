@@ -42,7 +42,7 @@ describe('dropIneffectiveRemediations', () => {
   });
 
   it.each([
-    'spark.dynamicAllocation.maxExecutors', 'spark.executor.instances', 'spark.executor.memory',
+    'spark.dynamicAllocation.maxExecutors', 'spark.executor.instances',
     'spark.executor.memoryOverhead', 'spark.speculation', 'spark.speculation.quantile',
   ])('drops %s in a local run', (key) => {
     for (const master of ['local', 'local[*]', 'local[4]']) {

@@ -45,11 +45,13 @@ export interface CodeRemediation {
  * finding, and why, so code that reads a property's absence from `remediation` can tell it apart
  * from a property the detector left out on purpose. `cause` is 'ineffective' when the run's Spark
  * version or deployment mode makes the property a no-op, 'conflict' when another finding's
- * remediation pushes it the other way. */
+ * remediation pushes it the other way. `replacedBy` names the property the remediation changes
+ * instead, when one takes the removed property's place on the run. */
 export interface RemovedRemediation {
   key: string;
   cause: 'ineffective' | 'conflict';
   reason: string;
+  replacedBy?: string;
 }
 
 /** One overridden threshold: the value the detector ran with, and its specification default. */

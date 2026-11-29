@@ -16,8 +16,13 @@ const LOCAL_MASTER = /^local(\[.*\])?$/;
 // manager, and the speculation thread starts only outside local mode.
 function ignoredInLocalMode(key: string): boolean {
   return key.startsWith('spark.dynamicAllocation.') || key.startsWith('spark.speculation')
-    || key === 'spark.executor.instances' || key === 'spark.executor.memory' || key === 'spark.executor.memoryOverhead';
+    || key === 'spark.executor.instances' || key === 'spark.executor.memoryOverhead';
 }
+
+// In local mode the driver's heap is the executor's, so executor memory advice moves to the driver.
+const EXECUTOR_MEMORY_KEY = 'spark.executor.memory';
+const DRIVER_MEMORY_KEY = 'spark.driver.memory';
+const DRIVER_MEMORY_NOTE = `${EXECUTOR_MEMORY_KEY} has no effect in local mode, where tasks run inside the driver JVM, so the remediation changes ${DRIVER_MEMORY_KEY} instead; set it at launch (--driver-memory), since the application's own conf is read after the driver JVM starts.`;
 
 // The direction that wins where findings push a property both ways. Executor memory: lowering costs
 // a stage time or fails it, so a raise wins. The executor cap: idle-capacity findings measured
@@ -25,7 +30,8 @@ function ignoredInLocalMode(key: string): boolean {
 // lowering wins. The partition-size properties and the executor floor are left out: neither
 // direction is the safe one.
 const WINNING_DIRECTION: ReadonlyMap<string, 'increase' | 'decrease'> = new Map([
-  ['spark.executor.memory', 'increase'],
+  [EXECUTOR_MEMORY_KEY, 'increase'],
+  [DRIVER_MEMORY_KEY, 'increase'],
   ['spark.dynamicAllocation.maxExecutors', 'decrease'],
 ]);
 
@@ -58,7 +64,8 @@ function withNothingLeft(f: Finding, removed: RemovedRemediation[], clauses: str
 /** Removes each conf remediation the run's Spark version or deployment mode makes a no-op. The
  * recommendation says which property was left out and why, or, when nothing is left, that no
  * config change applies. A version the log did not record keeps every property, since nothing
- * shows it missing. */
+ * shows it missing. In local mode an executor memory entry becomes the same change to driver
+ * memory, recorded with `replacedBy`. */
 export function dropIneffectiveRemediations(findings: Finding[], app: RunApp): Finding[] {
   const layers = { sparkVersion: app?.sparkVersion, properties: app?.config };
   const local = LOCAL_MASTER.test(effectiveSparkConf(layers, 'spark.master')?.value ?? '');
@@ -73,9 +80,15 @@ export function dropIneffectiveRemediations(findings: Finding[], app: RunApp): F
       const why = whyIneffective(r.key);
       if (why != null) clauses.set(r.key, `${r.key} ${why}`);
     }
-    if (clauses.size === 0) return f;
-    const remaining = (f.remediation ?? []).filter((r) => r.kind !== 'conf' || !clauses.has(r.key));
-    const removed = [...clauses].map(([key, clause]) => ({ key, cause: 'ineffective' as const, reason: `${clause}, so the remediation leaves it out.` }));
+    const toDriver = local && confsOf(f).some((r) => r.key === EXECUTOR_MEMORY_KEY);
+    if (clauses.size === 0 && !toDriver) return f;
+    const remaining = (f.remediation ?? []).flatMap((r): Remediation[] => {
+      if (r.kind !== 'conf') return [r];
+      if (clauses.has(r.key)) return [];
+      return r.key === EXECUTOR_MEMORY_KEY && toDriver ? [{ ...r, key: DRIVER_MEMORY_KEY }] : [r];
+    });
+    const removed: RemovedRemediation[] = [...clauses].map(([key, clause]) => ({ key, cause: 'ineffective' as const, reason: `${clause}, so the remediation leaves it out.` }));
+    if (toDriver) removed.push({ key: EXECUTOR_MEMORY_KEY, cause: 'ineffective', reason: DRIVER_MEMORY_NOTE, replacedBy: DRIVER_MEMORY_KEY });
     return remaining.length === 0 ? withNothingLeft(f, removed, [...clauses.values()]) : withRemoved(f, remaining, removed);
   });
 }

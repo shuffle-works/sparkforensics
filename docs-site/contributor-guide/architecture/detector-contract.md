@@ -31,7 +31,10 @@ surfaces of a finding's entries in a fixed order, and the dashboard and the Mark
 (`remediation-validation.ts`), which removes a conf entry that cannot take effect on the run: the property
 does not exist before the Spark release `releaseIntroducing` reports from the key's `SPARK_DEFAULTS` steps, or the
 run's `spark.master` is `local` or `local[...]` and the property sizes executors, scales them or
-speculates (`ignoredInLocalMode`). An unrecorded Spark version keeps every property.
+speculates (`ignoredInLocalMode`). An unrecorded Spark version keeps every property. On a local run a
+`spark.executor.memory` entry becomes the same change to `spark.driver.memory`, since tasks run in
+the driver JVM; the removed key's `removedRemediation` entry names it in `replacedBy`. A raise of
+either memory key wins in `reconcileOpposingRemediations`.
 
 `analyze()` then runs
 `reconcileOpposingRemediations`: for a property in `WINNING_DIRECTION`, a finding that pushes it the
