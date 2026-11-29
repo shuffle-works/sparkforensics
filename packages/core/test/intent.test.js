@@ -117,9 +117,9 @@ describe('buildEvidenceReport with an intent', () => {
     const appModel = await fixtureModel('autoscaling-churn');
     const { json } = buildEvidenceReport(appModel, { markdown: false, intent: 'cost' });
     const row = json.findings.find((r) => r.type === 'autoscalingChurn');
-    expect(row?.intentNote?.guards.map((g) => g.key).sort()).toEqual([
-      'spark.dynamicAllocation.executorIdleTimeout', 'spark.dynamicAllocation.maxExecutors',
-    ]);
+    // The utilization findings lower maxExecutors and that side wins (remediation-validation.ts),
+    // so the finding keeps no maxExecutors raise to guard.
+    expect(row?.intentNote?.guards.map((g) => g.key)).toEqual(['spark.dynamicAllocation.executorIdleTimeout']);
   });
 
   it('orders findings by the intent figure, and lists the guard in the Markdown', async () => {

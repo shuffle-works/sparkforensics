@@ -282,9 +282,8 @@ describe('interpretRun intent data', () => {
     const { intent } = run.interpretation;
     const churn = [...run.catalog, ...run.configFindings].find((f) => f.type === 'autoscalingChurn');
     expect(churn?.id).toBeDefined();
-    expect(intent.cost.guards[churn?.id ?? ''].map((g) => g.key)).toEqual([
-      'spark.dynamicAllocation.executorIdleTimeout', 'spark.dynamicAllocation.maxExecutors',
-    ]);
+    // The maxExecutors raise loses to the utilization findings' lowering, so only the idle timeout is guarded.
+    expect(intent.cost.guards[churn?.id ?? ''].map((g) => g.key)).toEqual(['spark.dynamicAllocation.executorIdleTimeout']);
     expect(intent.performance.guards[churn?.id ?? ''].map((g) => g.key)).toEqual(['spark.dynamicAllocation.minExecutors']);
     const eligible = new Set(run.interpretation.rollup.eligibleIds);
     for (const { rank } of [intent.cost, intent.performance]) expect(rank.every((id) => eligible.has(id))).toBe(true);
