@@ -27,6 +27,31 @@ executors, the driver or the executor count is `infra`, any other property is `c
 `codeFix` is `code`. `remediationSurfaces()` in `finding-action-label.ts` lists the distinct
 surfaces of a finding's entries in a fixed order, and the dashboard and the Markdown report read it.
 
+`analyze()` and `auditConfig()` pass the final findings through `dropIneffectiveRemediations`
+(`remediation-validation.ts`), which removes a conf entry that cannot take effect on the run: the property
+does not exist before the Spark release `releaseIntroducing` reports from the key's `SPARK_DEFAULTS` steps, or the
+run's `spark.master` is `local` or `local[...]` and the property sizes executors, scales them or
+speculates (`ignoredInLocalMode`). An unrecorded Spark version keeps every property. On a local run a
+`spark.executor.memory` entry becomes the same change to `spark.driver.memory`, since tasks run in
+the driver JVM; the removed key's `removedRemediation` entry names it in `replacedBy`. `coreFindingGenericRecommendation` appends that
+entry's reason to the type's generic line, so the line names the property the remediation changes. A raise of
+either memory key wins in `reconcileOpposingRemediations`.
+
+`analyze()` then runs
+`reconcileOpposingRemediations`: for a property in `WINNING_DIRECTION`, a finding that pushes it the
+other way loses that entry. A raise of executor memory wins; a lowering of
+`spark.dynamicAllocation.maxExecutors` wins, since the idle-capacity findings measured the unused
+capacity and `autoscalingChurn` only guesses at wider bounds. A stage-level finding conflicts only
+with the winning side on its own stage and is dropped when nothing else is left in its remediation.
+Both passes record each removed key, its cause (`ineffective` or `conflict`) and its reason in the finding's
+`removedRemediation` and append
+that reason to its `recommendation`, without a colon so the "measurement: fix" split holds. When
+`dropIneffectiveRemediations` leaves a finding with no remediation, the fix half of its
+recommendation says no config change applies instead. `switchAlreadyOn` ignores a removed key, so its
+absence never reads as "already on", and `coreFindingGenericRecommendation` gives the no-config-change line
+only to a finding whose remediation `ineffective` removals emptied. A new rule goes in that module with a test in
+`remediation-validation.test.js`.
+
 Each entry is built by the helper for its scope (`detectors/define.ts`): `defineStageDetector`,
 `defineSqlDetector`, `defineAppDetector` or `defineConfigDetector`. The
 helper sets `scope`, infers the thresholds type from the entry's own

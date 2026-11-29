@@ -45,7 +45,10 @@ describe('pythonUdf', () => {
       metric: 'dataSentBytes', value: 200 * MB, dataSentBytes: 200 * MB, dataReturnedBytes: 50 * MB, stageDurationMs: 60_000,
     });
     expect(finding.recommendation).toContain('sent 210 MB to Python workers and received 52 MB back over 1m 0s');
-    expect(finding.remediation).toEqual([{ kind: 'conf', surface: 'config', key: ARROW_KEY, direction: 'set', suggested: true }]);
+    expect(finding.remediation).toEqual([
+      { kind: 'conf', surface: 'config', key: ARROW_KEY, direction: 'set', suggested: true },
+      { kind: 'code', surface: 'code', hint: 'Rewrite the UDF as a pandas UDF.' },
+    ]);
   });
 
   it('does not flag ArrowEvalPython, which Arrow-optimized and pandas UDFs run in', () => {
@@ -89,7 +92,17 @@ describe('pythonUdf', () => {
 
     it('leaves the property out where Spark defaults it on (4.2 and later)', () => {
       expect(fixOf({}, '4.2.0').remediation).toEqual([]);
-      expect(fixOf({}, '4.0.4').remediation).toHaveLength(1);
+      expect(fixOf({}, '4.0.4').remediation).toHaveLength(2);
+    });
+
+    // The Arrow property arrived in Spark 3.4 (SPARK-40307); pandas UDFs predate it, so on 3.3
+    // the rewrite is the advice that still applies.
+    it('keeps the pandas UDF rewrite on Spark 3.3, where the Arrow property does not exist', () => {
+      const finding = fixOf({}, '3.3.2');
+      expect(finding.remediation).toEqual([{ kind: 'code', surface: 'code', hint: 'Rewrite the UDF as a pandas UDF.' }]);
+      expect(finding.recommendation).toContain('rewrite the UDF as a pandas UDF');
+      expect(finding.recommendation).toContain(`${ARROW_KEY} does not exist before Spark 3.4`);
+      expect(finding.recommendation).not.toContain('no config change applies');
     });
   });
 

@@ -7,6 +7,7 @@ import type { Remediation, AllKeys } from '../../finding-types.ts';
 import { loggedAs, queryApp } from '../conf.ts';
 import { defineSqlDetector } from '../define.ts';
 import { switchFix } from '../fixes.ts';
+import { codeFix } from '../../remediation.ts';
 import { unionStageIds } from '../plan-attribution.ts';
 import type { DetectorApp } from '../types.ts';
 import { MB } from '../units.ts';
@@ -36,12 +37,15 @@ const PYTHON_DATA_RETURNED = 'data returned from Python workers';
 // How to cut the cost of a row-at-a-time Python UDF: the Arrow-optimized UDF property while the
 // session lacks it, else what is left once it is on (a UDF that opted out with useArrow=False, takes no
 // arguments, or was created before the property was set: all of them still run as BatchEvalPython).
+// The pandas UDF rewrite is its own code entry, so it stays when validation drops the property on
+// a run older than Spark 3.4.
 function pythonUdfArrowFix(app: DetectorApp | null): { text: string; remediation: Remediation[] } {
-  return switchFix(
+  const fix = switchFix(
     loggedAs(app, PYTHON_UDF_ARROW_KEY, true), PYTHON_UDF_ARROW_KEY, true,
     `set ${PYTHON_UDF_ARROW_KEY}=true to ship rows in Arrow batches, or rewrite the UDF as a pandas UDF.`,
     `Arrow-optimized Python UDFs are already on for the session, so this UDF may have opted out with useArrow=False, take no arguments, or have been created before the property was set: check which, or rewrite it as a pandas UDF.`,
   );
+  return fix.remediation.length === 0 ? fix : { ...fix, remediation: [...fix.remediation, codeFix('Rewrite the UDF as a pandas UDF.')] };
 }
 
 export const pythonUdfDetector = defineSqlDetector({

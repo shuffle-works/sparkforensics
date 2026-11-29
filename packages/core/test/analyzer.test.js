@@ -5,6 +5,7 @@ import { detectorCatalog } from '../src/detector-catalog.js';
 import { detectorInfoByType } from '../src/detector-docs.js';
 import { formatBytes } from '../src/units.js';
 import { FINDING_PRESENTATION } from '../src/finding-presentation.js';
+import { coreFindingGenericRecommendation } from '../src/finding-generic-recommendation.js';
 import { makeTypedStage, makeApp, dataTail, executorRow, executorBytes } from './fixtures/stage-app-fixtures.js';
 import { present } from './fixtures/present.js';
 
@@ -1837,7 +1838,7 @@ describe('analyze: memory advice that raises and lowers executor memory in one r
     // The run-level heap finding stays, without its advice to lower memory, and names the stage that asks for more.
     const heap = present(catalog.find(ofField('memoryUtilization', 'rule', 'heapOverProvisioned')));
     expect(heap.remediation).toEqual([]);
-    expect(heap.recommendation).toMatch(/Stage 1 asks for more executor memory, so confirm before lowering it\./);
+    expect(heap.recommendation).toMatch(/Stage 1 asks for a higher spark.executor.memory, so confirm before lowering it\./);
   });
 
   it('drops the lowering advice when a stage spills for volume', () => {
@@ -1845,6 +1846,37 @@ describe('analyze: memory advice that raises and lowers executor memory in one r
     const catalog = analyze(sized, new Map([[1, stage]]), executors, [], sampleJobs, new Map(), ra);
     expect(catalog.find(ofType('spill'))?.remediation?.some((r) => r.kind === 'conf' && r.key === 'spark.executor.memory' && r.direction === 'increase')).toBe(true);
     expect(lowering(catalog)).toEqual([]);
+  });
+
+  describe('on a local run, where tasks run inside the driver JVM', () => {
+    const local = makeApp({ startTime: 0, endTime: 120000, config: { 'spark.master': 'local[*]' }, resources: { executor: { cores: 4, memoryMB: 1000 } } });
+    /** @param {Finding | undefined} f */
+    const memoryConf = (f) => present(f).remediation?.filter((r) => r.kind === 'conf' && r.key.endsWith('.memory'));
+
+    it('moves a high-GC finding\'s memory raise to spark.driver.memory and never says no config change applies', () => {
+      const catalog = analyze(local, new Map([[1, makeTypedStage({ gcPct: 15, executorRunTime: 60000 })]]), executors, [], sampleJobs, new Map(), ra);
+      const gc = present(catalog.find(ofType('gc', (f) => f.direction !== 'low')));
+      expect(memoryConf(gc)).toEqual([expect.objectContaining({ kind: 'conf', key: 'spark.driver.memory', direction: 'increase' })]);
+      expect(gc.removedRemediation).toContainEqual(expect.objectContaining({ key: 'spark.executor.memory', replacedBy: 'spark.driver.memory' }));
+      expect(gc.recommendation).toMatch(/changes spark\.driver\.memory instead/);
+      expect(gc.recommendation).not.toMatch(/no config change applies/);
+      expect(coreFindingGenericRecommendation(gc)).not.toMatch(/No config change applies/);
+      expect(coreFindingGenericRecommendation(gc)).toMatch(/changes spark\.driver\.memory instead/);
+    });
+
+    it('moves the over-provisioned heap finding\'s lowering to spark.driver.memory', () => {
+      const catalog = analyze(local, new Map([[1, makeTypedStage()]]), executors, [], sampleJobs, new Map(), ra);
+      const heap = present(catalog.find(ofField('memoryUtilization', 'rule', 'heapOverProvisioned')));
+      expect(memoryConf(heap)).toEqual([expect.objectContaining({ kind: 'conf', key: 'spark.driver.memory', direction: 'decrease' })]);
+      expect(heap.recommendation).not.toMatch(/no config change applies/);
+    });
+
+    it('keeps the raise of driver memory over the heap finding\'s lowering', () => {
+      const catalog = analyze(local, new Map([[1, makeTypedStage({ gcPct: 15, executorRunTime: 60000 })]]), executors, [], sampleJobs, new Map(), ra);
+      const heap = present(catalog.find(ofField('memoryUtilization', 'rule', 'heapOverProvisioned')));
+      expect(memoryConf(heap)).toEqual([]);
+      expect(heap.recommendation).toMatch(/Stage 1 asks for a higher spark\.driver\.memory, so confirm before lowering it\./);
+    });
   });
 });
 

@@ -115,6 +115,16 @@ export function sparkConfDefault(sparkVersion: string | null | undefined, key: s
   return value;
 }
 
+/** The first release `key` exists on, when `sparkVersion` is known and older than it (for example "3.4");
+ * undefined when the key exists there, the version is unrecorded, or the key is not in SPARK_DEFAULTS. */
+export function releaseIntroducing(sparkVersion: string | null | undefined, key: string): string | undefined {
+  const first = SPARK_DEFAULTS[key]?.[0][0];
+  const version = parseVersion(sparkVersion);
+  if (first == null || first === ALWAYS || version == null) return undefined;
+  const predates = version[0] < first[0] || (version[0] === first[0] && version[1] < first[1]);
+  return predates ? `${first[0]}.${first[1]}` : undefined;
+}
+
 /** A per-query setting that can override: not Spark's redaction placeholder for a hidden value. */
 function isUsableModified(value: string): boolean {
   return value !== DEFAULT_REDACTION;
