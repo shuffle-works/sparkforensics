@@ -1861,6 +1861,7 @@ describe('analyze: memory advice that raises and lowers executor memory in one r
       expect(gc.recommendation).toMatch(/changes spark\.driver\.memory instead/);
       expect(gc.recommendation).not.toMatch(/no config change applies/);
       expect(coreFindingGenericRecommendation(gc)).not.toMatch(/No config change applies/);
+      expect(coreFindingGenericRecommendation(gc)).toMatch(/changes spark\.driver\.memory instead/);
     });
 
     it('moves the over-provisioned heap finding\'s lowering to spark.driver.memory', () => {

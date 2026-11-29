@@ -87,6 +87,14 @@ describe('dropIneffectiveRemediations', () => {
     expect(dropIneffectiveRemediations(shuffle, makeApp({ config: { 'spark.master': 'local[2]' } }))[0].remediation).toHaveLength(1);
   });
 
+  it('gives a local low-GC finding a generic line that names spark.driver.memory, the property its remediation changes', () => {
+    const low = finding({ type: 'gc', stageId: 1, direction: 'low', recommendation: 'GC consumed only 1% of executor run time: consider reducing spark.executor.memory for cost savings.', remediation: [decreaseConf('spark.executor.memory')] });
+    const [f] = dropIneffectiveRemediations([low], makeApp({ config: { 'spark.master': 'local[*]' } }));
+    expect(f.remediation).toEqual([decreaseConf('spark.driver.memory')]);
+    expect(coreFindingGenericRecommendation(f)).toMatch(/spark\.driver\.memory/);
+    expect(coreFindingGenericRecommendation(low)).not.toMatch(/spark\.driver\.memory/);
+  });
+
   it('returns the same finding when nothing is dropped', () => {
     const input = [finding({ remediation: [decreaseConf('spark.executor.memory')] })];
     expect(dropIneffectiveRemediations(input, null)[0]).toBe(input[0]);

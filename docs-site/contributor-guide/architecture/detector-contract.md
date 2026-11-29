@@ -33,7 +33,8 @@ does not exist before the Spark release `releaseIntroducing` reports from the ke
 run's `spark.master` is `local` or `local[...]` and the property sizes executors, scales them or
 speculates (`ignoredInLocalMode`). An unrecorded Spark version keeps every property. On a local run a
 `spark.executor.memory` entry becomes the same change to `spark.driver.memory`, since tasks run in
-the driver JVM; the removed key's `removedRemediation` entry names it in `replacedBy`. A raise of
+the driver JVM; the removed key's `removedRemediation` entry names it in `replacedBy`. `coreFindingGenericRecommendation` appends that
+entry's reason to the type's generic line, so the line names the property the remediation changes. A raise of
 either memory key wins in `reconcileOpposingRemediations`.
 
 `analyze()` then runs
