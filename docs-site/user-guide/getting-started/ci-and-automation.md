@@ -752,8 +752,9 @@ application's `app-N` pseudonym. A bare host name under a key that does not end 
 `configPatch` lists the Spark properties the findings' remediations set, as one patch. It
 holds only what the detectors already computed: a conf remediation with a value. A fix that
 names a property but no value (a `decrease` with no figure) is listed in `withoutValue`, and a
-fix to the job's code or data is not in the patch. The report is read-only: the patch applies
-nothing.
+fix to the job's code or data is not in the patch. Like `recommendations`, it covers every
+finding: `--impact`, `--type` and `--stage` do not narrow it. The report is read-only: the
+patch applies nothing.
 
 - `properties`: `{ key, value }` entries in finding rank order, values as strings.
 - `withoutValue`: property names a remediation raises or lowers without a computed value.
