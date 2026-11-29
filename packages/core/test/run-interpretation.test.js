@@ -10,6 +10,7 @@ import { computeRunShape } from '../src/run-shape.ts';
 import { buildRunVerdict, FINDING_DISPLAY_ORDER } from '../src/run-verdict.ts';
 import { makeApp, makeTypedStage } from './fixtures/stage-app-fixtures.js';
 import { analyzedRunFrom } from './fixtures/analyzed-run.js';
+import { fileURLToPath } from 'node:url';
 
 /** @typedef {import('../src/types.ts').Finding} Finding */
 
@@ -272,5 +273,19 @@ describe('interpretRun', () => {
     // Members representative first; the group sits under its worst member's band.
     expect(groups[0]).toMatchObject({ kind: 'time', band: 'critical', stat: '×2 · 6.0s recoverable' });
     expect(groups[0].members.map((f) => f.id)).toEqual([bigInfo.id, smallCritical.id]);
+  });
+});
+
+describe('interpretRun intent data', () => {
+  it('ranks the findings with a figure and lists the fixes each intent guards', async () => {
+    const run = await analyzedRunFrom(fileURLToPath(new URL('./fixtures/synthetic/autoscaling-churn.ndjson', import.meta.url)));
+    const { intent } = run.interpretation;
+    const churn = [...run.catalog, ...run.configFindings].find((f) => f.type === 'autoscalingChurn');
+    expect(churn?.id).toBeDefined();
+    // The maxExecutors raise loses to the utilization findings' lowering, so only the idle timeout is guarded.
+    expect(intent.cost.guards[churn?.id ?? ''].map((g) => g.key)).toEqual(['spark.dynamicAllocation.executorIdleTimeout']);
+    expect(intent.performance.guards[churn?.id ?? ''].map((g) => g.key)).toEqual(['spark.dynamicAllocation.minExecutors']);
+    const eligible = new Set(run.interpretation.rollup.eligibleIds);
+    for (const { rank } of [intent.cost, intent.performance]) expect(rank.every((id) => eligible.has(id))).toBe(true);
   });
 });

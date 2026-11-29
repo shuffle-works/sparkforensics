@@ -4,6 +4,7 @@ import { emptyAppModel, serializeRun, type ExportProvenance, type SerializedRun 
 import type { AnalyzedRun } from '@sparkforensics/core/analysis';
 import { boardActions, initialBoard, type BoardActions, type BoardState } from '@/store/board';
 import type { AppModel, Finding, TaskData, StageId } from '@sparkforensics/core/types';
+import type { Intent } from '@sparkforensics/core/analysis';
 
 /** What a view reads before any run is installed. */
 export const EMPTY_APP_MODEL: AppModel = emptyAppModel();
@@ -35,6 +36,9 @@ interface State extends BoardActions {
   errorNonce: number;
   theme: 'dark' | 'light';
   widgetDensity: 'basic' | 'advanced';
+  /** What the Findings board orders by; null keeps the verdict's order. Not persisted: it answers the
+   * viewer's question about the run on screen. */
+  intent: Intent | null;
   /** Set once, at boot, by src/export/hydrate-store.ts. Never toggled at
    * runtime and never reset by resetModel(): it describes which bundle is
    * running (the export template vs. the live app), not run state. */
@@ -66,6 +70,7 @@ interface State extends BoardActions {
   setError: (msg: string | null) => void;
   setTheme: (t: 'dark' | 'light') => void;
   setWidgetDensity: (d: 'basic' | 'advanced') => void;
+  setIntent: (intent: Intent | null) => void;
 }
 
 /**
@@ -123,6 +128,7 @@ export const store = createStore<State>((set) => ({
   errorNonce: 0,
   theme: initialTheme(),
   widgetDensity: initialWidgetDensity(),
+  intent: null,
   exportMode: false,
   comparison: { active: false, baselineId: null, candidateId: null },
   compareLoad: null,
@@ -190,6 +196,7 @@ export const store = createStore<State>((set) => ({
     }
     set({ widgetDensity });
   },
+  setIntent: (intent) => set({ intent }),
 }));
 
 export function useStore<T>(selector: (s: State) => T): T {

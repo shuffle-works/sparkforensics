@@ -51,7 +51,7 @@ run whose jobs all succeeded passes it, even when it retried failed tasks
 (`--max-failed-task-rate` counts those). The exit code is 0 when
 every budget passes, 1 when one is violated, 3 when none is violated but one
 is inconclusive, 2 for a usage error (bad flags or arguments, a budget value
-that is not a non-negative decimal, an unknown `--impact`, `--type` or
+that is not a non-negative decimal, an unknown `--impact`, `--type`, `--intent` or
 `--fail-on-introduced` value, an invalid `--thresholds` or `--budgets` file),
 4 when the candidate log can't be read or parsed or its History Server fetch
 fails, 5 when the `--baseline` log can't be read or parsed or when `--auto-baseline`
@@ -61,7 +61,17 @@ internal error, including a failed `--export-html`.
 The report lists critical and warning findings only. Info findings are notes:
 `notesHidden` counts them, and the Markdown report says how many it left out.
 `--impact critical,warning,info` lists all three bands, and `--impact info` lists the
-notes alone. Rows in `findings` can be one per stage, so the Markdown report
+notes alone.
+`--intent cost` or `--intent performance` orders `findings` and `recommendations` by what
+their fixes recover: core time (the busy or idle core time a fix removes) for `cost`, run time
+(the wall-clock range's high figure) for `performance`. A finding with no figure on that axis
+follows the rest, in its usual order. The report then names the intent in `intent`, and each
+finding row carries `intentNote`: its `savings` figure with its unit, `guards`, and, for
+`rightSizing` under either intent, `timeCostMs`, how much longer the scaling model puts the stages at
+the suggested size. A guard names a fix that raises capacity under `cost` or lowers it under
+`performance`, with the reason. Its size is not estimated, except the `rightSizing` cut, whose
+reason gives `timeCostMs` and which has no guard when `timeCostMs` is zero. The verdict keeps its own order, and
+without `--intent` the report has neither field. Rows in `findings` can be one per stage, so the Markdown report
 lists a host or executor that lags in several stages once, with a line of evidence per stage.
 `summary.impactBandCounts` always counts every band, and `Findings to act on`
 counts critical and warning findings.
@@ -1008,7 +1018,7 @@ finishes. `--out <path>` writes the lines to a file instead of stdout, and
 `--format ndjson` selects this output for a single candidate too. The mode
 can't be combined with `--export-html`, `--format json` or `--format md`
 (exit 2), and `--format ndjson` with a single `--app-id` is refused. `--redact`, `--thresholds`, `--impact`, `--type`,
-`--stage`, `--conf-keys`, `--conf-redact-regex` and every budget flag apply
+`--stage`, `--intent`, `--conf-keys`, `--conf-redact-regex` and every budget flag apply
 to each candidate.
 
 Each line is one JSON object:

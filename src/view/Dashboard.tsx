@@ -13,7 +13,7 @@ import {
 import { NoMatchBanner } from '@/view/EmptyStateBanners';
 import { FindingFilterBar } from '@/view/FindingFilterBar';
 import { FindingFilterProvider, useFindingFilter } from '@/view/FindingFilterContext';
-import { eligibleFindings, useInterpretation } from '@/view/interpretation';
+import { eligibleFindings, useInterpretation, useIntent } from '@/view/interpretation';
 import { InlineEvidence } from '@/view/InlineEvidence';
 import { routeTo } from '@/view/board-route';
 import { BOARD_LANDMARK, bandLandmark, VERDICT_LANDMARK } from '@/view/route-keys';
@@ -128,11 +128,12 @@ function FilteredBoard({
 }) {
   const { selection, replaceSelection } = useFindingFilter();
   const density = useWidgetDensity();
+  const intent = useIntent();
   const interpretation = useInterpretation();
   const activeTab = useStore((s) => s.board.tab);
   const layoutInput = useMemo(
-    () => ({ interpretation, appModel, catalog, configFindings: configFindings ?? [], density }),
-    [interpretation, appModel, catalog, configFindings, density],
+    () => ({ interpretation, appModel, catalog, configFindings: configFindings ?? [], density, intent }),
+    [interpretation, appModel, catalog, configFindings, density, intent],
   );
   const layout = useMemo(() => buildBoardLayout({ ...layoutInput, selection }), [layoutInput, selection]);
   useTriageShortcuts({ enabled: density === 'advanced', layout });

@@ -3,6 +3,7 @@ import type { ComponentType } from 'react';
 import { IMPACT_BANDS } from '@sparkforensics/core/view-model';
 import type { InterpretedStep } from '@sparkforensics/core/analysis';
 import type { AppModel, EvidenceKey, Finding, FindingType } from '@sparkforensics/core/types';
+import type { Intent } from '@sparkforensics/core/analysis';
 import type { BoardTab, ResolvedRoute } from '@/store/board';
 import type { InterpretationState } from '@/view/interpretation';
 import { evidencePanelFor, isAlwaysMountedType, REGISTRY, registryTypes, type WidgetProps } from '@/view/detector-registry';
@@ -140,6 +141,8 @@ export interface BoardLayoutInput {
   configFindings: readonly Finding[];
   selection: FilterSelection;
   density: 'basic' | 'advanced';
+  /** What the board orders its rows by; absent or null keeps the verdict's order. */
+  intent?: Intent | null;
 }
 
 const stepLineKey = (step: InterpretedStep) => `step:${step.key}`;
@@ -226,7 +229,7 @@ export function buildBoardLayout(input: BoardLayoutInput): BoardLayout {
   const filteredCatalog = filterFindings(catalog, selection);
   const filteredConfig = filterFindings(configFindings, selection);
   const rest = (findings: Finding[]) => findings.filter((finding) => !verdictLeads.has(finding));
-  const { groups, eligible } = boardRollup(interpretation, [...rest(filteredCatalog), ...rest(filteredConfig)], appModel.stages);
+  const { groups, eligible } = boardRollup(interpretation, [...rest(filteredCatalog), ...rest(filteredConfig)], appModel.stages, input.intent ?? null);
   const listedCount = eligible.length;
   const boardWidgets = detectors ? computeActiveWidgets(filteredCatalog, filteredConfig, detectors, appModel, density) : [];
   /** The findings `model` lists under the filter, in row order. */

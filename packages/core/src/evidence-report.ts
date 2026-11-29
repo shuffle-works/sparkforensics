@@ -33,6 +33,7 @@ import type { AllKeys } from './finding-types.ts';
 import { EVIDENCE_KEYS } from './finding-meta.ts';
 import { buildConfigPatch } from './config-patch.ts';
 import { directionVerb, patchChoiceSubject, renderConfigPatch, type ConfigPatch, type ConfigPatchPlatform, type PatchOption, type RenderedConfigPatch, type SkippedProperty } from './config-patch-format.ts';
+import { intentGuards, intentSavings, rankedByIntent, rightSizingTimeCostMs, type Intent, type IntentNote } from './intent.ts';
 
 export const EVIDENCE_SCHEMA_VERSION: number = 5;
 
@@ -74,6 +75,9 @@ interface FindingRowColumns {
   // Only on a finding whose detector ran with a user override off its default (CLI/MCP
   // --thresholds): the overridden thresholds. Its impact estimate is uncalibrated.
   tunedThresholds?: TunedThresholds;
+  // Only under an intent (`EvidenceReportJson.intent`): the figure the row ranks by and the fixes
+  // that move the other metric the wrong way.
+  intentNote?: IntentNote;
 }
 
 // One row per finding, discriminated on `type`: `evidence` is that type's public evidence
@@ -179,6 +183,9 @@ export interface RunOutcomeSummary {
 
 export interface EvidenceReportJson {
   schemaVersion: number;
+  // Only when the report was built for an intent: `findings` and `recommendations` are ordered by
+  // that intent's savings figure, and every finding row carries an `intentNote`.
+  intent?: Intent;
   summary: {
     app: { id?: string | null; name?: string | null; sparkVersion?: string | null };
     stageCount: number; jobCount: number; sqlExecutionCount: number;
@@ -680,6 +687,7 @@ function renderMarkdown(json: EvidenceReportJson, incomplete: boolean, notesHidd
   lines.push(`- Application: ${mdInline(summary.app.name ?? '(unknown)')} (${mdInline(summary.app.id ?? 'n/a')})`);
   lines.push(`- Spark version: ${mdInline(summary.app.sparkVersion ?? 'n/a')}`);
   if (summary.tunedThresholds) lines.push(`- Tuned thresholds: ${tunedRunNote(summary.tunedThresholds)}`);
+  if (json.intent) lines.push(`- Intent: ${json.intent}. Findings and fix groups are ordered by ${json.intent === 'cost' ? 'the core time' : 'the run time'} their fixes recover; the verdict keeps its own order.`);
   lines.push(`- Stages: ${summary.stageCount} · Jobs: ${summary.jobCount} · SQL executions: ${summary.sqlExecutionCount}`);
   if (summary.skippedLines > 0) lines.push(`- Skipped lines: ${summary.skippedLines} (malformed or invalid log lines; totals cover only the lines that parsed)`);
   lines.push(`- Findings: ${summary.findingCount} (critical ${summary.impactBandCounts.critical}, warning ${summary.impactBandCounts.warning}, info ${summary.impactBandCounts.info})`);
@@ -729,6 +737,14 @@ function renderMarkdown(json: EvidenceReportJson, incomplete: boolean, notesHidd
     if (impactText) lines.push(`- impact: ${impactText}`);
     const provenance = r.impactEstimate ? estimateProvenance(r) : null;
     if (provenance) lines.push(`- estimate: ${provenance}`);
+    for (const guard of r.intentNote?.guards ?? []) lines.push(`- intent guard: ${mdInline(guard.reason)}`);
+    const timeCostMs = r.intentNote?.timeCostMs;
+    // formatDuration renders zero as a dash, so a modeled cost of zero gets its own wording.
+    if (timeCostMs !== undefined) {
+      lines.push(timeCostMs > 0
+        ? `- time cost: the model puts the stages ${formatDuration(timeCostMs)} longer at the suggested size`
+        : '- time cost: none, the model puts the stages no longer at the suggested size');
+    }
     lines.push(`- detector version: ${r.detectorVersion}`);
     // Evidence payload (sorted for stable order) so two rows differing only by evidence (two
     // smallFiles by direction, two partitionSizing by rule) render distinctly.
@@ -810,6 +826,30 @@ export function toFindingsFilter(
   return { impactBand, type, stageId, minBand: impactBand || minBand ? minBand : DEFAULT_MIN_BAND, maxFindings };
 }
 
+// Orders findings and fix groups by the intent's savings figure and notes, per finding, the fixes
+// that move the other metric the wrong way. The verdict keeps its own order.
+function applyIntent(json: EvidenceReportJson, intent: Intent): EvidenceReportJson {
+  const annotated = json.findings.map((row) => {
+    const timeCostMs = row.type === 'rightSizing' ? rightSizingTimeCostMs(row.evidence) : undefined;
+    const intentNote: IntentNote = {
+      savings: intentSavings(row.impactEstimate, intent),
+      guards: intentGuards(row.remediation, intent, timeCostMs),
+    };
+    if (timeCostMs !== undefined) intentNote.timeCostMs = timeCostMs;
+    return { ...row, intentNote };
+  });
+  const savingsById = new Map(annotated.flatMap((row) => (row.id != null && row.intentNote.savings ? [[row.id, row.intentNote.savings.value] as const] : [])));
+  return {
+    ...json,
+    intent,
+    findings: rankedByIntent(annotated, (row) => row.intentNote.savings?.value ?? null),
+    recommendations: rankedByIntent(json.recommendations, (group) => {
+      const figures = group.findingIds.flatMap((id) => savingsById.get(id) ?? []);
+      return figures.length > 0 ? Math.max(...figures) : null;
+    }),
+  };
+}
+
 /**
  * Build a portable evidence report from an appModel.
  * @param opts redact=true pseudonymizes app ids / hosts; markdown=false skips the Markdown string;
@@ -817,16 +857,19 @@ export function toFindingsFilter(
  *   recommendations, cleanChecks and notRunChecks stay computed from the full set, so a narrow filter never
  *   hides that other checks passed or other fixes exist. configPatchPlatform adds configPatch.rendered
  *   (and a Markdown section) for that platform. thresholds runs the detectors with a user's
- *   validated overrides (CLI/MCP only) and labels whatever they changed.
+ *   validated overrides (CLI/MCP only) and labels whatever they changed. intent orders findings and
+ *   recommendations by that intent's savings figure before findingsFilter applies, so maxFindings keeps
+ *   the rows that matter to it.
  */
 export function buildEvidenceReport(
   appModel: AppModel,
-  { redact = false, markdown: computeMarkdown = true, findingsFilter, thresholds, configPatchPlatform }: {
+  { redact = false, markdown: computeMarkdown = true, findingsFilter, thresholds, configPatchPlatform, intent }: {
     redact?: boolean; markdown?: boolean; findingsFilter?: FindingsFilter; thresholds?: ThresholdOverrides;
-    configPatchPlatform?: ConfigPatchPlatform;
+    configPatchPlatform?: ConfigPatchPlatform; intent?: Intent;
   } = {},
 ): { markdown: string; json: EvidenceReportJson; findingsMatched: number; notesHidden: number } {
   let json = redact ? buildRedactedJson(appModel, thresholds) : buildJson(appModel, thresholds);
+  if (intent) json = applyIntent(json, intent);
   const incomplete = json.findings.some((row) => row.type === 'incompleteRun');
   // Filter after redact, not before: redaction only replaces string values on surviving rows,
   // never adds/removes rows, so the two orderings produce identical final content.

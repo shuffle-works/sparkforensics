@@ -5,13 +5,14 @@ import type { WidgetProps } from '@/view/detector-registry';
 import type { BandLayout, BoardLayout } from '@/view/board-layout';
 import { bandLandmark, BOARD_LANDMARK, landmarkRowKey } from '@/view/route-keys';
 import { useInterpretation } from '@/view/interpretation';
+import { IntentControl } from '@/view/IntentControl';
 import { useLanding } from '@/view/route-landing';
 import type { TriageTarget } from '@/view/triage-target';
 import { CleanChecks, SUGGESTED_IMPROVEMENTS_ANCHOR_ID } from '@/view/widgets/Alerts';
 import { ConfigPatchPanel } from '@/view/widgets/ConfigPatchPanel';
 import { FindingRow, TypeGroupRow } from '@/view/widgets/FixTheseFirst';
 import { WidgetCardSkeleton } from '@/view/WidgetCard';
-import { useStore } from '@/store/store';
+import { useStore, useWidgetDensity } from '@/store/store';
 import { WidgetGrid, WidgetGridItem } from '@/view/WidgetGrid';
 
 export interface ImpactBoardProps {
@@ -92,17 +93,21 @@ export function ImpactBoard({ layout, widgetProps, onRoute }: ImpactBoardProps) 
   // board with nothing left says so instead of showing an empty list.
   const hasVerdictLeads = layout.verdictLeads.size > 0;
   const nothingLeft = layout.listedCount === 0;
+  const advanced = useWidgetDensity() === 'advanced';
   return (
     <div ref={landing} id={SUGGESTED_IMPROVEMENTS_ANCHOR_ID} tabIndex={-1} className="space-y-6 scroll-mt-20 outline-none">
-      {hasVerdictLeads ? (
-        nothingLeft ? (
-          <p data-testid="no-more-findings" className="text-sm text-muted-foreground">No more findings to show.</p>
-        ) : (
-          <h2 data-testid="more-findings-heading" className="font-heading text-base font-semibold">
-            More findings <span className="font-mono text-xs font-normal text-muted-foreground tabular-nums">({layout.listedCount})</span>
-          </h2>
-        )
-      ) : null}
+      {(hasVerdictLeads || advanced) && <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        {hasVerdictLeads ? (
+          nothingLeft ? (
+            <p data-testid="no-more-findings" className="text-sm text-muted-foreground">No more findings to show.</p>
+          ) : (
+            <h2 data-testid="more-findings-heading" className="font-heading text-base font-semibold">
+              More findings <span className="font-mono text-xs font-normal text-muted-foreground tabular-nums">({layout.listedCount})</span>
+            </h2>
+          )
+        ) : <span />}
+        <IntentControl />
+      </div>}
       {layout.bands.map((band) => (
         <ImpactGroup key={band.band} band={band} widgetProps={widgetProps} onRoute={onRoute} subheading={hasVerdictLeads} />
       ))}

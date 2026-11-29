@@ -17,6 +17,7 @@ import { bandRank, worstImpactBand } from './impact-band-order.ts';
 import {
   estimateProvenance, impactEstimateCompact, impactEstimateFigure, impactFigure, savingsMeaning,
 } from './impact-format.ts';
+import { intentGuards, intentSavings, rankedByIntent, rightSizingTimeCostMs, type IntentGuard } from './intent.ts';
 import { isEligible } from './recommendation-rollup.ts';
 import { buildConfigPatch } from './config-patch.ts';
 import type { ConfigPatch } from './config-patch-format.ts';
@@ -137,6 +138,19 @@ export interface StageFindingsData {
   typeOrder: string[];
 }
 
+/** What one intent changes on the Findings board: each finding's figure on its axis, the order of
+ * the findings that have one, and the fixes it guards. The viewer's choice only picks which of
+ * these the board reads. */
+export interface IntentData {
+  /** Each finding's figure on the intent's axis, in ms (core ms under cost), by id; a finding
+   * without one is absent. */
+  figures: Record<string, number>;
+  /** Eligible finding ids with a figure on the intent's axis, largest first. */
+  rank: string[];
+  /** Fixes that move the other metric the wrong way, by finding id; a finding with none is absent. */
+  guards: Record<string, IntentGuard[]>;
+}
+
 /** The unfiltered Findings board: which findings it lists. The board ranks them into groups with
  * `rankedRollup`. */
 export interface RollupData {
@@ -171,6 +185,7 @@ export interface RunInterpretation {
   rollup: RollupData;
   /** The Spark properties the remediations set; the dashboard renders it for the platform the viewer picks. */
   configPatch: ConfigPatch;
+  intent: { cost: IntentData; performance: IntentData };
 }
 
 export function findingSavings(finding: Finding): FindingSavings {
@@ -252,6 +267,22 @@ function idOf(finding: Finding): string {
   return finding.id;
 }
 
+function interpretIntent(allFindings: Finding[], eligible: Finding[], intent: 'cost' | 'performance'): IntentData {
+  const figureOf = (finding: Finding) => intentSavings(finding.impactEstimate, intent)?.value ?? null;
+  return {
+    figures: Object.fromEntries(allFindings.flatMap((finding) => {
+      const figure = figureOf(finding);
+      return figure === null ? [] : [[idOf(finding), figure]];
+    })),
+    rank: rankedByIntent(eligible.filter((finding) => figureOf(finding) !== null), figureOf).map(idOf),
+    guards: Object.fromEntries(eligible.flatMap((finding) => {
+      const timeCostMs = finding.type === 'rightSizing' ? rightSizingTimeCostMs(finding) : undefined;
+      const guards = intentGuards(finding.remediation ?? [], intent, timeCostMs);
+      return guards.length > 0 ? [[idOf(finding), guards]] : [];
+    })),
+  };
+}
+
 /** Every conclusion the dashboard shows about a run whose detectors already ran. */
 export function interpretRun(
   appModel: AppModel, catalog: Finding[], configFindings: Finding[], thresholds?: ThresholdOverrides,
@@ -307,5 +338,6 @@ export function interpretRun(
     stages: interpretStages(catalog, failed ? outcome.failedJobStageIds : null),
     rollup: { eligibleIds: eligible.map(idOf) },
     configPatch: buildConfigPatch(allFindings),
+    intent: { cost: interpretIntent(allFindings, eligible, 'cost'), performance: interpretIntent(allFindings, eligible, 'performance') },
   };
 }

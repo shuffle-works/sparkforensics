@@ -4,6 +4,7 @@
 import { FINDING_NAMES } from '../finding-names.ts';
 import { CONFIG_PATCH_PLATFORMS, type ConfigPatchPlatform } from '../config-patch-format.ts';
 import { IMPACT_BANDS } from '../impact-band-order.ts';
+import { INTENTS, isIntent, type Intent } from '../intent.ts';
 import type { ImpactBand } from '../types.ts';
 
 // Plain non-negative decimals only: Number() would also accept '', ' ', '0x10' and '1e3'.
@@ -43,6 +44,12 @@ function parseKnownList(list: string, flag: string, known: readonly string[], no
 /** A comma list of impact bands, for `--impact`. */
 export function parseImpactBands(list: string, flag: string): ImpactBand[] {
   return parseKnownList(list, flag, IMPACT_BANDS, 'impact band') as ImpactBand[];
+}
+
+/** `cost` or `performance`, for `--intent`. */
+export function parseIntent(raw: string, flag: string): Intent {
+  if (!isIntent(raw)) throw new Error(`${flag}: unknown value "${raw}" (expected one of: ${INTENTS.join(', ')}).`);
+  return raw;
 }
 
 /** A comma list of finding types, for `--type`. */

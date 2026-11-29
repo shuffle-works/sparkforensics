@@ -1,5 +1,5 @@
 import { useLayoutEffect, type ReactNode } from 'react';
-import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react';
+import { ChevronDownIcon, ChevronUpIcon, TriangleAlertIcon } from 'lucide-react';
 import type { Finding } from '@sparkforensics/core/types';
 import {
   findingStageIds,
@@ -14,7 +14,7 @@ import { TableCell, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import { TagBadge } from '@/view/ImpactBadge';
 import { StagePill, StagePillGroup } from '@/view/StagePill';
-import { useFindingSavings, useStepCodes } from '@/view/interpretation';
+import { guardSentence, intentGuardsOf, useFindingSavings, useIntent, useInterpretation, useRowFigure, useStepCodes } from '@/view/interpretation';
 import { StepCode } from '@/view/StepCode';
 import { RowPagination } from '@/view/RowPagination';
 import { store, useStore } from '@/store/store';
@@ -115,6 +115,20 @@ function LocationBadge({ finding, textClassName }: { finding: Finding; textClass
 export { recommendationText };
 
 
+/** Under an intent: one line saying which fix of `findings` may hurt the other metric. The full reason is its
+ * tooltip. Renders nothing without an intent or a guard. */
+function IntentGuardNote({ findings }: { findings: readonly Finding[] }): ReactNode {
+  const intent = useIntent();
+  const guards = intentGuardsOf(useInterpretation(), intent, findings);
+  if (!intent || guards.length === 0) return null;
+  return (
+    <p data-testid="intent-guards" title={guards.map((guard) => guard.reason).join(' ')} className="mt-tight flex items-start gap-1.5 text-xs text-muted-foreground">
+      <TriangleAlertIcon aria-hidden="true" className="mt-px size-3.5 shrink-0" />
+      <span>{guardSentence(intent, guards)}</span>
+    </p>
+  );
+}
+
 /** The row's single evidence control: expands the row's own panel in place. Renders nothing for a
  * row whose widget has nothing to show (a bare row lands on its label) or that has no widget. */
 function EvidenceButton({
@@ -182,7 +196,7 @@ function EvidencePanelRow({
 export function FindingRow({ row, widgetProps }: { row: FindingRowLayout; widgetProps: WidgetProps }) {
   const { finding, evidence } = row;
   const location = locationTag(finding);
-  const impact = useFindingSavings(finding)?.figure ?? null;
+  const impact = useRowFigure([finding], useFindingSavings(finding)?.figure ?? null);
   const text = recommendationText(finding);
   const label = findingActionLabel(finding);
   const stepCode = useStepCodes().byFinding.get(finding) ?? null;
@@ -201,6 +215,7 @@ export function FindingRow({ row, widgetProps }: { row: FindingRowLayout; widget
       <TableCell className={cn('whitespace-normal', STACKED_TEXT_CELL)}>
         <span {...(bare ? line : {})} tabIndex={bare ? -1 : undefined} className="block rounded-sm text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring">{label}</span>
         <span className="mt-tight block text-[0.8125rem] text-muted-foreground">{text}</span>
+        <IntentGuardNote findings={[finding]} />
         <EvidenceButton evidence={evidence} state={evidenceState} panelId={panelId} line={line} />
       </TableCell>
       {/* flex, not one joined string: as one truncated nowrap string, the
@@ -246,7 +261,7 @@ function FindingInstanceRow({
 }) {
   const target = triageTargetFor(finding);
   const location = locationTag(finding);
-  const impact = useFindingSavings(finding)?.figure ?? null;
+  const impact = useRowFigure([finding], useFindingSavings(finding)?.figure ?? null);
   const text = recommendationText(finding);
   const label = findingActionLabel(finding);
   const line = useLine(lineKey);
@@ -335,6 +350,8 @@ export function TypeGroupRow({
   // the expanded list's first row (see `FindingInstanceRow`'s `id` prop).
   const contentId = `fix-these-first-group-content-${group.kind}-${group.type}${group.unit ? `-${group.unit}` : ''}`;
   const evidenceLine = useLine(`${row.lineKey}:evidence`);
+  const stat = useRowFigure(sorted, group.stat);
+  const intentActive = useIntent() !== null;
 
   return (
     <>
@@ -354,14 +371,15 @@ export function TypeGroupRow({
             <span className="block text-sm font-semibold">{label}</span>
             {title ? <span className="mt-tight block text-[0.8125rem] text-muted-foreground">{title}</span> : null}
           </button>
+          <IntentGuardNote findings={sorted} />
           <div>
             <EvidenceButton evidence={evidence} state={evidenceState} panelId={panelId} line={evidenceLine} />
           </div>
         </TableCell>
         <TableCell className={cn('w-px text-right font-mono text-xs text-muted-foreground', STACKED_TRAILING_CELL)}>
-          <span className="inline-flex items-center justify-end gap-1.5" title={group.statTitle}>
+          <span className="inline-flex items-center justify-end gap-1.5" title={intentActive ? `Largest estimate among ${sorted.length} findings` : group.statTitle}>
             {stepCode ? <StepCode code={stepCode} className="mr-0.5" /> : null}
-            {group.stat}
+            {stat}
             {expanded ? (
               <ChevronUpIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
             ) : (

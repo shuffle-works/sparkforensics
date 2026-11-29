@@ -7,7 +7,7 @@ import type { AnalyzedRun } from './analyzed-run.ts';
  * carry `planNodeIds`. The export bundle renders only this version and refuses any other: a payload
  * of another version lacks the conclusions the bundle would otherwise have to derive, or carries
  * them in fields it does not read. */
-export const EXPORT_DATA_SCHEMA_VERSION = 4;
+export const EXPORT_DATA_SCHEMA_VERSION = 5;
 
 /** @sparkforensics/core's own version (packages/core/package.json, which a test keeps in sync).
  * A constant, not a JSON import, because the vendored copies in cli/mcp/server ship without
