@@ -1,5 +1,28 @@
 # sparkforensics
 
+## 0.14.0
+
+### Minor Changes
+
+- 6e8a6fa: Add two platform findings that fire only when the log identifies Amazon EMR (the `EMR_RELEASE_LABEL` system property) or Databricks on AWS (`spark.databricks.clusterUsageTags.*`). Logs that identify no platform stay silent.
+  
+  - `gravitonCandidate` (tag `ARCH`): the driver ran on x86_64 on a release that supports Arm instances. It is informational and low confidence, and GPU runs and releases without Arm support stay silent. The architecture comes from the `os.arch` system property, and on Databricks from the runtime string only when `os.arch` is missing.
+  - `unsupportedRuntime` (tag `EOS`): the run started on or after the date its release left vendor support. The dates are a table copied from the EMR support lifecycle page and the Databricks Runtime end-of-support pages, with no network call. Databricks Runtime 10.4 LTS and earlier, which the eos page lists with no date, use 2026-11-28, the day the page confirmed end of life. Other releases the table does not list stay silent.
+  
+  There is no table-format finding for Iceberg or Delta: the vendor guidance for them concerns table properties and catalog state, which the event log does not record. The parser reads the platform from the environment update's system properties and keeps only the platform, its release and the architecture.
+- 533ea1f: `--auto-baseline` (CLI) and `autoBaseline` (MCP `compare_runs`) find the regression baseline on a Spark History Server: the most recent completed application with the same application name that started before the run. The result names the baseline and the reason in `baselineSelection`. With no match both analyze the run alone: `compare_runs` returns it as `run`, next to `baselineSelection`, and the CLI still exits 5 when a flag needs a baseline. With `format: "md"` the MCP Markdown starts with the reason. `--redact` and `redact` pseudonymize `baselineSelection`.
+
+### Patch Changes
+
+- d4a8a20: Every `remediation` entry on a finding row gains a `surface` field that says where the fix is applied: `config` for a job-level Spark property, `infra` for a property that sizes or counts executors or the driver, `data` for table layout or statistics, and `code` for the job's own code. This covers the CLI JSON report, the full `diagnose_run` view and `get_finding_evidence` in MCP. The Markdown report adds a `fix applies to` line to each finding with a fix, and the Advanced view of the dashboard shows an `Applies to` line.
+- Updated dependencies [6e8a6fa]
+- Updated dependencies [533ea1f]
+- Updated dependencies [b987f71]
+- Updated dependencies [8df60ff]
+- Updated dependencies [d4a8a20]
+- Updated dependencies [234d2b6]
+  - sparkforensics-cli@0.14.0
+
 ## 0.13.1
 
 ### Patch Changes
