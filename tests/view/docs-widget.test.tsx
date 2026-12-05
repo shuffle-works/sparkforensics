@@ -56,9 +56,10 @@ test.each(Object.entries(examples))('%s: shows its example finding from the comm
   expect(screen.queryByRole('alert')).toBeNull();
   // The step labels tie a step to the rest of the dashboard, which the page does not show.
   expect(container.querySelector('[data-step-code]')).toBeNull();
-  // A run-time saving is large enough to weigh.
+  // The page shows the analyzer's own estimate, so a run-time saving cannot exceed the run.
   const wallClock = finding.impactEstimate?.wallClock;
-  if (wallClock) expect(wallClock.high).toBeGreaterThanOrEqual(30_000);
+  const { startTime, endTime } = selectAppModel(store.getState()).app ?? {};
+  if (wallClock && startTime != null && endTime != null) expect(wallClock.high).toBeLessThanOrEqual(endTime - startTime);
   // The widget's content check decides what the page shows. A step or row states its finding, so it
   // offers the evidence control, opened, exactly when the check keeps a row beyond it; a finding shown
   // by its card alone needs the check to keep a row, or the page would show nothing. Either way the
