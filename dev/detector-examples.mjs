@@ -16,15 +16,16 @@
 // A type no source fires maps to null.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectRun } from '../packages/core/src/cli/collect-run.ts';
-import { analyzeRun } from '../packages/core/src/analyzed-run.ts';
+import { analyzeRun, runFindings } from '../packages/core/src/analyzed-run.ts';
 import { encodeCollections } from '../packages/core/src/export-data.ts';
 import { buildHtmlExportData } from '../packages/core/src/html-export.ts';
 import { interpretRun } from '../packages/core/src/run-interpretation.ts';
 import { bandRank, IMPACT_BANDS } from '../packages/core/src/impact-band-order.ts';
-import { gzipSync, strToU8 } from '../packages/core/src/vendor/fflate.js';
+import { gunzipSync, gzipSync, strFromU8, strToU8 } from '../packages/core/src/vendor/fflate.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
@@ -71,7 +72,7 @@ function analyze(path) {
 }
 
 function better(a, b) {
-  const key = (c) => [bandRank(c.finding.impactBand), CONFIDENCE_RANK[c.finding.confidence] ?? 9, c.bytes, c.log];
+  const key = (c) => [hasLargeSaving(c.finding) ? 0 : 1, bandRank(c.finding.impactBand), CONFIDENCE_RANK[c.finding.confidence] ?? 9, c.bytes, c.log];
   const ka = key(a); const kb = key(b);
   for (let i = 0; i < ka.length; i++) {
     if (ka[i] < kb[i]) return true;
@@ -103,37 +104,16 @@ function ndjsonIn(dir) {
   return readdirSync(dir).filter((n) => n.endsWith('.ndjson')).sort().map((name) => ({ name, path: join(dir, name) }));
 }
 
-// The smallest potential saving a docs example shows, by what the figure counts. A tiny log saves
-// milliseconds, which reads as no gain on a page that explains the fix, so the example's estimate is
-// scaled up to between one and four times this much, by the finding's id so the figures differ from
-// page to page but never from run to run. Docs payloads only: the analyzer and the user's export are
-// untouched.
-const MIN_SAVING = { wallClockMs: 30_000, ms: 30_000, coreMs: 1_800_000, coreHours: 0.5, mbSeconds: 7_372_800, bytes: 1 << 30 };
+// What counts as a large saving for a page that explains a fix, by what the figure counts. The pick
+// rule prefers a log whose real estimate reaches it.
+const LARGE_SAVING = { wallClockMs: 30_000, ms: 30_000, coreMs: 1_800_000, coreHours: 0.5, mbSeconds: 7_372_800, bytes: 1 << 30 };
 
-function scaleRange(range, factor) {
-  return range && { low: Math.round(range.low * factor), high: Math.round(range.high * factor) };
-}
-
-// `estimate` of finding `id` with its savings raised to MIN_SAVING or more, every figure by the same
-// factor so they stay consistent with each other.
-function raisedEstimate(estimate, id) {
-  const { wallClock, rawWaste } = estimate;
-  const shown = wallClock ? wallClock.high : rawWaste?.value ?? 0;
-  const minimum = wallClock ? MIN_SAVING.wallClockMs : MIN_SAVING[rawWaste?.unit];
-  if (!minimum || shown >= minimum) return estimate;
-  const floor = minimum * (1 + (Number.parseInt(String(id).slice(0, 4), 16) % 300) / 100);
-  if (shown <= 0) {
-    // A figure of zero has no ratio to scale: a wall-clock claim gets a fixed range.
-    return wallClock ? { ...estimate, wallClock: { low: floor / 2, high: floor } } : estimate;
-  }
-  const factor = floor / shown;
-  return {
-    ...estimate,
-    wallClock: scaleRange(wallClock, factor),
-    rawWaste: rawWaste && { ...rawWaste, value: rawWaste.value * factor },
-    ...(estimate.coreTimeMs ? { coreTimeMs: scaleRange(estimate.coreTimeMs, factor) } : {}),
-    ...(estimate.idleCoreTimeMs ? { idleCoreTimeMs: scaleRange(estimate.idleCoreTimeMs, factor) } : {}),
-  };
+// Whether the finding's own estimate reaches its unit's LARGE_SAVING.
+function hasLargeSaving({ impactEstimate }) {
+  if (!impactEstimate) return false;
+  const { wallClock, rawWaste } = impactEstimate;
+  if (wallClock) return wallClock.high >= LARGE_SAVING.wallClockMs;
+  return rawWaste ? rawWaste.value >= (LARGE_SAVING[rawWaste.unit] ?? Infinity) : false;
 }
 
 // The payload the dashboard's HTML export carries for `path`, the way the CLI's --export-html
@@ -141,9 +121,6 @@ function raisedEstimate(estimate, id) {
 // timestamp is zeroed, or every run would encode differently.
 async function exportPayload(path) {
   const analyzed = analyzeRun((await collectRun(path)).appModel);
-  for (const finding of analyzed.catalog) {
-    if (finding.impactEstimate) finding.impactEstimate = raisedEstimate(finding.impactEstimate, finding.id);
-  }
   const run = { ...analyzed, interpretation: interpretRun(analyzed.appModel, analyzed.catalog, analyzed.configFindings) };
   const data = buildHtmlExportData(run, { redact: false, ...EXPORT_STAMP });
   return Buffer.from(gzipSync(strToU8(JSON.stringify(encodeCollections(data))), { mtime: 0 })).toString('base64');
@@ -181,7 +158,22 @@ export async function buildExamples() {
   }
   const runs = {};
   for (const key of [...logs.keys()].sort()) runs[key] = await exportPayload(logs.get(key));
-  return { examples: sortKeys(out), runs };
+  return { examples: sortKeys(out), runs, paths: logs };
+}
+
+// Keys of the committed runs whose findings differ from a fresh analysis of their log. A payload
+// carries the analyzer's output unchanged, so any edit made after analysis shows up here.
+async function runsWithEditedFindings(committedRuns, paths) {
+  const edited = [];
+  for (const [key, payload] of Object.entries(committedRuns)) {
+    const path = paths.get(key);
+    if (!path) continue; // a stale entry: the text comparison reports it
+    const data = JSON.parse(strFromU8(gunzipSync(Buffer.from(payload, 'base64'))));
+    const fresh = runFindings((await collectRun(path)).appModel, undefined);
+    // The payload went through JSON, which drops undefined fields.
+    if (!isDeepStrictEqual(data.catalog, JSON.parse(JSON.stringify(fresh.catalog)))) edited.push(key);
+  }
+  return edited;
 }
 
 function sortKeys(object) {
@@ -218,7 +210,7 @@ async function main(argv) {
   if (!existsSync(LOG_DIRS[0])) {
     die('dev/log-corpus is missing. Check out the submodule first: git submodule update --init dev/log-corpus');
   }
-  const { examples, runs } = await buildExamples();
+  const { examples, runs, paths } = await buildExamples();
   const files = [
     { path: EXAMPLES_FILE, text: serialize(examples), label: 'example' },
     { path: RUNS_FILE, text: serialize(runs), label: 'run' },
@@ -233,7 +225,10 @@ async function main(argv) {
   const stale = files.map(({ path, text, label }) => (
     reportChanges(path, existsSync(path) ? readFileSync(path, 'utf8') : '', text, label)
   ));
-  if (stale.includes(true)) {
+  const edited = existsSync(RUNS_FILE)
+    ? await runsWithEditedFindings(JSON.parse(readFileSync(RUNS_FILE, 'utf8')), paths) : [];
+  for (const key of edited) console.log(`findings of ${key} differ from the analyzer's output.`);
+  if (stale.includes(true) || edited.length) {
     console.log('\nIf the detector change is intended, refresh them with');
     console.log('  node dev/detector-examples.mjs --update\nand commit the result.');
     process.exit(1);

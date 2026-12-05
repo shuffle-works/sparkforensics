@@ -17,9 +17,9 @@
   },
   "cachingOpportunity": {
     "source": "corpus",
-    "log": "delta-update.ndjson",
+    "log": "pairwise-07.ndjson",
     "finding": {
-      "id": "d19dbed2",
+      "id": "706d5d09",
       "type": "cachingOpportunity"
     }
   },
@@ -120,10 +120,10 @@
     }
   },
   "nestedLoopJoin": {
-    "source": "fixture",
-    "log": "nested-loop-join-spark-3.5.9.ndjson",
+    "source": "corpus",
+    "log": "savings-nested-loop-join.ndjson",
     "finding": {
-      "id": "674a79b9",
+      "id": "a074ca73",
       "type": "nestedLoopJoin"
     }
   },
@@ -137,31 +137,31 @@
   },
   "partitionSizing": {
     "source": "corpus",
-    "log": "pairwise-03.ndjson",
+    "log": "savings-partition-sizing.ndjson",
     "finding": {
-      "id": "d16d9a88",
+      "id": "cdf227aa",
       "type": "partitionSizing"
     }
   },
   "pythonUdf": {
-    "source": "synthetic",
-    "log": "python-udf.ndjson",
+    "source": "corpus",
+    "log": "savings-skew.ndjson",
     "finding": {
-      "id": "11d38720",
+      "id": "3d927de6",
       "type": "pythonUdf"
     }
   },
   "retryWaste": {
     "source": "corpus",
-    "log": "failure-task-retry.ndjson",
+    "log": "savings-retry-waste.ndjson",
     "finding": {
-      "id": "a7a57dec",
+      "id": "4965b36a",
       "type": "retryWaste"
     }
   },
   "rightSizing": {
-    "source": "synthetic",
-    "log": "right-sizing.ndjson",
+    "source": "corpus",
+    "log": "savings-speculation-waste.ndjson",
     "finding": {
       "id": "8a2b006e",
       "type": "rightSizing"
@@ -169,17 +169,17 @@
   },
   "shuffle": {
     "source": "corpus",
-    "log": "pairwise-02.ndjson",
+    "log": "savings-under-broadcast.ndjson",
     "finding": {
-      "id": "bace057c",
+      "id": "35410e3f",
       "type": "shuffle"
     }
   },
   "skew": {
     "source": "corpus",
-    "log": "cache-memory-only.ndjson",
+    "log": "savings-skew.ndjson",
     "finding": {
-      "id": "a9608309",
+      "id": "92215319",
       "type": "skew"
     }
   },
@@ -193,17 +193,17 @@
   },
   "smallFiles": {
     "source": "corpus",
-    "log": "eventlog-zstd.zstd",
+    "log": "savings-small-files.zstd",
     "finding": {
-      "id": "ff9608f1",
+      "id": "4a2b7963",
       "type": "smallFiles"
     }
   },
   "speculationWaste": {
-    "source": "synthetic",
-    "log": "speculation-waste.ndjson",
+    "source": "corpus",
+    "log": "savings-speculation-waste.ndjson",
     "finding": {
-      "id": "3ecf4421",
+      "id": "d3baba22",
       "type": "speculationWaste"
     }
   },
@@ -249,17 +249,17 @@
   },
   "tinyTask": {
     "source": "corpus",
-    "log": "eventlog-zstd.zstd",
+    "log": "savings-small-files.zstd",
     "finding": {
-      "id": "f9875107",
+      "id": "8cb0bf8c",
       "type": "tinyTask"
     }
   },
   "underBroadcast": {
     "source": "corpus",
-    "log": "delta-merge-sql.ndjson",
+    "log": "savings-under-broadcast.ndjson",
     "finding": {
-      "id": "72860c2a",
+      "id": "5b75a658",
       "type": "underBroadcast"
     }
   },
@@ -281,9 +281,9 @@
   },
   "utilization": {
     "source": "corpus",
-    "log": "external-application_1578436911597_0052.ndjson",
+    "log": "external-application_1516285256255_0012.ndjson",
     "finding": {
-      "id": "ab40a29c",
+      "id": "0ad5de6f",
       "type": "utilization"
     }
   }
