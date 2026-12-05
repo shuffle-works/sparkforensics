@@ -1,0 +1,1 @@
+import{t as e}from"./finding-widget-C0_NZVQZ.js";import{t}from"./StageGroup-BfstGjAM.js";import{f as n}from"./board-layout-pl04D0Lf.js";var r=e(n,{Row:t});export{r as TinyTask};
