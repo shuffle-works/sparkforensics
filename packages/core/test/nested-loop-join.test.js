@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { analyzedRunFrom } from './fixtures/analyzed-run.js';
 import { outputRowsOf, ownOutputRows, parseNestedLoopJoin } from '../src/nested-loop-join.js';
 import { makeApp, makeTypedStage } from './fixtures/stage-app-fixtures.js';
+import { recommendationParts } from '../src/finding-names.js';
 
 // A 3000 x 3000 `a < b` join and a 3000 x 3000 cross join, generated on Spark 3.5.9 in local mode
 // (spark.sql.autoBroadcastJoinThreshold=-1 for the cross join) and trimmed to the two executions.
@@ -89,6 +90,11 @@ describe('nestedLoopJoin detector on a hand-built plan', () => {
     expect(f.recommendation).toContain('(a < b)');
     expect(f.recommendation).toContain('equi-join key');
     expect(f.recommendation).toContain('bucket the range');
+    // The UI splits "<measurement>: <fix>" at the last ": ": the row counts go above, the fix below.
+    expect(recommendationParts(f.recommendation ?? '')).toEqual({
+      measured: 'BroadcastNestedLoopJoin on (a < b) produced 4,498,500 rows from 3,000 and 3,000 input rows (1,500x the larger side)',
+      fix: 'Add an equi-join key so Spark can use a hash or sort-merge join; for a range condition, bucket the range and join on the bucket as well.',
+    });
     expect(f.remediation).toEqual([{ kind: 'code', surface: 'code', hint: expect.stringContaining('equi-join key') }]);
     // The stage that runs the join takes the whole run: graded critical.
     expect(f.impactBand).toBe('critical');
@@ -115,10 +121,10 @@ describe('nestedLoopJoin detector on a hand-built plan', () => {
 
   it('words a CartesianProduct with and without a condition as a sentence of its own', () => {
     const bare = findingsFor(plan('CartesianProduct', 'CartesianProduct', rows(9_000_000), [range(12_000), range(12_000)]))[0];
-    expect(bare.recommendation).toContain('CartesianProduct produced 9,000,000 rows, every left row paired with every right row. Confirm the cross join');
+    expect(bare.recommendation).toContain('CartesianProduct produced 9,000,000 rows, every left row paired with every right row: Confirm the cross join');
     const conditioned = findingsFor(plan('CartesianProduct', 'CartesianProduct ((a#2L < b#6L))', rows(9_000_000), [range(12_000), range(12_000)]))[0];
     expect(conditioned.condition).toBe('((a < b))');
-    expect(conditioned.recommendation).toContain('CartesianProduct on ((a < b)) produced 9,000,000 rows: the pairs its condition kept from every left and right pairing it compared. Add an equi-join key');
+    expect(conditioned.recommendation).toContain('CartesianProduct on ((a < b)) produced 9,000,000 rows, the pairs its condition kept from every left and right pairing it compared: Add an equi-join key');
   });
 
   it('does not flag a join whose output stays near its inputs', () => {

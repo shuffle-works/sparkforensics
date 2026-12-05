@@ -72,12 +72,13 @@ export const nestedLoopJoinDetector = defineSqlDetector({
         outputRows, leftRows, rightRows,
         confidence: 'medium',
         validationRequired: 'Row counts are the executors\' measured values; the time graded is the whole stage that runs the join, which also covers its other operators.',
+        // "<measurement>: <fix>": the last ": " splits the two halves, so the measurement holds none.
         recommendation: `${shape.operator}${on} produced ${outputRows.toLocaleString('en-US')} rows${expansion == null
           ? shape.condition == null
-            ? ', every left row paired with every right row.'
+            ? ', every left row paired with every right row'
             // The condition filtered the pairings: the output is the rows it kept, not the product.
-            : ': the pairs its condition kept from every left and right pairing it compared.'
-          : ` from ${leftRows!.toLocaleString('en-US')} and ${rightRows!.toLocaleString('en-US')} input rows (${Math.round(expansion).toLocaleString('en-US')}x the larger side).`} ${advice}`,
+            : ', the pairs its condition kept from every left and right pairing it compared'
+          : ` from ${leftRows!.toLocaleString('en-US')} and ${rightRows!.toLocaleString('en-US')} input rows (${Math.round(expansion).toLocaleString('en-US')}x the larger side)`}: ${advice}`,
         remediation: [codeFix(advice)],
       });
     });

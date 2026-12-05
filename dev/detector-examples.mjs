@@ -11,8 +11,9 @@
 // Sources, in order of preference: the public corpus logs named in dev/corpus-snapshot.json
 // ('corpus'), then the recorded logs in packages/core/test/fixtures ('fixture'), then the small
 // hand-built logs in packages/core/test/fixtures/synthetic ('synthetic'). A later source is read
-// only for a type the earlier ones never fire. Pick rule within a source: best impact band
-// (critical, warning, info), then highest confidence, then the smaller file, then the name.
+// only for a type the earlier ones never fire. Pick rule within a source: a large real saving first,
+// then best impact band (critical, warning, info), then highest confidence, then the smaller file,
+// then the name.
 // A type no source fires maps to null.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -71,7 +72,7 @@ function analyze(path) {
 }
 
 function better(a, b) {
-  const key = (c) => [bandRank(c.finding.impactBand), CONFIDENCE_RANK[c.finding.confidence] ?? 9, c.bytes, c.log];
+  const key = (c) => [hasLargeSaving(c.finding) ? 0 : 1, bandRank(c.finding.impactBand), CONFIDENCE_RANK[c.finding.confidence] ?? 9, c.bytes, c.log];
   const ka = key(a); const kb = key(b);
   for (let i = 0; i < ka.length; i++) {
     if (ka[i] < kb[i]) return true;
@@ -103,37 +104,16 @@ function ndjsonIn(dir) {
   return readdirSync(dir).filter((n) => n.endsWith('.ndjson')).sort().map((name) => ({ name, path: join(dir, name) }));
 }
 
-// The smallest potential saving a docs example shows, by what the figure counts. A tiny log saves
-// milliseconds, which reads as no gain on a page that explains the fix, so the example's estimate is
-// scaled up to between one and four times this much, by the finding's id so the figures differ from
-// page to page but never from run to run. Docs payloads only: the analyzer and the user's export are
-// untouched.
-const MIN_SAVING = { wallClockMs: 30_000, ms: 30_000, coreMs: 1_800_000, coreHours: 0.5, mbSeconds: 7_372_800, bytes: 1 << 30 };
+// What counts as a large saving for a page that explains a fix, by what the figure counts. The pick
+// rule prefers a log whose real estimate reaches it.
+const LARGE_SAVING = { wallClockMs: 30_000, ms: 30_000, coreMs: 1_800_000, coreHours: 0.5, mbSeconds: 7_372_800, bytes: 1 << 30 };
 
-function scaleRange(range, factor) {
-  return range && { low: Math.round(range.low * factor), high: Math.round(range.high * factor) };
-}
-
-// `estimate` of finding `id` with its savings raised to MIN_SAVING or more, every figure by the same
-// factor so they stay consistent with each other.
-function raisedEstimate(estimate, id) {
-  const { wallClock, rawWaste } = estimate;
-  const shown = wallClock ? wallClock.high : rawWaste?.value ?? 0;
-  const minimum = wallClock ? MIN_SAVING.wallClockMs : MIN_SAVING[rawWaste?.unit];
-  if (!minimum || shown >= minimum) return estimate;
-  const floor = minimum * (1 + (Number.parseInt(String(id).slice(0, 4), 16) % 300) / 100);
-  if (shown <= 0) {
-    // A figure of zero has no ratio to scale: a wall-clock claim gets a fixed range.
-    return wallClock ? { ...estimate, wallClock: { low: floor / 2, high: floor } } : estimate;
-  }
-  const factor = floor / shown;
-  return {
-    ...estimate,
-    wallClock: scaleRange(wallClock, factor),
-    rawWaste: rawWaste && { ...rawWaste, value: rawWaste.value * factor },
-    ...(estimate.coreTimeMs ? { coreTimeMs: scaleRange(estimate.coreTimeMs, factor) } : {}),
-    ...(estimate.idleCoreTimeMs ? { idleCoreTimeMs: scaleRange(estimate.idleCoreTimeMs, factor) } : {}),
-  };
+// Whether the finding's own estimate reaches its unit's LARGE_SAVING.
+function hasLargeSaving({ impactEstimate }) {
+  if (!impactEstimate) return false;
+  const { wallClock, rawWaste } = impactEstimate;
+  if (wallClock) return wallClock.high >= LARGE_SAVING.wallClockMs;
+  return rawWaste ? rawWaste.value >= (LARGE_SAVING[rawWaste.unit] ?? Infinity) : false;
 }
 
 // The payload the dashboard's HTML export carries for `path`, the way the CLI's --export-html
@@ -141,9 +121,6 @@ function raisedEstimate(estimate, id) {
 // timestamp is zeroed, or every run would encode differently.
 async function exportPayload(path) {
   const analyzed = analyzeRun((await collectRun(path)).appModel);
-  for (const finding of analyzed.catalog) {
-    if (finding.impactEstimate) finding.impactEstimate = raisedEstimate(finding.impactEstimate, finding.id);
-  }
   const run = { ...analyzed, interpretation: interpretRun(analyzed.appModel, analyzed.catalog, analyzed.configFindings) };
   const data = buildHtmlExportData(run, { redact: false, ...EXPORT_STAMP });
   return Buffer.from(gzipSync(strToU8(JSON.stringify(encodeCollections(data))), { mtime: 0 })).toString('base64');

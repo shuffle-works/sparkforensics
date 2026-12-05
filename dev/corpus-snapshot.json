@@ -3661,6 +3661,1162 @@
    }
   },
   {
+   "name": "savings-nested-loop-join.ndjson",
+   "stages": 3,
+   "sqlExecutions": 1,
+   "skippedLines": 0,
+   "findings": [
+    {
+     "key": "duplicatePlanSubtree|0|subtreeOccurrences||||||||0|||",
+     "type": "duplicatePlanSubtree",
+     "band": "info",
+     "confidence": "low",
+     "value": 2,
+     "basis": "informational",
+     "method": "none",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": null
+    },
+    {
+     "key": "memoryUtilization||heapUsedRatio|heapOverProvisioned|memoryBand||1|||||||",
+     "type": "memoryUtilization",
+     "band": "info",
+     "confidence": null,
+     "value": 5,
+     "basis": "resourceOnly",
+     "method": "modeled",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": {
+      "value": 336997.90313635254,
+      "unit": "mbSeconds"
+     }
+    },
+    {
+     "key": "nestedLoopJoin|0|outputRows|||||||BroadcastNestedLoopJoin||||",
+     "type": "nestedLoopJoin",
+     "band": "critical",
+     "confidence": "medium",
+     "value": 40520031,
+     "basis": "serial",
+     "method": "modeled",
+     "wcLow": 26710.5,
+     "wcHigh": 26710.5,
+     "rawWaste": {
+      "value": 109545,
+      "unit": "ms"
+     }
+    }
+   ],
+   "configFindings": [
+    {
+     "key": "configAudit|spark.serializer|config|||||||||||",
+     "type": "configAudit",
+     "band": "info",
+     "confidence": null,
+     "value": null,
+     "basis": "informational",
+     "method": "none",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": null
+    }
+   ],
+   "verdictSteps": [
+    "stage:2"
+   ],
+   "evidenceKeys": {
+    "configAudit": [
+     "property"
+    ],
+    "duplicatePlanSubtree": [
+     "executionId",
+     "groupIndex",
+     "occurrencesIdentical",
+     "readsDifferentVersions",
+     "rootAction",
+     "rootName",
+     "sampleRelation",
+     "stageIds",
+     "stageShares",
+     "subtreeSize"
+    ],
+    "memoryUtilization": [
+     "executorId",
+     "heap",
+     "rule",
+     "variant"
+    ],
+    "nestedLoopJoin": [
+     "condition",
+     "executionId",
+     "joinType",
+     "leftRows",
+     "nodeName",
+     "outputRows",
+     "rightRows",
+     "stageIds"
+    ]
+   }
+  },
+  {
+   "name": "savings-partition-sizing.ndjson",
+   "stages": 3,
+   "sqlExecutions": 1,
+   "skippedLines": 0,
+   "findings": [
+    {
+     "key": "memoryUtilization||heapUsedRatio|heapOverProvisioned|memoryBand||0|||||||",
+     "type": "memoryUtilization",
+     "band": "info",
+     "confidence": null,
+     "value": 31,
+     "basis": "resourceOnly",
+     "method": "modeled",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": {
+      "value": 308812.37166618346,
+      "unit": "mbSeconds"
+     }
+    },
+    {
+     "key": "partitionSizing|2|taskCount|lowShuffleParallelism||||||||||",
+     "type": "partitionSizing",
+     "band": "critical",
+     "confidence": null,
+     "value": 4,
+     "basis": "serial",
+     "method": "modeled",
+     "wcLow": 79853.75,
+     "wcHigh": 79853.75,
+     "rawWaste": {
+      "value": 91900.45454545454,
+      "unit": "ms"
+     }
+    },
+    {
+     "key": "shuffle|2|shuffleReadBytes|||||||||||",
+     "type": "shuffle",
+     "band": "info",
+     "confidence": null,
+     "value": 1389178982,
+     "basis": "serial",
+     "method": "measured",
+     "wcLow": 38.290629824676806,
+     "wcHigh": 38.290629824676806,
+     "rawWaste": {
+      "value": 1389178982,
+      "unit": "bytes"
+     }
+    }
+   ],
+   "configFindings": [
+    {
+     "key": "configAudit|spark.serializer|config|||||||||||",
+     "type": "configAudit",
+     "band": "info",
+     "confidence": null,
+     "value": null,
+     "basis": "informational",
+     "method": "none",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": null
+    }
+   ],
+   "verdictSteps": [
+    "stage:2"
+   ],
+   "evidenceKeys": {
+    "configAudit": [
+     "property"
+    ],
+    "memoryUtilization": [
+     "executorId",
+     "heap",
+     "rule",
+     "variant"
+    ],
+    "partitionSizing": [
+     "partitions",
+     "rule"
+    ],
+    "shuffle": [
+     "partitions"
+    ]
+   }
+  },
+  {
+   "name": "savings-retry-waste.ndjson",
+   "stages": 2,
+   "sqlExecutions": 0,
+   "skippedLines": 0,
+   "findings": [
+    {
+     "key": "memoryUtilization||heapUsedRatio|heapOverProvisioned|memoryBand||0|||||||",
+     "type": "memoryUtilization",
+     "band": "info",
+     "confidence": null,
+     "value": 5,
+     "basis": "resourceOnly",
+     "method": "modeled",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": {
+      "value": 377711.70291625976,
+      "unit": "mbSeconds"
+     }
+    },
+    {
+     "key": "retryWaste|1|retryWasteMs|||||||||||",
+     "type": "retryWaste",
+     "band": "critical",
+     "confidence": null,
+     "value": 181079,
+     "basis": "serial",
+     "method": "modeled",
+     "wcLow": 45269.75,
+     "wcHigh": 45269.75,
+     "rawWaste": {
+      "value": 181079,
+      "unit": "ms"
+     }
+    },
+    {
+     "key": "utilization||avgUtilization|||||||||||",
+     "type": "utilization",
+     "band": "warning",
+     "confidence": null,
+     "value": 53,
+     "basis": "resourceOnly",
+     "method": "measured",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": {
+      "value": 0.20321472222222223,
+      "unit": "coreHours"
+     }
+    }
+   ],
+   "configFindings": [
+    {
+     "key": "configAudit|spark.serializer|config|||||||||||",
+     "type": "configAudit",
+     "band": "info",
+     "confidence": null,
+     "value": null,
+     "basis": "informational",
+     "method": "none",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": null
+    }
+   ],
+   "verdictSteps": [
+    "app:utilization",
+    "stage:1"
+   ],
+   "evidenceKeys": {
+    "configAudit": [
+     "property"
+    ],
+    "memoryUtilization": [
+     "executorId",
+     "heap",
+     "rule",
+     "variant"
+    ],
+    "retryWaste": [
+     "executorLosses",
+     "memoryBytesSpilled",
+     "numTasks",
+     "retriedTaskDetails"
+    ],
+    "utilization": [
+     "cpuUtilizationPct"
+    ]
+   }
+  },
+  {
+   "name": "savings-skew.ndjson",
+   "stages": 2,
+   "sqlExecutions": 1,
+   "skippedLines": 0,
+   "findings": [
+    {
+     "key": "memoryUtilization||heapUsedRatio|heapOverProvisioned|memoryBand||1|||||||",
+     "type": "memoryUtilization",
+     "band": "info",
+     "confidence": null,
+     "value": 21,
+     "basis": "resourceOnly",
+     "method": "modeled",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": {
+      "value": 445295.79655824276,
+      "unit": "mbSeconds"
+     }
+    },
+    {
+     "key": "pythonUdf|0|dataSentBytes|||||||||||",
+     "type": "pythonUdf",
+     "band": "info",
+     "confidence": null,
+     "value": 97177521,
+     "basis": "informational",
+     "method": "none",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": null
+    },
+    {
+     "key": "skew|1|max/median|||||||||||",
+     "type": "skew",
+     "band": "critical",
+     "confidence": "high",
+     "value": 50.3,
+     "basis": "serial",
+     "method": "measured",
+     "wcLow": 114772.5,
+     "wcHigh": 114772.5,
+     "rawWaste": {
+      "value": 114772.5,
+      "unit": "ms"
+     }
+    },
+    {
+     "key": "stageShape|1|taskStageSkew|taskStageSkew||||||||||",
+     "type": "stageShape",
+     "band": "info",
+     "confidence": null,
+     "value": 0.97,
+     "basis": "resourceOnly",
+     "method": "modeled",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": {
+      "value": 114772.5,
+      "unit": "coreMs"
+     }
+    }
+   ],
+   "configFindings": [],
+   "verdictSteps": [
+    "stage:1"
+   ],
+   "evidenceKeys": {
+    "memoryUtilization": [
+     "executorId",
+     "heap",
+     "rule",
+     "variant"
+    ],
+    "pythonUdf": [
+     "dataReturnedBytes",
+     "dataSentBytes",
+     "executionId",
+     "stageDurationMs",
+     "stageIds"
+    ],
+    "skew": [
+     "cause",
+     "dataRatio",
+     "origin"
+    ],
+    "stageShape": [
+     "rule"
+    ]
+   }
+  },
+  {
+   "name": "savings-small-files.zstd",
+   "stages": 4,
+   "sqlExecutions": 2,
+   "skippedLines": 0,
+   "findings": [
+    {
+     "key": "memoryUtilization||heapUsedRatio|heapOverProvisioned|memoryBand||0|||||||",
+     "type": "memoryUtilization",
+     "band": "info",
+     "confidence": null,
+     "value": 6,
+     "basis": "resourceOnly",
+     "method": "modeled",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": {
+      "value": 193858.8954765625,
+      "unit": "mbSeconds"
+     }
+    },
+    {
+     "key": "smallFiles|0|avgFileSizeBytes||||||write|Execute InsertIntoHadoopFsRelationCommand||||",
+     "type": "smallFiles",
+     "band": "critical",
+     "confidence": null,
+     "value": 891,
+     "basis": "serial",
+     "method": "modeled",
+     "wcLow": 41245.5,
+     "wcHigh": 41245.5,
+     "rawWaste": {
+      "value": 50000,
+      "unit": "ms"
+     }
+    },
+    {
+     "key": "smallFiles|1|avgFileSizeBytes||||||read|Scan parquet ||||",
+     "type": "smallFiles",
+     "band": "warning",
+     "confidence": null,
+     "value": 891,
+     "basis": "serial",
+     "method": "modeled",
+     "wcLow": 838.5,
+     "wcHigh": 838.5,
+     "rawWaste": {
+      "value": 16666.666666666668,
+      "unit": "ms"
+     }
+    },
+    {
+     "key": "tinyTask|0|taskDurationP50|||||||||||",
+     "type": "tinyTask",
+     "band": "critical",
+     "confidence": null,
+     "value": 31,
+     "basis": "serial",
+     "method": "measured",
+     "wcLow": 37648.12603419931,
+     "wcHigh": 37648.12603419931,
+     "rawWaste": {
+      "value": 37648.12603419931,
+      "unit": "ms"
+     }
+    },
+    {
+     "key": "tinyTask|2|taskDurationP50|||||||||||",
+     "type": "tinyTask",
+     "band": "warning",
+     "confidence": null,
+     "value": 76,
+     "basis": "serial",
+     "method": "measured",
+     "wcLow": 771.2159718427021,
+     "wcHigh": 771.2159718427021,
+     "rawWaste": {
+      "value": 771.2159718427021,
+      "unit": "ms"
+     }
+    }
+   ],
+   "configFindings": [
+    {
+     "key": "configAudit|spark.serializer|config|||||||||||",
+     "type": "configAudit",
+     "band": "info",
+     "confidence": null,
+     "value": null,
+     "basis": "informational",
+     "method": "none",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": null
+    }
+   ],
+   "verdictSteps": [
+    "stage:0",
+    "stage:2"
+   ],
+   "evidenceKeys": {
+    "configAudit": [
+     "property"
+    ],
+    "memoryUtilization": [
+     "executorId",
+     "heap",
+     "rule",
+     "variant"
+    ],
+    "smallFiles": [
+     "direction",
+     "executionId",
+     "fileCount",
+     "nodeName",
+     "stageIds"
+    ],
+    "tinyTask": [
+     "reads"
+    ]
+   }
+  },
+  {
+   "name": "savings-speculation-waste.ndjson",
+   "stages": 2,
+   "sqlExecutions": 0,
+   "skippedLines": 0,
+   "findings": [
+    {
+     "key": "memoryUtilization||heapUsedRatio|heapOverProvisioned|memoryBand||1|||||||",
+     "type": "memoryUtilization",
+     "band": "info",
+     "confidence": null,
+     "value": 10,
+     "basis": "resourceOnly",
+     "method": "modeled",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": {
+      "value": 425813.16683233646,
+      "unit": "mbSeconds"
+     }
+    },
+    {
+     "key": "rightSizing||rightSizedCores|||||||||||",
+     "type": "rightSizing",
+     "band": "warning",
+     "confidence": "low",
+     "value": 8,
+     "basis": "informational",
+     "method": "none",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": null
+    },
+    {
+     "key": "speculationWaste|1|speculationWasteMs|||||||||||",
+     "type": "speculationWaste",
+     "band": "warning",
+     "confidence": "medium",
+     "value": 120199,
+     "basis": "resourceOnly",
+     "method": "measured",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": {
+      "value": 120199,
+      "unit": "ms"
+     }
+    },
+    {
+     "key": "stageShape|1|taskStageSkew|taskStageSkew||||||||||",
+     "type": "stageShape",
+     "band": "info",
+     "confidence": null,
+     "value": 0.75,
+     "basis": "resourceOnly",
+     "method": "modeled",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": {
+      "value": 52013,
+      "unit": "coreMs"
+     }
+    },
+    {
+     "key": "straggler|1|stragglerShare|||||||||||",
+     "type": "straggler",
+     "band": "critical",
+     "confidence": "medium",
+     "value": 15,
+     "basis": "serial",
+     "method": "measured",
+     "wcLow": 25985.5,
+     "wcHigh": 25985.5,
+     "rawWaste": {
+      "value": 25985.5,
+      "unit": "ms"
+     }
+    },
+    {
+     "key": "utilization||avgUtilization|||||||||||",
+     "type": "utilization",
+     "band": "warning",
+     "confidence": null,
+     "value": 54,
+     "basis": "resourceOnly",
+     "method": "measured",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": {
+      "value": 0.5450716666666666,
+      "unit": "coreHours"
+     }
+    }
+   ],
+   "configFindings": [
+    {
+     "key": "configAudit|spark.executor.memoryOverhead|config|||||||||||",
+     "type": "configAudit",
+     "band": "info",
+     "confidence": null,
+     "value": null,
+     "basis": "informational",
+     "method": "none",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": null
+    },
+    {
+     "key": "configAudit|spark.serializer|config|||||||||||",
+     "type": "configAudit",
+     "band": "info",
+     "confidence": null,
+     "value": null,
+     "basis": "informational",
+     "method": "none",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": null
+    }
+   ],
+   "verdictSteps": [
+    "app:utilization",
+    "stage:1",
+    "app:rightSizing"
+   ],
+   "evidenceKeys": {
+    "configAudit": [
+     "property"
+    ],
+    "memoryUtilization": [
+     "executorId",
+     "heap",
+     "rule",
+     "variant"
+    ],
+    "rightSizing": [
+     "modelErrorPct",
+     "modeledActiveMs",
+     "observedActiveMs",
+     "observedCores"
+    ],
+    "speculationWaste": [],
+    "stageShape": [
+     "rule"
+    ],
+    "straggler": [
+     "cause",
+     "cpuPct",
+     "speculativeTasks",
+     "stragglerCount",
+     "unit"
+    ],
+    "utilization": [
+     "cpuUtilizationPct"
+    ]
+   }
+  },
+  {
+   "name": "savings-tiny-task.zstd",
+   "stages": 2,
+   "sqlExecutions": 1,
+   "skippedLines": 0,
+   "findings": [
+    {
+     "key": "memoryUtilization||heapUsedRatio|heapOverProvisioned|memoryBand||0|||||||",
+     "type": "memoryUtilization",
+     "band": "info",
+     "confidence": null,
+     "value": 5,
+     "basis": "resourceOnly",
+     "method": "modeled",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": {
+      "value": 169871.09635160828,
+      "unit": "mbSeconds"
+     }
+    },
+    {
+     "key": "tinyTask|1|taskDurationP50|||||||||||",
+     "type": "tinyTask",
+     "band": "critical",
+     "confidence": null,
+     "value": 2,
+     "basis": "serial",
+     "method": "measured",
+     "wcLow": 28984.94461482734,
+     "wcHigh": 28984.94461482734,
+     "rawWaste": {
+      "value": 28984.94461482734,
+      "unit": "ms"
+     }
+    }
+   ],
+   "configFindings": [
+    {
+     "key": "configAudit|spark.serializer|config|||||||||||",
+     "type": "configAudit",
+     "band": "info",
+     "confidence": null,
+     "value": null,
+     "basis": "informational",
+     "method": "none",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": null
+    }
+   ],
+   "verdictSteps": [
+    "stage:1"
+   ],
+   "evidenceKeys": {
+    "configAudit": [
+     "property"
+    ],
+    "memoryUtilization": [
+     "executorId",
+     "heap",
+     "rule",
+     "variant"
+    ],
+    "tinyTask": [
+     "reads"
+    ]
+   }
+  },
+  {
+   "name": "savings-under-broadcast.ndjson",
+   "stages": 3,
+   "sqlExecutions": 1,
+   "skippedLines": 0,
+   "findings": [
+    {
+     "key": "duplicatePlanSubtree|0|subtreeOccurrences||||||||0|||",
+     "type": "duplicatePlanSubtree",
+     "band": "info",
+     "confidence": "low",
+     "value": 2,
+     "basis": "informational",
+     "method": "none",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": null
+    },
+    {
+     "key": "gc|2|gcPct||||||low|||||",
+     "type": "gc",
+     "band": "info",
+     "confidence": "low",
+     "value": 3.3,
+     "basis": "informational",
+     "method": "none",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": null
+    },
+    {
+     "key": "memoryUtilization||memoryBand||memoryBand|||||||||",
+     "type": "memoryUtilization",
+     "band": "info",
+     "confidence": null,
+     "value": null,
+     "basis": "informational",
+     "method": "modeled",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": null
+    },
+    {
+     "key": "shuffle|2|shuffleReadBytes|||||||||||",
+     "type": "shuffle",
+     "band": "critical",
+     "confidence": null,
+     "value": 566505343,
+     "basis": "serial",
+     "method": "measured",
+     "wcLow": 1567,
+     "wcHigh": 1567,
+     "rawWaste": {
+      "value": 566505343,
+      "unit": "bytes"
+     }
+    },
+    {
+     "key": "stageShape|0|taskStageSkew|taskStageSkew||||||||||",
+     "type": "stageShape",
+     "band": "info",
+     "confidence": null,
+     "value": 0.68,
+     "basis": "resourceOnly",
+     "method": "modeled",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": {
+      "value": 727.0000000000009,
+      "unit": "coreMs"
+     }
+    },
+    {
+     "key": "straggler|0|max/median|||||||||||",
+     "type": "straggler",
+     "band": "critical",
+     "confidence": "medium",
+     "value": 6.5,
+     "basis": "contended",
+     "method": "measured",
+     "wcLow": 740.5710795015126,
+     "wcHigh": 1056,
+     "rawWaste": {
+      "value": 1056,
+      "unit": "ms"
+     }
+    },
+    {
+     "key": "tinyTask|2|taskDurationP50|||||||||||",
+     "type": "tinyTask",
+     "band": "critical",
+     "confidence": null,
+     "value": 55,
+     "basis": "serial",
+     "method": "measured",
+     "wcLow": 1462.7216,
+     "wcHigh": 1462.7216,
+     "rawWaste": {
+      "value": 1462.7216,
+      "unit": "ms"
+     }
+    },
+    {
+     "key": "underBroadcast|0|smallerSideBytes|||||||||||",
+     "type": "underBroadcast",
+     "band": "critical",
+     "confidence": null,
+     "value": 240000000,
+     "basis": "contended",
+     "method": "modeled",
+     "wcLow": 1443.6850839104018,
+     "wcHigh": 1920,
+     "rawWaste": {
+      "value": 1920,
+      "unit": "ms"
+     }
+    }
+   ],
+   "configFindings": [],
+   "verdictSteps": [
+    "stages:underBroadcast:0,1,2",
+    "stage:2",
+    "stage:0"
+   ],
+   "evidenceKeys": {
+    "duplicatePlanSubtree": [
+     "executionId",
+     "groupIndex",
+     "occurrencesIdentical",
+     "readsDifferentVersions",
+     "rootAction",
+     "rootName",
+     "sampleRelation",
+     "stageIds",
+     "stageShares",
+     "subtreeSize"
+    ],
+    "gc": [
+     "direction"
+    ],
+    "memoryUtilization": [
+     "dataUnavailable",
+     "variant"
+    ],
+    "shuffle": [
+     "partitions"
+    ],
+    "stageShape": [
+     "rule"
+    ],
+    "straggler": [
+     "cause",
+     "causeSharePct",
+     "cpuPct",
+     "speculativeTasks",
+     "stragglerCount",
+     "unit"
+    ],
+    "tinyTask": [
+     "reads"
+    ],
+    "underBroadcast": [
+     "broadcastThreshold",
+     "buildSide",
+     "executionId",
+     "joinType",
+     "largerSideBytes",
+     "stageIds"
+    ]
+   }
+  },
+  {
+   "name": "showcase-sample.ndjson",
+   "stages": 4,
+   "sqlExecutions": 1,
+   "skippedLines": 0,
+   "findings": [
+    {
+     "key": "gc|3|gcPct|||||||||||",
+     "type": "gc",
+     "band": "info",
+     "confidence": "medium",
+     "value": 25.5,
+     "basis": "serial",
+     "method": "modeled",
+     "wcLow": 305,
+     "wcHigh": 305,
+     "rawWaste": {
+      "value": 413178,
+      "unit": "coreMs"
+     }
+    },
+    {
+     "key": "memoryUtilization||idleCoreRate||idleCores|||||||||",
+     "type": "memoryUtilization",
+     "band": "warning",
+     "confidence": null,
+     "value": 70,
+     "basis": "resourceOnly",
+     "method": "modeled",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": {
+      "value": 4074657.664000001,
+      "unit": "mbSeconds"
+     }
+    },
+    {
+     "key": "memoryUtilization||wastedMBSeconds||wasteModel|||||||||",
+     "type": "memoryUtilization",
+     "band": "info",
+     "confidence": "medium",
+     "value": 2357531,
+     "basis": "resourceOnly",
+     "method": "measured",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": {
+      "value": 2357531,
+      "unit": "mbSeconds"
+     }
+    },
+    {
+     "key": "partitionSizing|3|shuffleReadMax|shufflePartitionSkew||||||||||",
+     "type": "partitionSizing",
+     "band": "info",
+     "confidence": null,
+     "value": 1618904475,
+     "basis": "serial",
+     "method": "modeled",
+     "wcLow": 305,
+     "wcHigh": 305,
+     "rawWaste": {
+      "value": 12924.507808,
+      "unit": "ms"
+     }
+    },
+    {
+     "key": "shuffle|3|shuffleReadBytes|||||||||||",
+     "type": "shuffle",
+     "band": "info",
+     "confidence": null,
+     "value": 2282611540,
+     "basis": "serial",
+     "method": "modeled",
+     "wcLow": 305,
+     "wcHigh": 305,
+     "rawWaste": {
+      "value": 2282611540,
+      "unit": "bytes"
+     }
+    },
+    {
+     "key": "slowHost|1|execMaxMedianRatio||multiDim||4|taskTime||||||",
+     "type": "slowHost",
+     "band": "info",
+     "confidence": "low",
+     "value": 24.1,
+     "basis": "contended",
+     "method": "measured",
+     "wcLow": 683.9151511368104,
+     "wcHigh": 6038.5,
+     "rawWaste": {
+      "value": 6038.5,
+      "unit": "ms"
+     }
+    },
+    {
+     "key": "slowHost|3|execMaxMedianRatio||multiDim||0|shuffleBytes||||||",
+     "type": "slowHost",
+     "band": "info",
+     "confidence": null,
+     "value": 476.4,
+     "basis": "informational",
+     "method": "none",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": null
+    },
+    {
+     "key": "slowHost|3|execMaxMedianRatio||multiDim||0|taskTime||||||",
+     "type": "slowHost",
+     "band": "info",
+     "confidence": "low",
+     "value": 565.1,
+     "basis": "serial",
+     "method": "measured",
+     "wcLow": 305,
+     "wcHigh": 305,
+     "rawWaste": {
+      "value": 1225830,
+      "unit": "ms"
+     }
+    },
+    {
+     "key": "spill|3|memoryBytesSpilled|||||||||||",
+     "type": "spill",
+     "band": "info",
+     "confidence": "medium",
+     "value": 10200547328,
+     "basis": "serial",
+     "method": "modeled",
+     "wcLow": 305,
+     "wcHigh": 305,
+     "rawWaste": {
+      "value": 1609875341,
+      "unit": "bytes"
+     }
+    },
+    {
+     "key": "stageShape|0|taskStageSkew|taskStageSkew||||||||||",
+     "type": "stageShape",
+     "band": "info",
+     "confidence": null,
+     "value": 0.66,
+     "basis": "resourceOnly",
+     "method": "modeled",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": {
+      "value": 14773.5,
+      "unit": "coreMs"
+     }
+    },
+    {
+     "key": "stageShape|3|taskStageSkew|taskStageSkew||||||||||",
+     "type": "stageShape",
+     "band": "info",
+     "confidence": null,
+     "value": 1,
+     "basis": "resourceOnly",
+     "method": "modeled",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": {
+      "value": 4547609,
+      "unit": "coreMs"
+     }
+    },
+    {
+     "key": "straggler|0|stragglerShare|||||||||||",
+     "type": "straggler",
+     "band": "info",
+     "confidence": "medium",
+     "value": 10,
+     "basis": "contended",
+     "method": "measured",
+     "wcLow": 1367.2024491039201,
+     "wcHigh": 3703.5,
+     "rawWaste": {
+      "value": 3703.5,
+      "unit": "ms"
+     }
+    },
+    {
+     "key": "straggler|1|stragglerShare|||||||||||",
+     "type": "straggler",
+     "band": "info",
+     "confidence": "low",
+     "value": 8,
+     "basis": "contended",
+     "method": "measured",
+     "wcLow": 656.2232981181883,
+     "wcHigh": 5794,
+     "rawWaste": {
+      "value": 5794,
+      "unit": "ms"
+     }
+    },
+    {
+     "key": "utilization||avgUtilization|||||||||||",
+     "type": "utilization",
+     "band": "warning",
+     "confidence": null,
+     "value": 30,
+     "basis": "resourceOnly",
+     "method": "measured",
+     "wcLow": null,
+     "wcHigh": null,
+     "rawWaste": {
+      "value": 1.2632247222222222,
+      "unit": "coreHours"
+     }
+    }
+   ],
+   "configFindings": [],
+   "verdictSteps": [
+    "app:utilization",
+    "app:memoryUtilization:idleCores"
+   ],
+   "evidenceKeys": {
+    "gc": [],
+    "memoryUtilization": [
+     "variant"
+    ],
+    "partitionSizing": [
+     "medianBytes",
+     "origin",
+     "rule",
+     "skewRatio"
+    ],
+    "shuffle": [
+     "partitions"
+    ],
+    "slowHost": [
+     "dimension",
+     "execMaxValue",
+     "executorCount",
+     "executorId",
+     "medianValue",
+     "taskCount",
+     "variant"
+    ],
+    "spill": [
+     "exchanges",
+     "operators",
+     "reads",
+     "spillMagnitude",
+     "spillToInputRatio",
+     "sqlDescription",
+     "wideRows"
+    ],
+    "stageShape": [
+     "rule"
+    ],
+    "straggler": [
+     "cause",
+     "cpuPct",
+     "speculativeTasks",
+     "stragglerCount",
+     "unit"
+    ],
+    "utilization": [
+     "cpuUtilizationPct"
+    ]
+   }
+  },
+  {
    "name": "spark-3.5-delta-baseline.ndjson",
    "stages": 5,
    "sqlExecutions": 4,
