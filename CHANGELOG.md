@@ -1,5 +1,16 @@
 # sparkforensics-web
 
+## 0.33.0
+
+### Minor Changes
+
+- af4e378: A `partitionSizing` skew finding carries `evidence.medianBytes` and `evidence.skewRatio`, and its evidence panel shows the largest partition, the median and the ratio. **Try a sample run** loads a 5-executor, 23-minute run that scores 1.3 core-h of idle capacity (70% of the run), with spill, shuffle, partition and straggler findings.
+
+### Patch Changes
+
+- dbfdc3e: The detector docs pages show each example log's own findings, so no page claims a saving larger than its run. The example pick prefers logs with a large real saving.
+- dbfdc3e: A `nestedLoopJoin` recommendation reads "<measurement>: <fix>" in every wording, so the dashboard shows the row counts as the measurement and the join-key advice as the fix.
+
 ## 0.32.0
 
 ### Minor Changes
