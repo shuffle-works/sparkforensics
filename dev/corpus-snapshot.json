@@ -4775,8 +4775,10 @@
      "variant"
     ],
     "partitionSizing": [
+     "medianBytes",
      "origin",
-     "rule"
+     "rule",
+     "skewRatio"
     ],
     "shuffle": [
      "partitions"
