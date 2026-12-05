@@ -32,9 +32,8 @@ function initialShsField(field: ShsField): string {
   }
 }
 
-// A real, gzip-compressed event log from the dev corpus
-// (`dev/log-corpus/logs/pairwise-01.ndjson`), chosen as the candidate with the
-// most findings under `sparkforensics-analyze --format json`. A first-time
+// A real, gzip-compressed event log from the corpus (the `showcase-sample`
+// run; selection rule in development-setup.md). A first-time
 // visitor with no log of their own can still see a populated board. Relative,
 // not `/sample-runs/...`: same subpath-safety reasoning as
 // docsUrl()/DOCS_SITE_ROOT elsewhere in this app.
