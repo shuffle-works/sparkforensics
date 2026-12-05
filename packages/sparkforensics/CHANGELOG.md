@@ -1,5 +1,13 @@
 # sparkforensics
 
+## 0.15.0
+
+### Patch Changes
+
+- Updated dependencies [dbfdc3e]
+- Updated dependencies [af4e378]
+  - sparkforensics-cli@0.15.0
+
 ## 0.14.0
 
 ### Minor Changes
