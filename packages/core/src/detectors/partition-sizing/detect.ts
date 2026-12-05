@@ -18,6 +18,10 @@ export interface PartitionSizingEvidence {
   // Only on 'shufflePartitionSkew': true when the median partition is empty and one partition holds
   // nearly all the stage's shuffle read, so one key carries the shuffle.
   singleKey?: true;
+  // Only on 'shufflePartitionSkew': the median shuffle partition in bytes, and the largest partition's
+  // multiple of it (left out when the median is empty).
+  medianBytes?: number;
+  skewRatio?: number;
   // Only on 'lowShuffleParallelism': see ShufflePartitions ('raise', 'aqeCoalesced' or 'ownPartitioning').
   partitions?: ShufflePartitions;
 }
@@ -41,13 +45,15 @@ export const partitionSizingDetector = defineStageDetector({
       const singleKey = p50 === 0 && max >= thresholds.singleKeyShare * total;
       // p50 can be 0 (over half the shuffle partitions empty): a ratio against zero renders
       // "Infinity×", so fall back to median-free phrasing.
-      const ratioText = p50 > 0
-        ? `${Math.round(max / p50 * 10) / 10}× the median (${formatBytes(p50)})`
+      const skewRatio = p50 > 0 ? Math.round(max / p50 * 10) / 10 : undefined;
+      const ratioText = skewRatio !== undefined
+        ? `${skewRatio}× the median (${formatBytes(p50)})`
         : 'far larger than the median, which is effectively empty';
       const fix = skewFix(stage, ctx, true);
       out.push({
         type: 'partitionSizing', stageId: stage.id, impactBand: 'warning',
         rule: 'shufflePartitionSkew', origin: fix.origin, aqeSkew: fix.aqeSkew, metric: 'shuffleReadMax', value: max,
+        medianBytes: p50, ...(skewRatio !== undefined ? { skewRatio } : {}),
         ...(singleKey ? { singleKey } : {}),
         recommendation: singleKey
           ? `The largest shuffle partition (${formatBytes(max)}) holds ${Math.round(max / total * 100)}% of the stage's shuffle read and the median partition is empty: ${SINGLE_KEY_CAUSE}.`
@@ -127,7 +133,7 @@ export const detectors = [partitionSizingDetector] as const;
 
 /** The public evidence fields per emitted type, as the evidence report lists them. */
 export const evidenceKeys = {
-  partitionSizing: ['rule', 'origin', 'aqeSkew', 'singleKey', 'partitions'],
+  partitionSizing: ['rule', 'origin', 'aqeSkew', 'singleKey', 'medianBytes', 'skewRatio', 'partitions'],
 } as const satisfies {
   partitionSizing: readonly AllKeys<PartitionSizingEvidence>[];
 };

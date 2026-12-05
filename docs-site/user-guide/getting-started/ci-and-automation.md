@@ -302,6 +302,7 @@ A `shuffleJoin` finding on a run with AQE skew-join handling on also carries
 `split` and `evenReads`, and a `code` entry otherwise.
 `shufflePartitionSkew` carries the same fields but is judged on shuffle-read
 sizes, so it is only ever `shuffleJoin` or `other`. It also carries
+`medianBytes`, `skewRatio` (not when the median is empty) and
 `singleKey: true` when one key holds the shuffle, with a `code` remediation. A `stageSlowness` finding carries `evidence.reads` (`shuffle`,
 `input` or `other`) and suggests partition-count changes only for `shuffle`; `spill`
 and `tinyTask` carry the same `reads` key and gate their partition-count

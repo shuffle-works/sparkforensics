@@ -235,10 +235,10 @@ VitePress upgrade, diff those copies against `node_modules/vitepress/dist/client
   the baseline slot (a `cached` `RunSource`, not parsed again). **View baseline/candidate dashboard**
   drills into one run, and **← Back to comparison** returns.
 - The landing page's **Try a sample run** (`src/view/DropZone.tsx`) loads a
-  gzip-compressed corpus log from `public/sample-runs/`: the corpus candidate
-  with the most findings under `sparkforensics-analyze --format json`. Rerun
-  that scan over every candidate, against the current corpus, before swapping
-  the bundled sample.
+  gzip-compressed corpus log from `public/sample-runs/`: the `showcase-sample` log,
+  a 5-executor run of about 23 minutes. Score a replacement with
+  `sparkforensics-analyze --format json` and check that its core-hour figures
+  are large enough to read at a glance before swapping the bundled sample.
 - Screenshots on a PR: the `gh` token can't use GitHub's browser-only
   attachment uploader. Commit the PNGs to a throwaway asset branch and embed
   them by commit SHA as

@@ -268,7 +268,10 @@ at least 90% of the stage's shuffle read, one key carries the shuffle
 (`evidence.singleKey`, often NULL or a constant). More partitions and AQE
 cannot split it, so the advice is to broadcast the small side with a hint,
 filter or split out the NULL rows, or give them a random key. A stage that
-also has a missed broadcast says so.
+also has a missed broadcast says so. The partition-skew rule carries the
+median partition size (`evidence.medianBytes`) and the largest partition's
+multiple of it (`evidence.skewRatio`, left out when the median is empty), and
+the evidence panel shows both beside the largest partition.
 
 ### `SLOW`: Stage slowness {#slow}
 
