@@ -27,6 +27,24 @@ describe('single-key shuffle in a hand-made log', () => {
   });
 });
 
+describe('shuffle partition skew evidence', () => {
+  /** @param {Record<string, unknown>} stage */
+  const run = (stage) => skewOf(analyzedRunFrom({ app: makeApp(), stages: new Map([[1, makeTypedStage(stage)]]) }).catalog);
+  const base = { shuffleReadP50: 3 * MiB, shuffleReadMax: 600 * MiB, shuffleReadBytes: 900 * MiB, taskCount: 50 };
+
+  it('carries the median partition and the largest partition\'s multiple of it', () => {
+    const f = run(base);
+    expect(f.medianBytes).toBe(3 * MiB);
+    expect(f.skewRatio).toBe(200);
+    expect(f.value).toBe(600 * MiB);
+  });
+  it('leaves the ratio out when the median partition is empty', () => {
+    const f = run({ ...base, shuffleReadP50: 0 });
+    expect(f.medianBytes).toBe(0);
+    expect(f).not.toHaveProperty('skewRatio');
+  });
+});
+
 describe('single-key shuffle rule', () => {
   /** @param {Record<string, unknown>} stage */
   const run = (stage) => skewOf(analyzedRunFrom({ app: makeApp(), stages: new Map([[1, makeTypedStage(stage)]]) }).catalog);

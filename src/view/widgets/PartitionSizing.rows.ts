@@ -10,7 +10,25 @@ export interface PartitionSizingRow extends WidgetRow<'partitionSizing'> {
   stageStated: boolean;
   /** The rules the line above leaves out, each as a short label. */
   rules: readonly { finding: FindingOf<'partitionSizing'>; label: string }[];
+  /** The stage's partition sizes from its `shufflePartitionSkew` finding, shown whether or not the line
+   * above states the rule, because that line gives the sizes only in words. */
+  skewSizes: SkewSizes | null;
   showPlanExplorer: boolean;
+}
+
+export interface SkewSizes {
+  finding: FindingOf<'partitionSizing'>;
+  /** Whether the line above the panel states the finding, and so its savings. */
+  stated: boolean;
+  maxBytes: number;
+  medianBytes: number;
+  /** Absent when the median partition is empty. */
+  ratio?: number;
+}
+
+function skewSizesOf(finding: FindingOf<'partitionSizing'>, stated: ReadonlySet<string>): SkewSizes | null {
+  if (finding.rule !== 'shufflePartitionSkew' || finding.medianBytes === undefined) return null;
+  return { finding, stated: isStated(finding, stated), maxBytes: numericValue(finding), medianBytes: finding.medianBytes, ratio: finding.skewRatio };
 }
 
 /** `partitionSizing`'s three rules each report a different metric under one finding type; render
@@ -33,11 +51,14 @@ export const partitionSizingRows: RowsOf<'partitionSizing', PartitionSizingRow> 
     .map(([stageId, group]) => ({ stageId, group, band: worstImpactBand(group) ?? 'info' }))
     .sort((a, b) => IMPACT_BAND_ORDER[a.band] - IMPACT_BAND_ORDER[b.band] || a.stageId - b.stageId)
     .flatMap(({ stageId, group }): PartitionSizingRow[] => {
-      const rules = group.filter((finding) => !isStated(finding, stated)).map((finding) => ({ finding, label: partitionSizingLabel(finding) }));
-      const stageStated = rules.length < group.length;
+      const skewSizes = group.map((finding) => skewSizesOf(finding, stated)).find((sizes) => sizes !== null) ?? null;
+      const rules = group
+        .filter((finding) => !isStated(finding, stated) && finding !== skewSizes?.finding)
+        .map((finding) => ({ finding, label: partitionSizingLabel(finding) }));
+      const stageStated = group.some((finding) => isStated(finding, stated));
       const showPlanExplorer = density === 'advanced' && resolvePlanTree(stageId, appModel) !== null;
-      if (stageStated && !appModel.stages.get(stageId)?.name && rules.length === 0 && !showPlanExplorer) return [];
-      return [{ findings: group, stageId, stageStated, rules, showPlanExplorer }];
+      if (stageStated && !appModel.stages.get(stageId)?.name && rules.length === 0 && !skewSizes && !showPlanExplorer) return [];
+      return [{ findings: group, stageId, stageStated, rules, skewSizes, showPlanExplorer }];
     });
 };
 

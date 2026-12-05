@@ -2645,6 +2645,7 @@
     ],
     "partitionSizing": [
      "aqeSkew",
+     "medianBytes",
      "origin",
      "rule"
     ],
@@ -2830,6 +2831,7 @@
     "gc": [],
     "partitionSizing": [
      "aqeSkew",
+     "medianBytes",
      "origin",
      "rule"
     ],
@@ -3180,8 +3182,10 @@
      "dynamicAllocation"
     ],
     "partitionSizing": [
+     "medianBytes",
      "origin",
-     "rule"
+     "rule",
+     "skewRatio"
     ],
     "shuffle": [
      "partitions"
@@ -3393,6 +3397,7 @@
      "property"
     ],
     "partitionSizing": [
+     "medianBytes",
      "origin",
      "rule"
     ],
@@ -3624,6 +3629,7 @@
     ],
     "gc": [],
     "partitionSizing": [
+     "medianBytes",
      "origin",
      "rule"
     ],

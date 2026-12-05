@@ -162,6 +162,13 @@ describe('PartitionSizing in an evidence panel', () => {
     expect(container.querySelector('ul')).toBeNull();
   });
 
+  it('shows the partition sizes of a stated skew finding that carries them', () => {
+    const sized = testFinding({ type: 'partitionSizing', id: 'a', stageId: 1, impactBand: 'info', rule: 'shufflePartitionSkew', value: 600e6, medianBytes: 3e6, skewRatio: 200 }) as Finding;
+    installInterpretation([sized]);
+    renderIn(<PartitionSizing appModel={appModelOf({ 1: { taskCount: 4 } })} catalog={[sized]} defaultCollapsed={false} />, ['a']);
+    expect(screen.getByText(/Largest partition 600 MB, median 3 MB, 200× the median/)).toBeInTheDocument();
+  });
+
   it('renders no row for a stated finding on a stage with no name', () => {
     installInterpretation([skewed('a', 1)]);
     const { container } = renderIn(
