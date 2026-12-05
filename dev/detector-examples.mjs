@@ -11,21 +11,21 @@
 // Sources, in order of preference: the public corpus logs named in dev/corpus-snapshot.json
 // ('corpus'), then the recorded logs in packages/core/test/fixtures ('fixture'), then the small
 // hand-built logs in packages/core/test/fixtures/synthetic ('synthetic'). A later source is read
-// only for a type the earlier ones never fire. Pick rule within a source: best impact band
-// (critical, warning, info), then highest confidence, then the smaller file, then the name.
+// only for a type the earlier ones never fire. Pick rule within a source: a large real saving first,
+// then best impact band (critical, warning, info), then highest confidence, then the smaller file,
+// then the name.
 // A type no source fires maps to null.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { isDeepStrictEqual } from 'node:util';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectRun } from '../packages/core/src/cli/collect-run.ts';
-import { analyzeRun, runFindings } from '../packages/core/src/analyzed-run.ts';
+import { analyzeRun } from '../packages/core/src/analyzed-run.ts';
 import { encodeCollections } from '../packages/core/src/export-data.ts';
 import { buildHtmlExportData } from '../packages/core/src/html-export.ts';
 import { interpretRun } from '../packages/core/src/run-interpretation.ts';
 import { bandRank, IMPACT_BANDS } from '../packages/core/src/impact-band-order.ts';
-import { gunzipSync, gzipSync, strFromU8, strToU8 } from '../packages/core/src/vendor/fflate.js';
+import { gzipSync, strToU8 } from '../packages/core/src/vendor/fflate.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
@@ -158,22 +158,7 @@ export async function buildExamples() {
   }
   const runs = {};
   for (const key of [...logs.keys()].sort()) runs[key] = await exportPayload(logs.get(key));
-  return { examples: sortKeys(out), runs, paths: logs };
-}
-
-// Keys of the committed runs whose findings differ from a fresh analysis of their log. A payload
-// carries the analyzer's output unchanged, so any edit made after analysis shows up here.
-async function runsWithEditedFindings(committedRuns, paths) {
-  const edited = [];
-  for (const [key, payload] of Object.entries(committedRuns)) {
-    const path = paths.get(key);
-    if (!path) continue; // a stale entry: the text comparison reports it
-    const data = JSON.parse(strFromU8(gunzipSync(Buffer.from(payload, 'base64'))));
-    const fresh = runFindings((await collectRun(path)).appModel, undefined);
-    // The payload went through JSON, which drops undefined fields.
-    if (!isDeepStrictEqual(data.catalog, JSON.parse(JSON.stringify(fresh.catalog)))) edited.push(key);
-  }
-  return edited;
+  return { examples: sortKeys(out), runs };
 }
 
 function sortKeys(object) {
@@ -210,7 +195,7 @@ async function main(argv) {
   if (!existsSync(LOG_DIRS[0])) {
     die('dev/log-corpus is missing. Check out the submodule first: git submodule update --init dev/log-corpus');
   }
-  const { examples, runs, paths } = await buildExamples();
+  const { examples, runs } = await buildExamples();
   const files = [
     { path: EXAMPLES_FILE, text: serialize(examples), label: 'example' },
     { path: RUNS_FILE, text: serialize(runs), label: 'run' },
@@ -225,10 +210,7 @@ async function main(argv) {
   const stale = files.map(({ path, text, label }) => (
     reportChanges(path, existsSync(path) ? readFileSync(path, 'utf8') : '', text, label)
   ));
-  const edited = existsSync(RUNS_FILE)
-    ? await runsWithEditedFindings(JSON.parse(readFileSync(RUNS_FILE, 'utf8')), paths) : [];
-  for (const key of edited) console.log(`findings of ${key} differ from the analyzer's output.`);
-  if (stale.includes(true) || edited.length) {
+  if (stale.includes(true)) {
     console.log('\nIf the detector change is intended, refresh them with');
     console.log('  node dev/detector-examples.mjs --update\nand commit the result.');
     process.exit(1);

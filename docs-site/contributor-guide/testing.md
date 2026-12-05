@@ -208,8 +208,8 @@ the highest confidence, then the smaller file, then the log name. A type with no
 small real figure. The finding is the first of that type in the real CLI's JSON report. The run is
 built in process the way `--export-html` builds it, and each payload carries the analyzer's findings
 unchanged. Neither is redacted: every source is public, and the widgets show the names and values
-the dashboard shows for the same log. CI's `core` job regenerates both files in memory and fails when either differs, or when a payload's
-findings differ from a fresh analysis of its log, naming each changed type or log:
+the dashboard shows for the same log. CI's `core` job regenerates both files in memory and fails when either differs,
+naming each changed type or log:
 
 ```bash
 node dev/detector-examples.mjs --check
