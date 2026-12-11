@@ -140,6 +140,12 @@ tests skip and the snapshot check has no logs (see
 locally but throws when `CI` is set, so a missing submodule fails CI instead of
 skipping silently.
 
+The `/shs-proxy` route needs no Docker image, live Spark process or live History Server in
+tests: the corpus log stands in for the upstream. To check the Fetch-from-History-Server UI flow
+by hand, including its unreachable-upstream and application-not-found recovery states, point
+`npm run local-server` at a real History Server and use the **Fetch from Spark History Server**
+disclosure.
+
 `packages/core/test/fixtures/aqe-skew-spark-3.5.ndjson` and `aqe-skew-spark-4.0.ndjson` are
 real local-mode runs (Spark 3.5.9 and 4.0.4) of three queries over 1M rows with 60% on one key,
 joined to a 2,000-row table with auto-broadcast off, 16 shuffle partitions, a 2 MB skew
@@ -155,6 +161,11 @@ uncompressed, non-rolling event log, and trim it with the same removals.
 whose nine empty tasks and one 400 MiB task make a single-key shuffle. It sits in a subfolder
 because `evidence-panels-not-empty.test.tsx` opens every log directly under `fixtures/`.
 `single-key-shuffle.test.js` reads it.
+
+`aqe-one-sided-join-skew.ndjson`, `rdd-shuffle-skew.ndjson` and `data-host-near-tie.ndjson` in the same folder
+are hand-made logs of one 24-task shuffle-reading stage each: a left outer join with an AQE final plan, a
+stage outside any SQL execution, and a tail whose extra time is 48% data and 52% one host.
+`tail-fixtures.test.js` reads them. Their generator is not kept; edit the events by hand.
 
 ### Corpus regression snapshot
 

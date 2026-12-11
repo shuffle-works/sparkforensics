@@ -52,7 +52,7 @@ export function skewFix(stage: DetectorStage, ctx: DetectorCtx, shuffleEvidence 
   const fix = skewJoinFix(app);
   // A tail the data volume explains (input plus shuffle read, in bytes or records) is data the
   // diagnosis must not call even or cured from shuffle-read bytes alone.
-  const tailData = tail?.cause === 'data' ? { ratio: tail.attribution?.dataRatio ?? null } : undefined;
+  const tailData = tail?.cause === 'data' || tail?.dataNearTie ? { ratio: tail.attribution?.dataRatio ?? null } : undefined;
   // With skew-join handling on, the final plan and conf say why it did or did not act on this stage.
   const handlingOn = !loggedAs(app, 'spark.sql.adaptive.enabled', false) && loggedAs(app, 'spark.sql.adaptive.skewJoin.enabled', true);
   const diagnosis = handlingOn && stage.sqlExecutionId != null

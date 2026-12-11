@@ -1,5 +1,6 @@
 import { IMPACT_BAND_ORDER } from '../../impact-band-order.ts';
 import { shareLabel, type MetricName } from '../../finding-presentation.ts';
+import { recommendationParts } from '../../finding-names.ts';
 import { STRAGGLER_FACTOR } from '../../stage-quantiles.ts';
 import { IMPACT_FLOOR_PCT_WARN, IMPACT_FLOOR_PCT_CRIT, appDurationMs } from '../../impact-band.ts';
 import { increaseConf } from '../../remediation.ts';
@@ -11,7 +12,7 @@ import { defineStageDetector } from '../define.ts';
 import { switchFix } from '../fixes.ts';
 import { meetsRuntimeFloor, stageBelowRuntimeFloor } from '../runtime-floor.ts';
 import { skewFix } from '../skew-fix.ts';
-import { skewGate, stragglerTailClaim, tailClaimFloorMs, tailClaimImpact, tailVerdict, type TailVerdict } from '../tail.ts';
+import { MORE_DATA_RATIO, skewGate, stragglerTailClaim, tailClaimFloorMs, tailClaimImpact, tailVerdict, type TailVerdict } from '../tail.ts';
 import type { DetectorCtx, DetectorStage } from '../types.ts';
 import type { NumericFinding } from '../finding-bases.ts';
 import type { DiscriminatorSlot } from '../../finding-meta.ts';
@@ -22,8 +23,9 @@ export interface StragglerEvidence {
   unit: 'count' | 'pct' | 'ratio';
   speculativeTasks: number;
   stragglerCount: number;
-  // The case the skew advice in the recommendation was written for (see SkewOrigin); set only
-  // when the cause is 'data'.
+  // The case the skew advice in the recommendation was written for (see SkewOrigin); set when the
+  // cause is 'data', when an 'unexplained' tail has data as its largest share, and when data is
+  // within DATA_TIE_MARGIN of a leading 'gc', 'fetchWait' or 'host' cause, or above it.
   origin?: SkewOrigin;
   aqeSkew?: AqeSkewCase;
   // 'data' only on a tail skew's own gate does not admit: skew reports every other data-driven tail.
@@ -38,9 +40,6 @@ export interface StragglerEvidence {
 }
 
 export interface StragglerFinding extends NumericFinding<'straggler'>, StragglerEvidence {}
-
-// A tail reading at least this many times the median task's data is not described as reading no more.
-const MORE_DATA_RATIO = 2;
 
 // straggler's own gate: tasks over 4x P50 are more than `shareWarn` of the stage (`shareWarnAtFloor`
 // when the occupancy-clipped tail clears the runtime floor), or a speculative task ran. Null when it
@@ -163,6 +162,26 @@ function stragglerAdvice(stage: DetectorStage, ctx: DetectorCtx, tail: TailVerdi
   }
 }
 
+// A tail whose leading cause is not data, with data within DATA_TIE_MARGIN of it or above it, keeps that cause and
+// gains the data diagnosis and fix, so a coin-flip attribution does not drop the join advice.
+function withNearTieData(advice: ReturnType<typeof stragglerAdvice>, stage: DetectorStage, ctx: DetectorCtx, tail: TailVerdict): ReturnType<typeof stragglerAdvice> {
+  const a = tail.attribution;
+  if (!tail.dataNearTie || a == null || a.dataRatio == null) return advice;
+  const fix = skewFix(stage, ctx, false, tail);
+  const dataShare = Math.round((a.dataMs / a.excessMs) * 100);
+  const ratio = Math.round(a.dataRatio * 10) / 10;
+  const dataLead = dataShare > tail.sharePct ? `Data volume accounts for ${dataShare}%` : `Data volume is close behind at ${dataShare}%`;
+  // The data fix goes before the cause's own fix, so the last ": " (where recommendationParts splits)
+  // stays ahead of the cause's fix even when the data fix holds a colon, and both show as the fix.
+  const { measured, fix: causeFix } = recommendationParts(advice.recommendation);
+  const dataPart = `${dataLead} (the slow tasks read a median ${ratio}× the data of the median task): ${fix.text}`;
+  return {
+    evidence: { ...advice.evidence, origin: fix.origin, aqeSkew: fix.aqeSkew },
+    recommendation: measured != null ? `${measured}. ${dataPart}. Also ${causeFix}` : `${advice.recommendation} ${dataPart}.`,
+    remediation: [...(advice.remediation ?? []), ...fix.remediation],
+  };
+}
+
 export const stragglerDetector = defineStageDetector({
   type: 'straggler', order: 70, bandPolicy: 'derived', fixEffort: 'code', version: 1,
   emits: ['straggler'],
@@ -190,7 +209,7 @@ export const stragglerDetector = defineStageDetector({
       ? { metric: own.useSpeculativeMetric ? 'speculativeTasks' : 'stragglerShare', value: own.value, unit: own.useSpeculativeMetric ? 'count' as const : 'pct' as const, detail: own.detail }
       : { metric: skewTail!.metric, value: Math.round(skewTail!.ratio * 10) / 10, unit: 'ratio' as const,
         detail: `Task duration ratio (${skewTail!.metric}) is ${Math.round(skewTail!.ratio * 10) / 10}×` };
-    const advice = stragglerAdvice(stage, ctx, tail, reported.detail);
+    const advice = withNearTieData(stragglerAdvice(stage, ctx, tail, reported.detail), stage, ctx, tail);
     return {
       type: 'straggler', stageId: stage.id,
       impactBand: 'info', ...advice.evidence,

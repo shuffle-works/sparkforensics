@@ -145,6 +145,8 @@ export interface McpToolContext {
   thresholds?: ThresholdOverrides;
   generator?: ReportGenerator;
   defaultShsBaseUrl?: string;
+  /** The `fetch` for History Server requests, see `buildShsFetch`. */
+  shsFetch?: typeof fetch;
 }
 
 // Output shapes. Each lists the top-level keys a tool's successful call returns; nested payloads
@@ -214,7 +216,7 @@ const getReferenceDocOutput = { anchor: z.string(), title: z.string(), content: 
 
 /** The table of MCP tools: one entry per tool, each with its input and output schemas, its handler
  * and its CLI twin. `createMcpServer` registers exactly these. */
-export function mcpToolEntries({ thresholds, generator, defaultShsBaseUrl }: McpToolContext = {}): McpToolEntry[] {
+export function mcpToolEntries({ thresholds, generator, defaultShsBaseUrl, shsFetch }: McpToolContext = {}): McpToolEntry[] {
   const sourceSchema = buildSourceSchema(defaultShsBaseUrl);
   const runRefSchema = { source: sourceSchema.optional(), runId: z.string().optional() };
   const secondRunRefSchema = { sourceB: sourceSchema.optional(), runIdB: z.string().optional() };
@@ -225,7 +227,7 @@ export function mcpToolEntries({ thresholds, generator, defaultShsBaseUrl }: Mcp
       inputSchema: listRunsInputSchema,
       outputSchema: listRunsOutput,
       cli: { none: 'The CLI takes a log path or directory as its input and has no listing mode; list_runs finds the candidates to pass to the other tools.' },
-      handler: (params) => toolResult(listRuns({ ...params, shsBaseUrl: params.shsBaseUrl ?? (params.dir ? undefined : defaultShsBaseUrl) })),
+      handler: (params) => toolResult(listRuns({ ...params, shsBaseUrl: params.shsBaseUrl ?? (params.dir ? undefined : defaultShsBaseUrl) }, { fetchImpl: shsFetch })),
     }),
 
     tool({
@@ -255,7 +257,7 @@ export function mcpToolEntries({ thresholds, generator, defaultShsBaseUrl }: Mcp
       outputSchema: diagnoseRunOutput,
       cli: { twin: 'sparkforensics-analyze <log>' },
       handler: ({ source, runId, redact, include, confKeys, format, impactBand, type, stageId, view, minBand, maxFindings, configPatchPlatform, intent, cursor }) => diagnoseToolResult(
-        resolveOrCreateRun({ source, runId }, { thresholds }).then(({ runId: id }) => paginateDiagnose(
+        resolveOrCreateRun({ source, runId }, { thresholds, fetchImpl: shsFetch }).then(({ runId: id }) => paginateDiagnose(
           diagnoseRun(id, { redact, include, confKeys, markdown: format === 'md', impactBand, type, stageId, thresholds, generator, view: view ?? 'compact', minBand, maxFindings, configPatchPlatform, intent }),
           { cursor },
         )),
@@ -269,7 +271,7 @@ export function mcpToolEntries({ thresholds, generator, defaultShsBaseUrl }: Mcp
       outputSchema: getRunSummaryOutput,
       cli: { twin: 'sparkforensics-analyze <log>' },
       handler: ({ source, runId, redact }) => toolResult(
-        resolveOrCreateRun({ source, runId }, { thresholds }).then(({ runId: id }) => getRunSummary(id, { redact, thresholds })),
+        resolveOrCreateRun({ source, runId }, { thresholds, fetchImpl: shsFetch }).then(({ runId: id }) => getRunSummary(id, { redact, thresholds })),
       ),
     }),
 
@@ -302,7 +304,7 @@ export function mcpToolEntries({ thresholds, generator, defaultShsBaseUrl }: Mcp
       outputSchema: compareRunsOutput,
       cli: { twin: 'sparkforensics-analyze <log> --baseline <log>' },
       handler: ({ baselineRunId, candidateRunId, sourceA, sourceB, autoBaseline, redact, include, normalizePath, ignoreConf, noiseBand, executorRatio, unmatchedShare, taskCountChange, format }) => toolResultWithMarkdown(
-        compareRuns({ runId: baselineRunId, source: sourceA }, { runId: candidateRunId, source: sourceB }, { redact, markdown: format === 'md', thresholds, normalizePath, ignoreConf, noiseBand, caveatThresholds: { executorRatio, unmatchedShare, taskCountChange }, include, generator, autoBaseline }),
+        compareRuns({ runId: baselineRunId, source: sourceA }, { runId: candidateRunId, source: sourceB }, { redact, markdown: format === 'md', thresholds, normalizePath, ignoreConf, noiseBand, caveatThresholds: { executorRatio, unmatchedShare, taskCountChange }, include, generator, autoBaseline, fetchImpl: shsFetch }),
       ),
     }),
 
@@ -335,7 +337,7 @@ export function mcpToolEntries({ thresholds, generator, defaultShsBaseUrl }: Mcp
         { source, runId },
         { maxRuntimeMs, maxSpillGb, maxSkewRatio, maxFailedTaskRatePct, minEfficiencyPct, maxRegressionPct, regressionMetric, failOnIntroduced, regressionBudgets, stageRegressionBudgets, stageQualities },
         (runIdB || sourceB) ? { runId: runIdB, source: sourceB } : undefined,
-        { thresholds },
+        { thresholds, fetchImpl: shsFetch },
       )),
     }),
 
@@ -350,7 +352,7 @@ export function mcpToolEntries({ thresholds, generator, defaultShsBaseUrl }: Mcp
       outputSchema: getFindingEvidenceOutput,
       cli: { twin: 'sparkforensics-analyze <log>' },
       handler: ({ runId, source, appId, findingId, redact }) => toolResult(
-        resolveFindingEvidence({ runId, source, appId }, findingId, { redact, thresholds }),
+        resolveFindingEvidence({ runId, source, appId }, findingId, { redact, thresholds, fetchImpl: shsFetch }),
       ),
     }),
 
@@ -361,7 +363,7 @@ export function mcpToolEntries({ thresholds, generator, defaultShsBaseUrl }: Mcp
       outputSchema: getStageOutput,
       cli: { none: 'The CLI report lists per-stage rows in metrics.stages; it has no single-stage drill-down.' },
       handler: ({ source, runId, stageId, redact }) => toolResult(
-        resolveOrCreateRun({ source, runId }, { thresholds }).then(({ runId: id }) => getStage(id, stageId, { redact, thresholds })),
+        resolveOrCreateRun({ source, runId }, { thresholds, fetchImpl: shsFetch }).then(({ runId: id }) => getStage(id, stageId, { redact, thresholds })),
       ),
     }),
 
@@ -372,7 +374,7 @@ export function mcpToolEntries({ thresholds, generator, defaultShsBaseUrl }: Mcp
       outputSchema: getFailedTasksOutput,
       cli: { none: 'The CLI report carries failed-task evidence on its failures findings; it has no per-stage listing.' },
       handler: ({ source, runId, stageId, redact }) => toolResult(
-        resolveOrCreateRun({ source, runId }, { thresholds }).then(({ runId: id }) => getFailedTasks(id, stageId, { redact, thresholds })),
+        resolveOrCreateRun({ source, runId }, { thresholds, fetchImpl: shsFetch }).then(({ runId: id }) => getFailedTasks(id, stageId, { redact, thresholds })),
       ),
     }),
 
@@ -387,7 +389,7 @@ export function mcpToolEntries({ thresholds, generator, defaultShsBaseUrl }: Mcp
       outputSchema: getSqlPlanOutput,
       cli: { none: 'The CLI report summarizes plan findings; it does not print a plan.' },
       handler: ({ source, runId, executionId, redact, maxNodes }) => toolResult(
-        resolveOrCreateRun({ source, runId }, { thresholds }).then(({ runId: id }) => getSqlPlan(id, executionId, { redact, thresholds, maxNodes })),
+        resolveOrCreateRun({ source, runId }, { thresholds, fetchImpl: shsFetch }).then(({ runId: id }) => getSqlPlan(id, executionId, { redact, thresholds, maxNodes })),
       ),
     }),
 

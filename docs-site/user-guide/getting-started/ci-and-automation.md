@@ -159,7 +159,8 @@ A `code` entry has no `key`, `direction` or `suggested`, only a `surface` and a 
 "remediation": [{ "kind": "code", "surface": "code", "hint": "salt the key or repartition on a better key" }]
 ```
 
-Skew findings, and straggler findings whose cause is `data`, carry one when no property can fix them: the
+Skew findings, and straggler findings that carry the skew diagnosis (see
+[understanding findings](../understanding-findings.md)), carry one when no property can fix them: the
 stage's `evidence.origin` is `other`, or AQE skew-join handling is on and its
 `evidence.aqeSkew` case calls for a change to the job. The `hint` is the remedy
 the `recommendation` gives.
@@ -322,7 +323,9 @@ Server (`--shs-base-url`/`--app-id`/`--attempt-id`) instead of a local file.
 An application with several attempts needs an attempt id: without one the
 fetch fails before any download and the message lists the attempt ids.
 `--shs-base-url` defaults to the `SPARKFORENSICS_SHS_BASE_URL` environment
-variable when `--app-id` is given; the flag takes precedence. It also supports
+variable when `--app-id` is given; the flag takes precedence. A secured server
+takes `--shs-header <name:value>`, `--shs-header-env <VAR>`, `--shs-bearer-env <VAR>`,
+`--shs-basic-env <VAR>` and `--shs-ca-file <path>`, see [Secured servers](#secured-servers). It also supports
 comparing a candidate run against a baseline with regression gating
 (`--baseline`/`--max-regression-pct`/`--regression-metric`/
 `--fail-on-introduced`; the baseline is a local file or rolling-log
@@ -978,6 +981,48 @@ npx -p sparkforensics-cli sparkforensics-analyze candidate.zstd --baseline basel
   `--stage-regression-budget`, an unknown metric or quality, and a metric
   named twice are usage errors (exit `2`), and so are `inputBytes` and
   `outputBytes`: workload volume has no regression direction.
+
+### Secured servers
+
+A History Server behind a gateway, SSO or a private TLS chain takes these options:
+
+- `--shs-header <name:value>` sends a header with every request. Repeat the flag for several.
+- `--shs-header-env <VAR>` sends the header written `name:value` in environment variable `VAR`. Repeat the flag for several.
+- `--shs-bearer-env <VAR>` sends the token in `VAR` as `Authorization: Bearer <token>`.
+- `--shs-basic-env <VAR>` sends the `user:password` in `VAR` as `Authorization: Basic <base64>`.
+- `--shs-ca-file <path>` trusts the certificate authority in this PEM file, in addition to the system ones.
+
+A command-line value shows in the process list, so pass a secret through one of the `-env` options, not `--shs-header`.
+A missing or empty variable is a usage error that names the variable. No output, `--redact` report or
+error message includes a header value, token or password.
+Each option has a `--baseline-shs-*` twin for `--baseline-shs-base-url` that does not inherit the `--shs-*` values. `--auto-baseline` uses the `--shs-*` ones.
+Requests never follow a redirect. Node also reads `NODE_EXTRA_CA_CERTS` for the system trust store.
+On Node versions before 22.15, `--shs-ca-file` trusts only its file and Node's bundled roots and drops
+`NODE_EXTRA_CA_CERTS`, so put every CA the chain needs in the file.
+
+```bash
+SHS_TOKEN=... npx -p sparkforensics-cli sparkforensics-analyze --shs-base-url https://history.internal:18480 \
+  --app-id application_1234_0002 --shs-bearer-env SHS_TOKEN --shs-ca-file ./internal-ca.pem
+```
+
+#### Knox
+
+Behind Knox with LDAP, put `user:password` in a variable and pass `--shs-basic-env`. With a Knox JWT,
+put the token in a variable and pass `--shs-bearer-env`. A static cookie goes in a variable written
+`Cookie: name=value` and passed with `--shs-header-env`.
+
+#### Kerberos
+
+SparkForensics has no SPNEGO support. Get the `hadoop.auth` cookie with curl and pass it through an
+environment variable. The cookie expires after about 10 hours by default, so repeat the first step then.
+
+```bash
+kinit
+curl --negotiate -u : -c cookies.txt -o /dev/null https://history.internal:18480/
+export SHS_COOKIE="Cookie: hadoop.auth=$(awk '$6 == "hadoop.auth" { print $7 }' cookies.txt)"
+npx -p sparkforensics-cli sparkforensics-analyze --shs-base-url https://history.internal:18480 \
+  --app-id application_1234_0002 --shs-header-env SHS_COOKIE
+```
 
 ### Baseline from a History Server
 

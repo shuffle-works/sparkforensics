@@ -12,7 +12,7 @@ const srcBootstrap = join(pkgDir, '..', 'core', 'src', 'load-node-core.js');
 const bootstrapPath = existsSync(srcBootstrap) ? srcBootstrap : join(pkgDir, 'vendor-core', 'load-node-core.js');
 const { loadNodeCore } = await import(pathToFileURL(bootstrapPath).href);
 const { core, buildId: coreBuildId } = await loadNodeCore(pkgDir);
-const { loadThresholdOverrides, loadMcpServerFactory } = /** @type {typeof import('../../core/src/node.ts')} */ (core);
+const { loadThresholdOverrides, loadMcpServerFactory, shsFetchFromEnv } = /** @type {typeof import('../../core/src/node.ts')} */ (core);
 
 // The provenance stamp every report carries: this package's name and version, and the build id of
 // the core it loaded (vendor-core/'s stamp or core/src's hash). It is also the handshake version.
@@ -55,6 +55,13 @@ ${toolNames.join(', ')}.
   --shs-base-url <url> Default Spark History Server for a source or list_runs call that
                        gives no shsBaseUrl. Defaults to $SPARKFORENSICS_SHS_BASE_URL.
 
+Environment for a secured History Server (the MCP client never sees these values):
+  SPARKFORENSICS_SHS_BEARER_TOKEN  Sent as "Authorization: Bearer <token>".
+  SPARKFORENSICS_SHS_BASIC_AUTH    user:password, sent as "Authorization: Basic <base64>".
+  SPARKFORENSICS_SHS_HEADERS       Extra headers, one name:value per line.
+  SPARKFORENSICS_SHS_CA_FILE       PEM file with a certificate authority to trust.
+The token and headers go only to the default History Server, so they need --shs-base-url.
+
 See https://shuffle-works.github.io/sparkforensics/docs/user-guide/mcp-tools for every tool and its parameters.
 `;
 }
@@ -94,7 +101,15 @@ async function main() {
   }
   const { createMcpServer, StdioServerTransport } = await loadMcpServerFactory();
   const defaultShsBaseUrl = values['shs-base-url'] ?? process.env.SPARKFORENSICS_SHS_BASE_URL;
-  const server = createMcpServer({ thresholds, generator: generatorInfo(), defaultShsBaseUrl });
+  let shsFetch;
+  try {
+    shsFetch = shsFetchFromEnv(process.env, defaultShsBaseUrl);
+  } catch (e) {
+    process.stderr.write(`${/** @type {Error} */ (e).message}\n`);
+    process.exitCode = 2;
+    return;
+  }
+  const server = createMcpServer({ thresholds, generator: generatorInfo(), defaultShsBaseUrl, shsFetch });
   const transport = new StdioServerTransport();
   await server.connect(transport);
 }
