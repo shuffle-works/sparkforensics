@@ -8,6 +8,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pageForAnchor, isKnownDocAnchor } from '../packages/core/src/docs-config.ts';
+import { renderThresholdTable } from '../packages/core/src/threshold-table.ts';
 
 /** @typedef {{ anchor: string, title: string, brief?: string }} PageEntry */
 /** @typedef {PageEntry & { store: string, slug: string }} NavEntry */
@@ -50,6 +51,16 @@ export function rewriteCrossLinks(md, pageAnchor, isKnown, resolvePage) {
   });
 }
 
+// Each `<!-- detector:<type> -->` marker line becomes the thresholds table built from that
+// detector's definition; a detector without thresholds leaves nothing. An unknown type throws.
+/** @param {string} md */
+export function injectThresholdTables(md) {
+  return md.replace(/^<!-- detector:([A-Za-z]+) -->\n?/gm, (_, type) => {
+    const table = renderThresholdTable(type);
+    return table ? `${table}\n` : '';
+  });
+}
+
 // Reference pages are their own product inside this docs site, so they name
 // it in the tab title and carry their own meta description instead of the
 // site-wide SparkForensics defaults from config.ts. The hand-authored landing
@@ -86,6 +97,7 @@ export function renderPage(entry, md, isKnown, resolvePage) {
   let body = injectHeadingAnchor(md, entry.anchor);
   body = rewriteCrossLinks(body, entry.anchor, isKnown, resolvePage);
   body = rewriteDiagramPaths(body);
+  body = injectThresholdTables(body);
   return pageFrontmatter(entry) + body;
 }
 
