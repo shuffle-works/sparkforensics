@@ -9,6 +9,7 @@ import { naturalCompare, reassembleRollingEntries } from './rolling-log-reassemb
 import { listZipEntries, streamZipEntry, type ZipEntry, type ZipSource } from './zip-archive.ts';
 import type { ZstdDecoderFactory } from './parser-worker.ts';
 import type { ParserEmit, ParserMessage } from './parser-messages.ts';
+import { DEFAULT_DECODE_LIMITS, createOutputGuard, decodeFailureMessage, type DecodeLimits } from './decode-limits.ts';
 
 export { naturalCompare, reassembleRollingEntries };
 
@@ -73,12 +74,21 @@ function openCodecSink(
 // chunk so the last one can be pushed with `final` set (codecs reject a
 // trailing empty push less uniformly than a real last chunk), and buffers the
 // start of the entry until it has the 8 bytes sniffCodec needs.
-function createEntryDecoder(name: string, onChunk: (chunk: Uint8Array) => void, zstdDecoder?: ZstdDecoderFactory) {
+function createEntryDecoder(
+  name: string, onChunk: (chunk: Uint8Array) => void, zstdDecoder: ZstdDecoderFactory | undefined, limits: DecodeLimits,
+) {
   let head = new Uint8Array(0);
   let held: Uint8Array | null = null;
   let sink: CodecSink | null = null;
+  // Counts what the codec decodes: past the per-push limit one slice is a bomb, past the per-entry
+  // limit the entry is. An external zstd decoder has only the per-entry cap: the Node decoders
+  // deliver a frame's output after the pushes that carried it, and the browser decoder (worker or
+  // its in-thread fallback) caps each slice.
+  let guard = createOutputGuard({ outputPerPush: limits.outputPerPush, outputPerEntry: limits.outputPerEntry });
   const open = () => {
-    sink = openCodecSink(sniffCodec(head), name, onChunk, zstdDecoder);
+    const codec = sniffCodec(head);
+    if (codec === 'zstd' && zstdDecoder) guard = createOutputGuard({ outputPerPush: Infinity, outputPerEntry: limits.outputPerEntry });
+    sink = openCodecSink(codec, name, (chunk) => { guard.add(chunk.length); onChunk(chunk); }, zstdDecoder);
     held = head;
   };
   return {
@@ -91,6 +101,7 @@ function createEntryDecoder(name: string, onChunk: (chunk: Uint8Array) => void, 
         if (head.length >= 8) open();
         return;
       }
+      guard.beginPush();
       await sink.push(held!, false);
       held = chunk;
     },
@@ -99,6 +110,7 @@ function createEntryDecoder(name: string, onChunk: (chunk: Uint8Array) => void, 
         if (!head.length) return;
         open();
       }
+      guard.beginPush();
       await sink!.push(held!, true);
     },
     cancel(): void { sink?.cancel?.(); },
@@ -239,6 +251,7 @@ function selectLogEntries(entries: ZipEntry[]): ZipEntry[] {
 export interface ZipParseOpts {
   zstdDecoder?: ZstdDecoderFactory;
   chunkSize?: number;
+  limits?: Partial<DecodeLimits>;
   /** Reports an unusable archive. `detail` is null when the archive decoded
    * but held no application-start event. Called at most once, and nothing is
    * emitted after it. */
@@ -256,8 +269,9 @@ export async function parseZipArchive(
   source: ZipSource,
   state: ParserState,
   emit: EmitFn,
-  { zstdDecoder, chunkSize = 512 * 1024, onInvalid, progressEvery = 2000, reportPct = false }: ZipParseOpts,
+  { zstdDecoder, chunkSize = 512 * 1024, limits: limitOverrides, onInvalid, progressEvery = 2000, reportPct = false }: ZipParseOpts,
 ): Promise<void> {
+  const limits = { ...DEFAULT_DECODE_LIMITS, ...limitOverrides };
   let logEntries: ZipEntry[];
   let attempts: number;
   try {
@@ -279,7 +293,7 @@ export async function parseZipArchive(
 
   const totalBytes = logEntries.reduce((sum, e) => sum + e.compressedSize, 0);
   let bytesRead = 0;
-  const decoder = buildChunkDecoder();
+  const decoder = buildChunkDecoder(limits.lineChars);
   const joined: JoinedLine[] = [];
   let linesProcessed = 0;
   const feed = (bytes: Uint8Array) => {
@@ -295,16 +309,17 @@ export async function parseZipArchive(
   };
 
   for (const entry of logEntries) {
-    const entryDecoder = createEntryDecoder(entry.name, feed, zstdDecoder);
+    const entryDecoder = createEntryDecoder(entry.name, feed, zstdDecoder, limits);
     try {
       await streamZipEntry(source, entry, (chunk) => entryDecoder.push(chunk), {
         chunkSize,
+        limits,
         onRead: (bytes) => { bytesRead += bytes; },
       });
       await entryDecoder.end();
     } catch (e) {
       entryDecoder.cancel();
-      onInvalid(`Could not decompress "${entry.name}" in the zip archive: ${e instanceof Error ? e.message : String(e)}`);
+      onInvalid(decodeFailureMessage(`"${entry.name}" in the zip archive`, e));
       return;
     }
   }

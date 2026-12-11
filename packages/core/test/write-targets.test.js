@@ -24,6 +24,13 @@ const sqlOf = (...plans) => new Map(plans.map((planTree, i) => [i, { id: i, plan
 /** @param {PlanNode} plan */
 const writesOf = (plan) => extractWriteTargets(sqlOf(plan)).writes;
 
+describe('extractWriteTargets: names the log chooses', () => {
+  it.each(['__proto__', 'hasOwnProperty', 'constructor', 'toString', 'valueOf'])('treats "Execute %s" as an unknown command', (name) => {
+    const writes = writesOf(node(`Execute ${name}`, `${name} [a#1]`, { id: 'n1' }));
+    expect(writes.every((w) => !w.recognized)).toBe(true);
+  });
+});
+
 describe('extractWriteTargets', () => {
   /** @type {{ case: string, name: string, detail: string, kind: string | null, target: string | null }[]} */
   const cases = fixture('write-node-details.json');
