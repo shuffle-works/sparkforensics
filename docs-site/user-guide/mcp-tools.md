@@ -134,6 +134,24 @@ A call can then pass `{ appId }` alone, or `list_runs` with no arguments. A
 `shsBaseUrl` in the call takes precedence, and so does the flag over the
 variable. Without a default, `shsBaseUrl` is required.
 
+### Secured History Server {#secured-history-server}
+
+Set these environment variables for the server process. The MCP client and the model never see their values.
+
+| Variable | Use |
+|----------|-----|
+| `SPARKFORENSICS_SHS_BEARER_TOKEN` | Sent as `Authorization: Bearer <token>`. A Knox JWT goes here. |
+| `SPARKFORENSICS_SHS_BASIC_AUTH` | `user:password`, sent as `Authorization: Basic <base64>`. |
+| `SPARKFORENSICS_SHS_HEADERS` | Extra headers, one `name:value` per line, for example a Kerberos `Cookie: hadoop.auth=...`. |
+| `SPARKFORENSICS_SHS_CA_FILE` | PEM file with a certificate authority to trust, in addition to the system ones. |
+
+The credentials and headers go only to the default History Server, so they need `--shs-base-url` or
+`SPARKFORENSICS_SHS_BASE_URL`; the server refuses to start without one. A call that names another
+`shsBaseUrl` is sent without them. Requests never follow a redirect, and no result or error includes a
+header value, token or password. On Node versions before 22.15, `SPARKFORENSICS_SHS_CA_FILE` trusts only its file
+and Node's bundled roots and drops `NODE_EXTRA_CA_CERTS`, so put every CA the chain needs in the file.
+The CLI guide shows how to get a Kerberos cookie with curl, see [Secured servers](./getting-started/ci-and-automation.md#secured-servers).
+
 ### Tuning thresholds
 
 To tune detector thresholds, start the server with `--thresholds <file>`
