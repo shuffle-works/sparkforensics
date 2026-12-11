@@ -237,9 +237,10 @@ export function smallCoalescedShuffleFix(stage: DetectorStage, ctx: DetectorCtx)
   const floor = parseSparkBytes(effectiveConf(app, MIN_PARTITION_SIZE_KEY)) ?? MiB;
   const wanted = Math.max(ctx.impact.totalCores, 2 * tasks);
   const target = Math.max(floor, Math.ceil(total / wanted));
-  const suggested = target >= MiB ? Math.floor(target / MiB) * MiB : Math.max(1, Math.floor(target / 1024)) * 1024;
+  const rounded = target >= MiB ? Math.floor(target / MiB) * MiB : Math.max(1, Math.floor(target / 1024)) * 1024;
+  const suggested = Math.max(rounded, Math.ceil(floor / 1024) * 1024);
   if (suggested >= total / tasks) return { merged, spread: repartition, remediation: [codeFix(repartition)] };
-  const value = suggested >= MiB ? `${suggested / MiB}m` : `${suggested / 1024}k`;
+  const value = suggested % MiB === 0 ? `${suggested / MiB}m` : `${suggested / 1024}k`;
   return {
     merged,
     spread: `lower ${ADVISORY_PARTITION_SIZE_KEY} to ${value} (about ${Math.ceil(total / suggested)} tasks) or ${repartition}`,

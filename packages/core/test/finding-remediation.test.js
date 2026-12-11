@@ -1096,6 +1096,14 @@ describe('partition-count advice follows what sized the stage', () => {
       expect(present(present(f.impactEstimate).wallClock).high).toBeGreaterThan(0);
     });
 
+    it('never suggests an advisory size under a logged minimum partition size that is not a whole MiB', () => {
+      // 6 MiB in 2 tasks with a 1536k floor: AQE merges toward max(min(advisory, total), 1536k), so
+      // 1m would still merge to 1536k and miscount the tasks; 1536k gives 6 MiB / 1.5 MiB = 4 tasks.
+      const f = of('stageSlowness', { ...tiny2, shuffleReadBytes: 6 * MiB }, { ...cfg, 'spark.sql.adaptive.coalescePartitions.minPartitionSize': '1536k' });
+      expect(advisoryRemedy(f)).toMatchObject({ suggested: '1536k' });
+      expect(f.recommendation).toMatch(/to 1536k \(about 4 tasks\)/);
+    });
+
     it('suggests only a repartition when the minimum partition size leaves no smaller advisory size', () => {
       // 2 MiB in 2 tasks: each already reads the 1MB floor, so no advisory size adds tasks.
       const f = of('stageSlowness', { ...tiny2, shuffleReadBytes: 2 * MiB }, cfg);
