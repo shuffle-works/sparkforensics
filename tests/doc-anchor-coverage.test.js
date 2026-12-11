@@ -40,6 +40,7 @@ describe('computeDetectorStampDrift', () => {
   });
 
   it('counts the highest stamp when several pages stamp one detector', () => {
+    /** @type {{ anchor: string, detectors: Record<string, number> }[]} */
     const anchors = [
       { anchor: 'old', detectors: { skew: 1, gc: 2, spill: 1 } },
       { anchor: 'new', detectors: { skew: 3 } },
@@ -203,9 +204,9 @@ describe('doc-anchor-coverage.js CLI entry (exit-coded, run for real)', () => {
   });
 
   it('prints the same drift lines as GitHub warning annotations on GitHub Actions', () => {
-    const run = (githubActions) =>
+    const run = (/** @type {string} */ githubActions) =>
       spawnSync('node', [CLI_SCRIPT], { encoding: 'utf8', env: { ...process.env, GITHUB_ACTIONS: githubActions } }).stderr;
-    const messages = (stderr, prefix) =>
+    const messages = (/** @type {string} */ stderr, /** @type {string} */ prefix) =>
       stderr.split('\n').filter((line) => line.startsWith(prefix)).map((line) => line.slice(prefix.length));
 
     const plain = messages(run(''), 'doc-anchor coverage warning: ');

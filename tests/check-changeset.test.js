@@ -10,8 +10,8 @@ const CHANGESET = '.changeset/some-change.md';
 
 /** @type {string} */
 let repo;
-const git = (...args) => execFileSync('git', args, { cwd: repo, stdio: 'pipe' });
-const put = (rel, text) => {
+const git = (/** @type {string[]} */ ...args) => execFileSync('git', args, { cwd: repo, stdio: 'pipe' });
+const put = (/** @type {string} */ rel, /** @type {string} */ text) => {
   mkdirSync(dirname(join(repo, rel)), { recursive: true });
   writeFileSync(join(repo, rel), text);
 };
@@ -34,6 +34,7 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(join(repo, '..'), { recursive: true, force: true }));
 
+/** @param {Record<string, string>} files */
 function run(files) {
   for (const [rel, text] of Object.entries(files)) put(rel, text);
   git('add', '-A');

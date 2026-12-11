@@ -92,17 +92,31 @@ const SPARK_KEY = new RegExp(
   'g',
 );
 
-/** Every spark.* key named in the given detector sources. */
+/**
+ * Every spark.* key named in the given detector sources.
+ * @param {readonly string[]} sources
+ * @returns {string[]}
+ */
 export function collectSparkKeys(sources) {
   return [...new Set(sources.flatMap((text) => text.match(SPARK_KEY) ?? []))].sort();
 }
 
-/** Keys that appear nowhere in the reference text. */
+/**
+ * Keys that appear nowhere in the reference text.
+ * @param {readonly string[]} keys
+ * @param {string} referenceText
+ * @returns {string[]}
+ */
 export function findUnreferencedSparkKeys(keys, referenceText) {
   return keys.filter((key) => !new RegExp(`${KEY_START}${key.replaceAll('.', '\\.')}${KEY_END}`).test(referenceText));
 }
 
-/** Text of every file under `dir` whose name ends in one of `extensions`. */
+/**
+ * Text of every file under `dir` whose name ends in one of `extensions`.
+ * @param {string} dir
+ * @param {readonly string[]} extensions
+ * @returns {string[]}
+ */
 function readTree(dir, extensions) {
   return readdirSync(dir, { withFileTypes: true, recursive: true })
     .filter((e) => e.isFile() && extensions.some((x) => e.name.endsWith(x)))
@@ -113,7 +127,12 @@ export function isDirectExecution(scriptPath = process.argv[1], moduleUrl = impo
   return Boolean(scriptPath) && resolve(scriptPath) === fileURLToPath(moduleUrl);
 }
 
-// Prints the stamp and spark.* key warnings; returns how many there were.
+/**
+ * Prints the stamp and spark.* key warnings; returns how many there were.
+ * @param {string} root
+ * @param {readonly { anchor: string, detectors?: Record<string, number> }[]} anchors
+ * @returns {number}
+ */
 function reportStampDrift(root, anchors) {
   const pin = JSON.parse(readFileSync(join(root, 'packages/core/src/docs-content/upstream.json'), 'utf8')).commit;
   const reference = `reference ${pin.slice(0, 7)}`;
