@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { Readable } from 'node:stream';
-import { rootCertificates } from 'node:tls';
+import * as tls from 'node:tls';
 import { normalizeBaseUrl } from './shs-request.js';
 
 export interface ShsAuthOptions {
@@ -32,7 +32,8 @@ function parseHeader(spec: string): [string, string] {
 
 /** The token held by the environment variable `name`. Throws when it is unset or empty. */
 export function readBearerEnv(name: string, env: NodeJS.ProcessEnv = process.env): string {
-  const token = ENV_NAME_RE.test(name) ? env[name]?.trim() : undefined;
+  if (!ENV_NAME_RE.test(name)) throw new Error('The bearer token option takes an environment variable name, which this is not.');
+  const token = env[name]?.trim();
   if (!token) throw new Error(`Environment variable ${name} is not set or is empty.`);
   return token;
 }
@@ -46,6 +47,13 @@ function readCaFile(path: string): string {
   }
   if (!pem.includes('-----BEGIN CERTIFICATE-----')) throw new Error(`The CA file ${path} holds no PEM certificate.`);
   return pem;
+}
+
+// An explicit `ca` replaces Node's default trust store, so start from that store (bundled roots plus
+// NODE_EXTRA_CA_CERTS and, with --use-system-ca, the OS store) where this Node can list it.
+function defaultCaCertificates(): readonly string[] {
+  const withDefaults = tls as typeof tls & { getCACertificates?: (type: 'default') => string[] };
+  return withDefaults.getCACertificates?.('default') ?? tls.rootCertificates;
 }
 
 function urlOf(input: Parameters<typeof fetch>[0]): URL {
@@ -91,7 +99,7 @@ export function buildShsFetch({ headers = [], bearerToken, caFile, credentialOri
   const credentials = new Headers(headers.map(parseHeader));
   if (bearerToken) credentials.set('authorization', `Bearer ${bearerToken}`);
   const hasCredentials = [...credentials].length > 0;
-  const ca = caFile ? [...rootCertificates, readCaFile(caFile)] : undefined;
+  const ca = caFile ? [...defaultCaCertificates(), readCaFile(caFile)] : undefined;
   if (!hasCredentials && !ca) return undefined;
 
   const base: typeof fetch = ca ? fetchWithCa(ca) : fetch;

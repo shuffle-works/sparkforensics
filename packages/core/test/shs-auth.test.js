@@ -111,6 +111,18 @@ describe('readBearerEnv', () => {
     expect(() => readBearerEnv('SHS_TOKEN', {})).toThrow('Environment variable SHS_TOKEN is not set or is empty.');
     expect(() => readBearerEnv('SHS_TOKEN', { SHS_TOKEN: '  ' })).toThrow(/not set or is empty/);
   });
+
+  it('does not quote a value that is not a variable name, since it may be the token itself', () => {
+    const token = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl';
+    let message = '';
+    try {
+      readBearerEnv(token, { [token]: 'x' });
+    } catch (e) {
+      message = /** @type {Error} */ (e).message;
+    }
+    expect(message).toMatch(/environment variable name/);
+    expect(message).not.toContain(token);
+  });
 });
 
 describe('shsFetchFromEnv', () => {

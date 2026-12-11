@@ -75,6 +75,23 @@ describe('--shs-header, --shs-bearer-env and --shs-ca-file', () => {
     expect(stderr).toContain('Environment variable SHS_TEST_UNSET_VARIABLE is not set or is empty.');
   });
 
+  it('rejects a token passed in place of the variable name without printing it', async () => {
+    const { status, stdout, stderr } = await run([...base(), '--shs-bearer-env', TOKEN]);
+    expect(status).toBe(2);
+    expect(stderr).toMatch(/environment variable name/);
+    expect(stdout + stderr).not.toContain(TOKEN);
+  });
+
+  it('rejects a token passed in place of the baseline variable name without printing it', async () => {
+    const { status, stdout, stderr } = await run([
+      ...base(), '--shs-ca-file', shs.caFile, '--shs-bearer-env', 'SHS_TEST_TOKEN',
+      '--baseline-shs-base-url', shs.baseUrl, '--baseline-app-id', APP_ID,
+      '--baseline-shs-ca-file', shs.caFile, '--baseline-shs-bearer-env', TOKEN,
+    ]);
+    expect(status).toBe(2);
+    expect(stdout + stderr).not.toContain(TOKEN);
+  });
+
   it('rejects a malformed header without quoting it', async () => {
     const { status, stderr } = await run([...base(), '--shs-header', 'secret-without-colon']);
     expect(status).toBe(2);
@@ -95,6 +112,15 @@ describe('--shs-header, --shs-bearer-env and --shs-ca-file', () => {
       '--baseline-shs-ca-file', shs.caFile, '--baseline-shs-bearer-env', 'SHS_TEST_TOKEN',
     ]);
     expect(status).toBe(0);
+    expect(stdout + stderr).not.toContain(TOKEN);
+  });
+
+  it('does not give the --shs-* credentials to the baseline server', async () => {
+    const { status, stdout, stderr } = await run([
+      ...base(), '--shs-ca-file', shs.caFile, '--shs-bearer-env', 'SHS_TEST_TOKEN',
+      '--baseline-shs-base-url', shs.baseUrl, '--baseline-app-id', APP_ID,
+    ]);
+    expect(status).toBe(5);
     expect(stdout + stderr).not.toContain(TOKEN);
   });
 });
