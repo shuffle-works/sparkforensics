@@ -1,5 +1,21 @@
 # sparkforensics-cli
 
+## 0.15.0
+
+### Minor Changes
+
+- af4e378: A `partitionSizing` skew finding carries `evidence.medianBytes` and `evidence.skewRatio`, and its evidence panel shows the largest partition, the median and the ratio. **Try a sample run** loads a 5-executor, 23-minute run that scores 1.3 core-h of idle capacity (70% of the run), with spill, shuffle, partition and straggler findings.
+- e96d661: The CLI reads a secured Spark History Server with `--shs-header`, `--shs-header-env`, `--shs-bearer-env`, `--shs-basic-env` and `--shs-ca-file` (and `--baseline-shs-*` twins), so no secret has to be on the command line. The MCP server reads `SPARKFORENSICS_SHS_BEARER_TOKEN`, `SPARKFORENSICS_SHS_BASIC_AUTH`, `SPARKFORENSICS_SHS_HEADERS` and `SPARKFORENSICS_SHS_CA_FILE`.
+
+### Patch Changes
+
+- 4bb8800: A slow tail whose leading cause is GC, fetch wait or one host keeps that cause, and also gets the skew diagnosis and fix when data volume is within 5 points of it, or above it, and the slow tasks read at least twice the median task's data.
+- dbfdc3e: A `nestedLoopJoin` recommendation reads "<measurement>: <fix>" in every wording, so the dashboard shows the row counts as the measurement and the join-key advice as the fix.
+- 5f700cd: A damaged or hostile event log fails with a clear error ("output too large", "line too long", or a corrupt LZ4 or Snappy block) instead of exhausting memory or parsing as zeros. A SQL plan keeps its graph when an adaptive update follows the end of its execution, and a task end without a launch or finish time counts as a skipped line.
+- d0c9dc7: Slow-stage and shuffle findings on an AQE-coalesced shuffle smaller than one advisory partition no longer call it a partition-count problem. They say AQE merged the small shuffle into few tasks, so the time goes to per-row compute, and offer a repartition or a lower advisory size.
+- 6975104: Tuning reference refreshed to spark-tuning-reference@1711446 (https://github.com/shuffle-works/spark-tuning-reference/compare/c0b0f947f37cf97d7385cb3c8186e382dbeb8726...17114461034d38ebb7ba020f271c3cadd899f06b).
+- d805cbf: Tuning reference refreshed to spark-tuning-reference@c0b0f94 (https://github.com/shuffle-works/spark-tuning-reference/compare/8d2ffd84739f5d935077037cdf5217088821e757...c0b0f947f37cf97d7385cb3c8186e382dbeb8726).
+
 ## 0.14.0
 
 ### Minor Changes
