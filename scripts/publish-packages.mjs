@@ -31,7 +31,7 @@ function publishedVersion(name) {
 
 // changesets/action@v2 sets CHANGESETS_OUTPUT to an NDJSON file path and, after
 // this script exits, reads one `git-tag` record per published package from it
-// to push tags, create GitHub Releases and fill its `publishedPackages` output.
+// to push tags, create GitHub Releases and fill its `published-packages` output.
 // Same record shape the Changesets CLI writes (packages/cli/src/utils/output.ts
 // in changesets/changesets). Unset outside the action: then write nothing.
 /**

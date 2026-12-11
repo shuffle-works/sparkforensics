@@ -6,12 +6,12 @@
     "url": "https://github.com/shuffle-works/sparkforensics",
     "source": "github"
   },
-  "version": "0.1.0",
+  "version": "0.14.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "sparkforensics-mcp",
-      "version": "0.1.0",
+      "version": "0.14.0",
       "transport": { "type": "stdio" }
     }
   ]
