@@ -129,7 +129,7 @@ path:
 - Chrome and Edge (Chromium) are supported. Firefox and Safari are best
   effort and untested.
 - Event logging must be on (`spark.eventLog.enabled=true`).
-- Fetching from a Spark History Server needs [local-server mode](#deploy-modes-and-server-configuration).
+- In the dashboard, fetching from a Spark History Server needs [local-server mode](#deploy-modes-and-server-configuration).
 - RDD cache figures need `spark.eventLog.logBlockUpdates.enabled=true`.
 - The dashboard needs only the event log and a browser tab. The CLI and MCP
   server need Node 18+ and nothing on the cluster.
@@ -139,8 +139,8 @@ path:
 Beyond the plain budget check in [Get started](#get-started), the same
 `sparkforensics-analyze` CLI covers a few other jobs.
 
-Write a self-contained HTML dashboard for the run instead of a JSON/Markdown
-report, viewable offline over `file://` with no server:
+Write a self-contained HTML dashboard for the run in addition to the
+JSON/Markdown report, viewable offline over `file://` with no server:
 
 ```bash
 npx -p sparkforensics-cli sparkforensics-analyze path/to/eventlog --export-html path/to/output-dir
