@@ -140,15 +140,17 @@ Set these environment variables for the server process. The MCP client and the m
 
 | Variable | Use |
 |----------|-----|
-| `SPARKFORENSICS_SHS_BEARER_TOKEN` | Sent as `Authorization: Bearer <token>`. |
-| `SPARKFORENSICS_SHS_HEADERS` | Extra headers, one `name:value` per line. |
+| `SPARKFORENSICS_SHS_BEARER_TOKEN` | Sent as `Authorization: Bearer <token>`. A Knox JWT goes here. |
+| `SPARKFORENSICS_SHS_BASIC_AUTH` | `user:password`, sent as `Authorization: Basic <base64>`. |
+| `SPARKFORENSICS_SHS_HEADERS` | Extra headers, one `name:value` per line, for example a Kerberos `Cookie: hadoop.auth=...`. |
 | `SPARKFORENSICS_SHS_CA_FILE` | PEM file with a certificate authority to trust, in addition to the system ones. |
 
-The token and headers go only to the default History Server, so they need `--shs-base-url` or
+The credentials and headers go only to the default History Server, so they need `--shs-base-url` or
 `SPARKFORENSICS_SHS_BASE_URL`; the server refuses to start without one. A call that names another
 `shsBaseUrl` is sent without them. Requests never follow a redirect, and no result or error includes a
-header value or token. On Node versions before 22.15, `SPARKFORENSICS_SHS_CA_FILE` trusts only its file
+header value, token or password. On Node versions before 22.15, `SPARKFORENSICS_SHS_CA_FILE` trusts only its file
 and Node's bundled roots and drops `NODE_EXTRA_CA_CERTS`, so put every CA the chain needs in the file.
+The CLI guide shows how to get a Kerberos cookie with curl, see [Secured servers](./getting-started/ci-and-automation.md#secured-servers).
 
 ### Tuning thresholds
 

@@ -57,6 +57,7 @@ ${toolNames.join(', ')}.
 
 Environment for a secured History Server (the MCP client never sees these values):
   SPARKFORENSICS_SHS_BEARER_TOKEN  Sent as "Authorization: Bearer <token>".
+  SPARKFORENSICS_SHS_BASIC_AUTH    user:password, sent as "Authorization: Basic <base64>".
   SPARKFORENSICS_SHS_HEADERS       Extra headers, one name:value per line.
   SPARKFORENSICS_SHS_CA_FILE       PEM file with a certificate authority to trust.
 The token and headers go only to the default History Server, so they need --shs-base-url.

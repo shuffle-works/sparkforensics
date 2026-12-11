@@ -2,7 +2,7 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest';
 import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildShsFetch, readBearerEnv, shsFetchFromEnv } from '../src/shs-auth.ts';
+import { buildShsFetch, readEnvValue, shsFetchFromEnv } from '../src/shs-auth.ts';
 import { resolveFromShs } from '../src/shs-load.ts';
 import { listRunsShs } from '../src/list-runs.ts';
 import { startSecuredShs } from '../../../tests/helpers/secured-shs.js';
@@ -85,6 +85,30 @@ describe('buildShsFetch', () => {
     expect(calls[0].redirect).toBe('error');
   });
 
+  it('sends basic credentials as an Authorization header, and a bearer token wins', async () => {
+    /** @type {RequestInit[]} */
+    const calls = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = /** @type {typeof fetch} */ (async (_url, init) => { calls.push(init ?? {}); return new Response('{}'); });
+    try {
+      await /** @type {typeof fetch} */ (buildShsFetch({ basicCredentials: 'alice:pw:with:colons' }))('http://shs.example.test/api');
+      await /** @type {typeof fetch} */ (buildShsFetch({ basicCredentials: 'alice:pw', bearerToken: 't' }))('http://shs.example.test/api');
+    } finally {
+      globalThis.fetch = original;
+    }
+    expect(new Headers(calls[0].headers).get('authorization')).toBe(`Basic ${Buffer.from('alice:pw:with:colons').toString('base64')}`);
+    expect(new Headers(calls[1].headers).get('authorization')).toBe('Bearer t');
+  });
+
+  it('rejects malformed basic credentials without quoting them', () => {
+    for (const bad of ['nocolon-secret-value', ':password-only', 'user:pw\nbreak']) {
+      const error = (() => { try { buildShsFetch({ basicCredentials: bad }); } catch (e) { return /** @type {Error} */ (e); } })();
+      expect(error?.message).toMatch(/user:password/);
+      expect(error?.message).not.toContain('secret-value');
+      expect(error?.message).not.toContain('password-only');
+    }
+  });
+
   it('rejects a malformed header without quoting it', () => {
     for (const bad of ['no-colon-secret-value', ':value', 'bad name: v', 'X-A: line\nbreak']) {
       const error = (() => { try { buildShsFetch({ headers: [bad] }); } catch (e) { return /** @type {Error} */ (e); } })();
@@ -105,18 +129,18 @@ describe('buildShsFetch', () => {
   });
 });
 
-describe('readBearerEnv', () => {
+describe('readEnvValue', () => {
   it('reads the named variable and names it, never its value, when it is missing', () => {
-    expect(readBearerEnv('SHS_TOKEN', { SHS_TOKEN: ' abc ' })).toBe('abc');
-    expect(() => readBearerEnv('SHS_TOKEN', {})).toThrow('Environment variable SHS_TOKEN is not set or is empty.');
-    expect(() => readBearerEnv('SHS_TOKEN', { SHS_TOKEN: '  ' })).toThrow(/not set or is empty/);
+    expect(readEnvValue('SHS_TOKEN', { SHS_TOKEN: ' abc ' })).toBe('abc');
+    expect(() => readEnvValue('SHS_TOKEN', {})).toThrow('Environment variable SHS_TOKEN is not set or is empty.');
+    expect(() => readEnvValue('SHS_TOKEN', { SHS_TOKEN: '  ' })).toThrow(/not set or is empty/);
   });
 
   it('does not quote a value that is not a variable name, since it may be the token itself', () => {
     const token = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl';
     let message = '';
     try {
-      readBearerEnv(token, { [token]: 'x' });
+      readEnvValue(token, { [token]: 'x' });
     } catch (e) {
       message = /** @type {Error} */ (e).message;
     }
@@ -133,6 +157,7 @@ describe('shsFetchFromEnv', () => {
   it('needs a default History Server for a token or header, so another server cannot collect it', () => {
     expect(() => shsFetchFromEnv({ SPARKFORENSICS_SHS_BEARER_TOKEN: 'abc' }, undefined)).toThrow(/--shs-base-url/);
     expect(() => shsFetchFromEnv({ SPARKFORENSICS_SHS_HEADERS: 'X-K: v' }, 'not a url')).toThrow(/--shs-base-url/);
+    expect(() => shsFetchFromEnv({ SPARKFORENSICS_SHS_BASIC_AUTH: 'alice:pw' }, undefined)).toThrow(/SPARKFORENSICS_SHS_BASIC_AUTH/);
     expect(shsFetchFromEnv({ SPARKFORENSICS_SHS_BEARER_TOKEN: 'abc' }, 'https://shs.example.test:18080')).toBeTypeOf('function');
   });
 

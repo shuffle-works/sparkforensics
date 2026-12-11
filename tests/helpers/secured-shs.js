@@ -7,11 +7,14 @@ import { strToU8, zipSync } from '@sparkforensics/core/export';
 
 /**
  * A History Server double behind HTTPS with a certificate from a CA generated here, answering only
- * requests that carry `Authorization: Bearer <token>`. Serves the application list and one event
+ * requests that carry `Authorization: Bearer <token>`, or that `authorize` accepts. Serves the application list and one event
  * log. Needs the openssl binary.
- * @param {{ token: string, appId: string, ndjson: string }} options
+ * @param {{
+ *   token?: string, appId: string, ndjson: string,
+ *   authorize?: (headers: import('node:http').IncomingHttpHeaders) => boolean,
+ * }} options
  */
-export async function startSecuredShs({ token, appId, ndjson }) {
+export async function startSecuredShs({ token, appId, ndjson, authorize = (headers) => headers.authorization === `Bearer ${token}` }) {
   const dir = mkdtempSync(join(tmpdir(), 'secured-shs-'));
   const openssl = (/** @type {string[]} */ ...args) => execFileSync('openssl', args, { cwd: dir, stdio: 'pipe' });
   openssl('req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=Test CA', '-keyout', 'ca.key', '-out', 'ca.pem');
@@ -23,7 +26,7 @@ export async function startSecuredShs({ token, appId, ndjson }) {
   const authorizations = [];
   const server = createServer({ key: readFileSync(join(dir, 'server.key')), cert: readFileSync(join(dir, 'server.pem')) }, (req, res) => {
     authorizations.push(String(req.headers.authorization));
-    if (req.headers.authorization !== `Bearer ${token}`) {
+    if (!authorize(req.headers)) {
       res.writeHead(401).end('unauthorized');
     } else if (req.url === '/api/v1/applications') {
       res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify([

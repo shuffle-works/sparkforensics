@@ -16,7 +16,7 @@ export {
 export { loadThresholdOverrides } from './cli/threshold-config.ts';
 export { findShsBaseline, redactBaselineSelection, type BaselineSelection } from './baseline-lookup.ts';
 export { resolveFromShs, isShsAttemptsError } from './shs-load.ts';
-export { buildShsFetch, readBearerEnv, shsFetchFromEnv } from './shs-auth.ts';
+export { buildShsFetch, readEnvValue, shsFetchFromEnv } from './shs-auth.ts';
 export { validateShsRequest } from './shs-request.js';
 export { analyzeRun } from './analyzed-run.ts';
 export { buildEvidenceReport, toFindingsFilter } from './evidence-report.ts';

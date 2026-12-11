@@ -36,7 +36,7 @@ The baseline has the same three flags (`--baseline-shs-base-url`, `--baseline-ap
 `--baseline-attempt-id`), validated with the same `validateShsRequest`, mutually exclusive
 with `--baseline <path>`, and resolved with `resolveFromShs` too; a failed baseline fetch exits `5`.
 Every History Server request in the CLI and MCP server goes through one `fetch` built by `buildShsFetch`
-(`packages/core/src/shs-auth.ts`) from `--shs-header`, `--shs-bearer-env` and `--shs-ca-file` (the baseline has
+(`packages/core/src/shs-auth.ts`) from `--shs-header`, `--shs-header-env`, `--shs-bearer-env`, `--shs-basic-env` and `--shs-ca-file` (the baseline has
 `--baseline-shs-*` twins), or in the MCP server from `SPARKFORENSICS_SHS_*` through `shsFetchFromEnv`, which
 limits credentials to the default server's origin. A CA routes the request through `node:https`; redirects are never followed.
 A History Server run and a local log load concurrently (CPU-bound local pairs use `collectRunPair`).

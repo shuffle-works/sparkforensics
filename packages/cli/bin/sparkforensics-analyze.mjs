@@ -30,7 +30,7 @@ const {
   parseRegressionBudgetFlag, loadBudgetsFile, combineRegressionBudgets, parseStageRegressionBudgetFlag, parseStageQualities,
   parseNonNegativeNumber, parseStageId, parseImpactBands, parseFindingTypes, parseFailOnIntroduced, parseConfigPatchPlatform, parseIntent,
   tunedDetectors, runOutputBlocks, buildEffectiveConf, CLI_SUBCOMMANDS, subcommandUsageLines,
-  CLI_ENVELOPE_SCHEMA_VERSION, cliEnvelope, cliRunReport, buildShsFetch, readBearerEnv,
+  CLI_ENVELOPE_SCHEMA_VERSION, cliEnvelope, cliRunReport, buildShsFetch, readEnvValue,
 } = /** @type {typeof import('../../core/src/node.ts')} */ (core);
 
 /** @typedef {import('../../core/src/analyzed-run.ts').AnalyzedRun} AnalyzedRun */
@@ -85,9 +85,13 @@ Options:
                                     With --app-id, defaults to $SPARKFORENSICS_SHS_BASE_URL.
   --shs-header <name:value>         Send this header with every request to --shs-base-url. Repeat the
                                     flag for several headers. A command-line value shows in the
-                                    process list: pass a secret with --shs-bearer-env instead.
+                                    process list: pass a secret with --shs-header-env instead.
+  --shs-header-env <VAR>            Send the header written name:value in environment variable VAR
+                                    (for example a Cookie). Repeat the flag for several headers.
   --shs-bearer-env <VAR>            Send the token in environment variable VAR as
                                     "Authorization: Bearer <token>" to --shs-base-url.
+  --shs-basic-env <VAR>             Send the user:password in environment variable VAR as
+                                    "Authorization: Basic <base64>" to --shs-base-url.
   --shs-ca-file <path>              PEM file with a certificate authority to trust, in addition to the
                                     system ones, for --shs-base-url. Before Node 22.15 it replaces
                                     NODE_EXTRA_CA_CERTS: put every needed CA in the file.
@@ -102,8 +106,9 @@ Options:
   --baseline-shs-base-url <url>     Fetch the baseline from a Spark History Server instead of a
                                     local path. It can be a different server than --shs-base-url.
                                     With --baseline-app-id, defaults to $SPARKFORENSICS_SHS_BASE_URL.
-  --baseline-shs-header <name:value>, --baseline-shs-bearer-env <VAR>, --baseline-shs-ca-file <path>
-                                    The same three options for --baseline-shs-base-url. They do not
+  --baseline-shs-header <name:value>, --baseline-shs-header-env <VAR>, --baseline-shs-bearer-env <VAR>,
+  --baseline-shs-basic-env <VAR>, --baseline-shs-ca-file <path>
+                                    The same options for --baseline-shs-base-url. They do not
                                     inherit the --shs-* values. --auto-baseline reuses the --shs-* ones.
   --baseline-app-id <id>            Baseline application ID. Required with --baseline-shs-base-url.
   --baseline-attempt-id <id>        Optional baseline attempt ID, used with --baseline-shs-base-url.
@@ -255,10 +260,14 @@ function parseCliArgs(argv) {
       'min-efficiency': { type: 'string' },
       'shs-base-url': { type: 'string' },
       'shs-header': { type: 'string', multiple: true },
+      'shs-header-env': { type: 'string', multiple: true },
       'shs-bearer-env': { type: 'string' },
+      'shs-basic-env': { type: 'string' },
       'shs-ca-file': { type: 'string' },
       'baseline-shs-header': { type: 'string', multiple: true },
+      'baseline-shs-header-env': { type: 'string', multiple: true },
       'baseline-shs-bearer-env': { type: 'string' },
+      'baseline-shs-basic-env': { type: 'string' },
       'baseline-shs-ca-file': { type: 'string' },
       'app-id': { type: 'string', multiple: true },
       'attempt-id': { type: 'string' },
@@ -385,8 +394,8 @@ const EXIT_SEVERITY = Object.fromEntries([0, 3, 1, 4, 5, 6].map((code, rank) => 
 /** @template T @param {Promise<T>} promise @param {number} exitCode @returns {Promise<T>} */
 const unreadable = (promise, exitCode) => promise.catch((/** @type {CaughtError} */ e) => { e.exitCode = exitCode; throw e; });
 
-// The fetch options for one History Server, from its --<prefix>-header, --<prefix>-bearer-env and
-// --<prefix>-ca-file flags. Throws a usage message that never quotes a header value or token.
+// The fetch options for one History Server, from its --<prefix>-header, -header-env, -bearer-env,
+// -basic-env and -ca-file flags. Throws a usage message that never quotes a header value or secret.
 /**
  * @param {CliValues} values @param {'shs' | 'baseline-shs'} prefix @param {boolean} serverGiven
  * @param {typeof fetch | undefined} injectedFetch
@@ -394,17 +403,24 @@ const unreadable = (promise, exitCode) => promise.catch((/** @type {CaughtError}
  */
 function shsFetchOptions(values, prefix, serverGiven, injectedFetch) {
   const headers = values[`${prefix}-header`];
+  const headerEnvs = values[`${prefix}-header-env`];
   const bearerEnv = values[`${prefix}-bearer-env`];
+  const basicEnv = values[`${prefix}-basic-env`];
   const caFile = values[`${prefix}-ca-file`];
   if (!serverGiven) {
-    if (headers !== undefined || bearerEnv !== undefined || caFile !== undefined) {
-      throw new Error(`--${prefix}-header, --${prefix}-bearer-env and --${prefix}-ca-file require --${prefix === 'shs' ? '' : 'baseline-'}shs-base-url.`);
+    if ([headers, headerEnvs, bearerEnv, basicEnv, caFile].some((flag) => flag !== undefined)) {
+      throw new Error(`The --${prefix}-header, -header-env, -bearer-env, -basic-env and -ca-file options require --${prefix === 'shs' ? '' : 'baseline-'}shs-base-url.`);
     }
     return injectedFetch ? { fetchImpl: injectedFetch } : {};
   }
   let built;
   try {
-    built = buildShsFetch({ headers, bearerToken: bearerEnv === undefined ? undefined : readBearerEnv(bearerEnv), caFile });
+    built = buildShsFetch({
+      headers: [...(headers ?? []), ...(headerEnvs ?? []).map((name) => readEnvValue(name))],
+      bearerToken: bearerEnv === undefined ? undefined : readEnvValue(bearerEnv),
+      basicCredentials: basicEnv === undefined ? undefined : readEnvValue(basicEnv),
+      caFile,
+    });
   } catch (e) {
     throw new Error(`--${prefix}-*: ${asCaught(e).message}`, { cause: e });
   }

@@ -8,8 +8,10 @@ import { normalizeBaseUrl } from './shs-request.js';
 export interface ShsAuthOptions {
   /** Extra request headers, each written `name:value`. */
   headers?: readonly string[];
-  /** Sent as `Authorization: Bearer <token>`. */
+  /** Sent as `Authorization: Bearer <token>`. Wins over `basicCredentials`. */
   bearerToken?: string;
+  /** `user:password`, sent as `Authorization: Basic <base64>`. */
+  basicCredentials?: string;
   /**
    * PEM file with a certificate authority to trust, in addition to the system ones. Before Node 22.15
    * only the bundled roots and this file are trusted, without NODE_EXTRA_CA_CERTS.
@@ -33,12 +35,18 @@ function parseHeader(spec: string): [string, string] {
   return [name, value];
 }
 
-/** The token held by the environment variable `name`. Throws when it is unset or empty. */
-export function readBearerEnv(name: string, env: NodeJS.ProcessEnv = process.env): string {
-  if (!ENV_NAME_RE.test(name)) throw new Error('The bearer token option takes an environment variable name, which this is not.');
-  const token = env[name]?.trim();
-  if (!token) throw new Error(`Environment variable ${name} is not set or is empty.`);
-  return token;
+/** The value held by the environment variable `name`. Throws when it is unset or empty, naming the variable but never a value. */
+export function readEnvValue(name: string, env: NodeJS.ProcessEnv = process.env): string {
+  if (!ENV_NAME_RE.test(name)) throw new Error('An --*-env option takes an environment variable name, which this is not.');
+  const value = env[name]?.trim();
+  if (!value) throw new Error(`Environment variable ${name} is not set or is empty.`);
+  return value;
+}
+
+function basicAuthorization(credentials: string): string {
+  const colon = credentials.indexOf(':');
+  if (colon < 1 || /[\r\n\0]/.test(credentials)) throw new Error('History Server basic credentials must be written user:password.');
+  return `Basic ${Buffer.from(credentials).toString('base64')}`;
 }
 
 function readCaFile(path: string): string {
@@ -100,8 +108,9 @@ function fetchWithCa(ca: string[]): typeof fetch {
  * never followed, so a credential cannot leave for another host. Throws an Error that names the
  * problem without quoting a header or token.
  */
-export function buildShsFetch({ headers = [], bearerToken, caFile, credentialOrigin }: ShsAuthOptions): typeof fetch | undefined {
+export function buildShsFetch({ headers = [], bearerToken, basicCredentials, caFile, credentialOrigin }: ShsAuthOptions): typeof fetch | undefined {
   const credentials = new Headers(headers.map(parseHeader));
+  if (basicCredentials) credentials.set('authorization', basicAuthorization(basicCredentials));
   if (bearerToken) credentials.set('authorization', `Bearer ${bearerToken}`);
   const hasCredentials = [...credentials].length > 0;
   const ca = caFile ? [...defaultCaCertificates(), readCaFile(caFile)] : undefined;
@@ -118,20 +127,21 @@ export function buildShsFetch({ headers = [], bearerToken, caFile, credentialOri
 
 /**
  * The MCP server's `fetch`, from SPARKFORENSICS_SHS_HEADERS (one `name:value` per line),
- * SPARKFORENSICS_SHS_BEARER_TOKEN and SPARKFORENSICS_SHS_CA_FILE. Headers and the token go only to
- * the default History Server, so a tool call that names another server cannot collect them.
+ * SPARKFORENSICS_SHS_BEARER_TOKEN, SPARKFORENSICS_SHS_BASIC_AUTH (`user:password`) and
+ * SPARKFORENSICS_SHS_CA_FILE. Headers and credentials go only to the default History Server, so a tool call that names another server cannot collect them.
  */
 export function shsFetchFromEnv(env: NodeJS.ProcessEnv, defaultShsBaseUrl?: string): typeof fetch | undefined {
   const headers = (env.SPARKFORENSICS_SHS_HEADERS ?? '').split(/\r?\n/).filter((line) => line.trim());
   const bearerToken = env.SPARKFORENSICS_SHS_BEARER_TOKEN?.trim() || undefined;
+  const basicCredentials = env.SPARKFORENSICS_SHS_BASIC_AUTH?.trim() || undefined;
   const caFile = env.SPARKFORENSICS_SHS_CA_FILE?.trim() || undefined;
   let credentialOrigin: string | undefined;
-  if (headers.length > 0 || bearerToken) {
+  if (headers.length > 0 || bearerToken || basicCredentials) {
     const normalized = defaultShsBaseUrl ? normalizeBaseUrl(defaultShsBaseUrl) : null;
     if (!normalized) {
-      throw new Error('SPARKFORENSICS_SHS_HEADERS and SPARKFORENSICS_SHS_BEARER_TOKEN need a valid --shs-base-url or SPARKFORENSICS_SHS_BASE_URL: they are sent to that server only.');
+      throw new Error('SPARKFORENSICS_SHS_HEADERS, SPARKFORENSICS_SHS_BEARER_TOKEN and SPARKFORENSICS_SHS_BASIC_AUTH need a valid --shs-base-url or SPARKFORENSICS_SHS_BASE_URL: they are sent to that server only.');
     }
     credentialOrigin = new URL(normalized).origin;
   }
-  return buildShsFetch({ headers, bearerToken, caFile, credentialOrigin });
+  return buildShsFetch({ headers, bearerToken, basicCredentials, caFile, credentialOrigin });
 }
