@@ -1,5 +1,19 @@
 # sparkforensics-analyze
 
+## 0.15.0
+
+### Patch Changes
+
+- Updated dependencies [4bb8800]
+- Updated dependencies [dbfdc3e]
+- Updated dependencies [5f700cd]
+- Updated dependencies [af4e378]
+- Updated dependencies [e96d661]
+- Updated dependencies [d0c9dc7]
+- Updated dependencies [6975104]
+- Updated dependencies [d805cbf]
+  - sparkforensics-cli@0.15.0
+
 ## 0.14.0
 
 ### Minor Changes
