@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { renderThresholdTable, THRESHOLD_LABELS } from '../packages/core/src/threshold-table.ts';
-import { injectThresholdTables } from '../scripts/build-tuning-reference.mjs';
+import { renderThresholdTable, injectThresholdTables, THRESHOLD_LABELS } from '../packages/core/src/threshold-table.ts';
 import { DETECTORS } from '../packages/core/src/detector-catalog.ts';
 import { TYPE_TAG_MAP } from '../packages/core/src/finding-presentation.ts';
 import { pageForAnchor } from '../packages/core/src/docs-config.ts';
@@ -71,12 +70,17 @@ describe('vendored reference pages', () => {
     const tagsByPage = new Map(pages.map(({ file, md }) => [file.replace(/^.*\//, '').replace(/\.md$/, ''), [...md.matchAll(/<span class="tag">([^<]+)<\/span>/g)].map((m) => m[1])]));
     /** @type {{ anchor: string, slug: string }[]} */
     const nav = JSON.parse(readFileSync(resolve(docsContent, 'chapters/nav-index.json'), 'utf8'));
+    const knownTags = new Set(Object.values(TYPE_TAG_MAP));
     let checked = 0;
     for (const d of DETECTORS) {
       if (!d.docAnchor?.startsWith('#bottleneck-')) continue;
       const entry = nav.find((e) => e.anchor === pageForAnchor(String(d.docAnchor).slice(1)));
+      expect(entry, `${d.type}: no reference page for ${d.docAnchor}`).toBeDefined();
       const tags = tagsByPage.get(String(entry?.slug)) ?? [];
-      if (tags.length === 0) continue;
+      expect(tags.length, `${entry?.slug} carries no tags`).toBeGreaterThan(0);
+      for (const tag of tags) {
+        if (tag !== 'EXPERIMENTAL') expect(knownTags.has(tag), `${entry?.slug} carries unknown tag ${tag}`).toBe(true);
+      }
       for (const type of d.emits) {
         const tag = /** @type {Record<string, string>} */ (TYPE_TAG_MAP)[type];
         expect(tag, `${type} has no tag`).toBeDefined();

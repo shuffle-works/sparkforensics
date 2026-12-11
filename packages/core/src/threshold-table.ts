@@ -226,3 +226,12 @@ export function renderThresholdTable(detectorType: string): string {
   if (rows.length === 0) return '';
   return ['| Threshold | Value |', '| --- | --- |', ...rows].join('\n');
 }
+
+/** Replaces each `<!-- detector:<type> -->` marker line with that detector's thresholds table; a
+ * detector without thresholds leaves nothing. Throws on an unknown type. */
+export function injectThresholdTables(md: string): string {
+  return md.replace(/^<!-- detector:([A-Za-z]+) -->\n?/gm, (_, type: string) => {
+    const table = renderThresholdTable(type);
+    return table ? `${table}\n` : '';
+  });
+}

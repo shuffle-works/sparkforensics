@@ -8,7 +8,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pageForAnchor, isKnownDocAnchor } from '../packages/core/src/docs-config.ts';
-import { renderThresholdTable } from '../packages/core/src/threshold-table.ts';
+import { injectThresholdTables } from '../packages/core/src/threshold-table.ts';
 
 /** @typedef {{ anchor: string, title: string, brief?: string }} PageEntry */
 /** @typedef {PageEntry & { store: string, slug: string }} NavEntry */
@@ -48,16 +48,6 @@ export function rewriteCrossLinks(md, pageAnchor, isKnown, resolvePage) {
     const owner = resolvePage(target);
     if (owner === pageAnchor) return whole;
     return owner === target ? `](./${owner})` : `](./${owner}#${target})`;
-  });
-}
-
-// Each `<!-- detector:<type> -->` marker line becomes the thresholds table built from that
-// detector's definition; a detector without thresholds leaves nothing. An unknown type throws.
-/** @param {string} md */
-export function injectThresholdTables(md) {
-  return md.replace(/^<!-- detector:([A-Za-z]+) -->\n?/gm, (_, type) => {
-    const table = renderThresholdTable(type);
-    return table ? `${table}\n` : '';
   });
 }
 
