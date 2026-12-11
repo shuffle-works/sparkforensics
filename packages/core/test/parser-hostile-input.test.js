@@ -221,10 +221,19 @@ describe('decompressed output limits', () => {
   it.runIf(nativeZstdAvailable).each([
     ['threaded', createThreadedZstdDecoder],
     ['inline', createNativeZstdDecoder],
-  ])('stops the %s native zstd decoder once a slice of newlines passes the per-push limit', async (_, decoder) => {
-    const newlines = new Uint8Array(24 * MIB).fill(10);
-    const message = errorOf(await parseError(new Uint8Array(zstdCompressSync(newlines)), 'bomb.zst', { outputPerPush: 2 * MIB }, undefined, decoder));
-    expect(message).toMatch(/^Could not read "bomb\.zst": Output too large/);
+  ])('reads one %s native zstd frame that decodes past the per-push limit', async (_, decoder) => {
+    const start = new TextEncoder().encode('{"Event":"SparkListenerApplicationStart","App ID":"a","App Name":"t","Timestamp":1}\n');
+    const log = concat(start, new Uint8Array(24 * MIB).fill(10));
+    const frame = new Uint8Array(zstdCompressSync(log));
+    expect(errorOf(await parseError(frame, 'eventlog.zst', { outputPerPush: 2 * MIB }, undefined, decoder))).toBeUndefined();
+    const zip = zipSync({ 'eventlog.zst': frame });
+    expect(errorOf(await parseError(zip, 'logs.zip', { outputPerPush: 2 * MIB }, undefined, decoder))).toBeUndefined();
+  });
+
+  it.runIf(nativeZstdAvailable)('stops a native zstd zip entry that passes the per-entry limit', async () => {
+    const zip = zipSync({ 'eventlog.zst': new Uint8Array(zstdCompressSync(new Uint8Array(24 * MIB).fill(10))) });
+    const message = errorOf(await parseError(zip, 'logs.zip', { outputPerEntry: 4 * MIB }, undefined, createNativeZstdDecoder));
+    expect(message).toMatch(/^Could not read "eventlog\.zst" in the zip archive: Output too large/);
   });
 
   it('reports a limit error from the decompress worker as a limit error, not a codec failure', async () => {

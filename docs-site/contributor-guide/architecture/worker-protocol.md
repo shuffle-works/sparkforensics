@@ -111,8 +111,11 @@ is capped too: the worker stops a slice that decodes to more than 128 MiB and se
 A small input can expand without bound, so `packages/core/src/decode-limits.ts`
 names the caps and the parser fails with an `InputLimitError` when one is passed:
 
-- 128 MiB of output from one input slice, in `streamFile` and the zip entry reader for every
-  codec (the native Node zstd decoders included), and in the decompress worker. A zip entry also stops at 64 GiB of output.
+- 128 MiB of output from one input slice, in `streamFile`, the zip entry reader and the
+  decompress worker. An external zstd decoder has no per-push cap in `streamFile` or the zip
+  entry reader: the native Node decoders gather a frame over many pushes and deliver its output
+  later, and the decompress worker caps each slice itself. A zip entry also stops at 64 GiB of
+  output, whatever its codec.
 - 256 Mi characters in one NDJSON line, in `buildChunkDecoder`. The error reads
   `Line too long`.
 - 32 MiB for the compressed or decompressed length of one LZ4Block or Snappy block, the

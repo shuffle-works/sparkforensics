@@ -81,10 +81,13 @@ function createEntryDecoder(
   let held: Uint8Array | null = null;
   let sink: CodecSink | null = null;
   // Counts what the codec decodes: past the per-push limit one slice is a bomb, past the per-entry
-  // limit the entry is.
-  const guard = createOutputGuard({ outputPerPush: limits.outputPerPush, outputPerEntry: limits.outputPerEntry });
+  // limit the entry is. An external zstd decoder has only the per-entry cap: the Node decoders
+  // deliver a frame's output after the pushes that carried it, and the browser worker caps each slice.
+  let guard = createOutputGuard({ outputPerPush: limits.outputPerPush, outputPerEntry: limits.outputPerEntry });
   const open = () => {
-    sink = openCodecSink(sniffCodec(head), name, (chunk) => { guard.add(chunk.length); onChunk(chunk); }, zstdDecoder);
+    const codec = sniffCodec(head);
+    if (codec === 'zstd' && zstdDecoder) guard = createOutputGuard({ outputPerPush: Infinity, outputPerEntry: limits.outputPerEntry });
+    sink = openCodecSink(codec, name, (chunk) => { guard.add(chunk.length); onChunk(chunk); }, zstdDecoder);
     held = head;
   };
   return {
