@@ -111,7 +111,10 @@ function fetchWithCa(ca: string[]): typeof fetch {
 export function buildShsFetch({ headers = [], bearerToken, basicCredentials, caFile, credentialOrigin }: ShsAuthOptions): typeof fetch | undefined {
   const credentials = new Headers(headers.map(parseHeader));
   if (basicCredentials) credentials.set('authorization', basicAuthorization(basicCredentials));
-  if (bearerToken) credentials.set('authorization', `Bearer ${bearerToken}`);
+  if (bearerToken) {
+    if (/[\r\n\0]/.test(bearerToken)) throw new Error('A History Server bearer token must be one line.');
+    credentials.set('authorization', `Bearer ${bearerToken}`);
+  }
   const hasCredentials = [...credentials].length > 0;
   const ca = caFile ? [...defaultCaCertificates(), readCaFile(caFile)] : undefined;
   if (!hasCredentials && !ca) return undefined;

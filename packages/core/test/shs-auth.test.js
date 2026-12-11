@@ -109,6 +109,15 @@ describe('buildShsFetch', () => {
     }
   });
 
+  it('rejects a bearer token with a line break or NUL without quoting it', () => {
+    for (const bad of ['first-line\nsecret-value', 'first-line\r\nsecret-value', 'first-line\0secret-value']) {
+      const error = (() => { try { buildShsFetch({ bearerToken: bad }); } catch (e) { return /** @type {Error} */ (e); } })();
+      expect(error?.message).toMatch(/one line/);
+      expect(error?.message).not.toContain('secret-value');
+      expect(error?.message).not.toContain('first-line');
+    }
+  });
+
   it('rejects a malformed header without quoting it', () => {
     for (const bad of ['no-colon-secret-value', ':value', 'bad name: v', 'X-A: line\nbreak']) {
       const error = (() => { try { buildShsFetch({ headers: [bad] }); } catch (e) { return /** @type {Error} */ (e); } })();

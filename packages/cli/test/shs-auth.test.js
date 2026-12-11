@@ -92,6 +92,22 @@ describe('--shs-header, --shs-bearer-env and --shs-ca-file', () => {
     expect(stdout + stderr).not.toContain(TOKEN);
   });
 
+  it('rejects a bearer token with an inner line break without printing it', async () => {
+    vi.stubEnv('SHS_TEST_TWO_LINE_TOKEN', 'first-line-token\nsecond-line-secret');
+    for (const argv of [
+      [...base(), '--shs-bearer-env', 'SHS_TEST_TWO_LINE_TOKEN'],
+      [...base(), '--shs-ca-file', shs.caFile, '--shs-bearer-env', 'SHS_TEST_TOKEN',
+        '--baseline-shs-base-url', shs.baseUrl, '--baseline-app-id', APP_ID,
+        '--baseline-shs-bearer-env', 'SHS_TEST_TWO_LINE_TOKEN'],
+    ]) {
+      const { status, stdout, stderr } = await run(argv);
+      expect(status).toBe(2);
+      expect(stderr).toMatch(/one line/);
+      expect(stdout + stderr).not.toContain('first-line-token');
+      expect(stdout + stderr).not.toContain('second-line-secret');
+    }
+  });
+
   it('rejects a malformed header without quoting it', async () => {
     const { status, stderr } = await run([...base(), '--shs-header', 'secret-without-colon']);
     expect(status).toBe(2);
