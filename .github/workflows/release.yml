@@ -75,7 +75,7 @@ jobs:
           # The script appends a `git-tag` record per published package to
           # the file named by CHANGESETS_OUTPUT (set by this action); without
           # those records the action creates no tags or GitHub Releases and
-          # leaves publishedPackages empty, which skips the MCP sync below.
+          # leaves the published-packages output empty, which skips the MCP sync below.
           publish-script: npm run release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -89,7 +89,9 @@ jobs:
       # confirmed against the registry's current publishing docs
       # (docs/modelcontextprotocol-io/github-actions.mdx in
       # modelcontextprotocol/registry) on 2026-09-06.
-      # publishedPackages is a JSON array of objects, e.g.
+      # The action's output is named `published-packages` (hyphenated; the
+      # camelCase `publishedPackages` is not an output and reads as empty). It
+      # is a JSON array of objects, e.g.
       # [{"name":"sparkforensics-mcp","version":"0.2.0"}]. Parse it properly
       # instead of substring-matching the raw text: a raw `contains(...,
       # '"sparkforensics-mcp"')` check would silently stop matching forever
@@ -103,7 +105,7 @@ jobs:
       # against GitHub's Actions expressions docs on 2026-09-06.
       - name: Sync MCP Registry listing
         id: mcp-sync
-        if: contains(fromJSON(steps.changesets.outputs.publishedPackages || '[]').*.name, 'sparkforensics-mcp')
+        if: contains(fromJSON(steps.changesets.outputs.published-packages || '[]').*.name, 'sparkforensics-mcp')
         continue-on-error: true
         run: |
           curl -L "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_$(uname -s | tr '[:upper:]' '[:lower:]')_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/').tar.gz" | tar xz mcp-publisher
