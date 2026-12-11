@@ -215,23 +215,28 @@ export function tinyShuffleFix(stage: DetectorStage, ctx: DetectorCtx, coalesceT
   return { text: `lowering ${key} or using .coalesce(${coalesceTo})${note}`, remediation: [decreaseConf(key)] };
 }
 
+// The effective advisory partition size, in bytes, when a stage's whole shuffle read fits in one
+// advisory partition; null otherwise or when the conf is not a size. AQE packs merged tasks up to the
+// advisory size, so such a stage's task count was not set by it: parallelismFirst or the partition
+// boundaries split it, and lowering the advisory size is not the stage's lever.
+export function shuffleUnderOneAdvisoryPartition(stage: DetectorStage, ctx: DetectorCtx): number | null {
+  const advisory = parseSparkBytes(effectiveConf(stageApp(ctx, stage), ADVISORY_PARTITION_SIZE_KEY));
+  return advisory != null && stage.shuffleReadBytes < advisory ? advisory : null;
+}
+
 // stageSlowness's fix on a stage that reads a shuffle: more tasks. spark.default.parallelism sizes
 // RDD shuffles only (the DataFrame shuffle reads spark.sql.shuffle.partitions), so it is not offered.
-// `partitions` is 'sufficient' where AQE coalesced the shuffle into tasks that each read less than the
-// effective advisory size: the advisory size caps a merged task, so lowering it cannot add tasks
-// the stage needs, and the text then carries no partition advice.
+// `partitions` is 'sufficient' where AQE coalesced a shuffle that fits in one advisory partition
+// (shuffleUnderOneAdvisoryPartition), and the text then carries no partition advice.
 export function slowShuffleFix(stage: DetectorStage, ctx: DetectorCtx): { text: string; remediation: Remediation[]; partitions?: 'sufficient' } {
   const { lever, count, key, explicitRepartition } = partitionLever(stage, ctx);
   if (lever === 'aqeCoalesced') {
-    const app = stageApp(ctx, stage);
-    const advisoryConf = effectiveConf(app, ADVISORY_PARTITION_SIZE_KEY);
-    const advisory = parseSparkBytes(advisoryConf);
-    const perTask = stage.shuffleReadBytes / Math.max(1, stage.taskCount);
-    if (advisory != null && perTask < advisory) {
-      const sizing = parallelismFirstOn(app) ? `, and with ${PARALLELISM_FIRST_KEY} on AQE sizes merged tasks from the shuffle's total size over the default parallelism` : '';
+    const advisory = shuffleUnderOneAdvisoryPartition(stage, ctx);
+    if (advisory != null) {
+      const sizing = parallelismFirstOn(stageApp(ctx, stage)) ? `, and with ${PARALLELISM_FIRST_KEY} on AQE sizes merged tasks from the shuffle's total size over the default parallelism` : '';
       return {
         partitions: 'sufficient',
-        text: `its ${stage.taskCount} tasks read about ${formatBytes(perTask)} each, under the ${advisoryConf} advisory partition size${sizing}, so more partitions will not help`,
+        text: `its ${stage.taskCount} tasks read about ${formatBytes(stage.shuffleReadBytes)} in total, less than one ${formatBytes(advisory)} advisory partition${sizing}, so more partitions will not help`,
         remediation: [],
       };
     }

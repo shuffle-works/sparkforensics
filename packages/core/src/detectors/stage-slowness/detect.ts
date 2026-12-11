@@ -10,7 +10,7 @@ import type { DiscriminatorSlot } from '../../finding-meta.ts';
 export interface StageSlownessEvidence {
   // What the stage reads, which decides the fix: a shuffle, input files, or neither.
   reads?: StageReads;
-  // 'sufficient' where the tasks already read less than the advisory partition size, so no partition-count advice applies.
+  // 'sufficient' where AQE coalesced a shuffle that fits in one advisory partition, so no partition-count advice applies.
   partitions?: ShufflePartitions;
 }
 
@@ -64,6 +64,8 @@ export const stageSlownessDetector = defineStageDetector({
     // is queueing no partition count recovers. Splitting partitions splits the longest task
     // too, hence TAIL_CLAIM's post-fix floor. Unknown cluster size: no defensible figure.
     if (ctx.totalCores <= 0) return costOnly('modeled');
+    // A shuffle that fits in one advisory partition gets no partition-count advice, so no claim.
+    if (finding.partitions === 'sufficient') return costOnly('modeled');
     // A stage that read no input and no shuffle, its tasks idle waiting on an external system,
     // gains nothing from more partitions: claim 0. Stages that read bytes keep their claim.
     const readBytes = (stage.inputBytes ?? 0) + (stage.shuffleReadBytes ?? 0);

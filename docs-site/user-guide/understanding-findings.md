@@ -90,7 +90,7 @@ Tasks move a large amount of intermediate data between stages. Raise
 `spark.sql.shuffle.partitions`, or add a broadcast join. The partition-count
 advice follows the effective conf (`evidence.partitions`): `raise` when the
 property limits the stage, `sufficient` when the tasks already read a good
-size each, `aqeCoalesced` when AQE merged the partitions of a stage in a SQL
+size each or AQE coalesced a shuffle smaller than one advisory partition, `aqeCoalesced` when AQE merged the partitions of a stage in a SQL
 execution (lower `spark.sql.adaptive.advisoryPartitionSizeInBytes`), and
 `ownPartitioning` when the property did not size the stage: it is already high
 enough, or the stage's exchange has no AQE shuffle read over it. The stage's own
@@ -285,10 +285,11 @@ when the stage ran that many tasks, lower
 `spark.sql.adaptive.advisoryPartitionSizeInBytes` when AQE coalesced them, or
 raise the stage's own `repartition(n)` or RDD parallelism; or check for a
 large per-task data volume driving heavy shuffle and spill. When AQE
-coalesced the shuffle into tasks that each read less than the effective
+coalesced a shuffle that is smaller in total than the effective
 `spark.sql.adaptive.advisoryPartitionSizeInBytes` (`evidence.partitions` is
-`sufficient`), the advisory size is not the limit and no partition advice is
-given: check what the stage computes. With
+`sufficient`), the advisory size did not split it and no partition advice is
+given: check what the stage computes. A coalesced shuffle larger than one
+advisory partition keeps the advice to lower it. With
 `spark.sql.adaptive.coalescePartitions.parallelismFirst` on, AQE also sizes merged
 tasks from the shuffle's total size over the default parallelism, and the
 finding says so. On a stage that
