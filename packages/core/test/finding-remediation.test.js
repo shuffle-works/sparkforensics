@@ -688,14 +688,23 @@ describe('remediation fits the stage, plan and effective conf across finding typ
       expect(f.recommendation).toMatch(/broadcast join/);
       expect(f.recommendation).not.toMatch(/increasing spark\.sql\.shuffle\.partitions/);
     });
-    it('never offers the advisory size to a coalesced shuffle that fits in one advisory partition', () => {
-      // 200 MiB in one task: above the 128 MiB ideal task size, under a 256MB advisory size.
+    it('names an advisory size under the effective one for a coalesced shuffle smaller than one advisory partition', () => {
+      // 200 MiB in one task: above the 128 MiB ideal task size, under a 256MB advisory size. With no
+      // executor data the target is twice the tasks: AQE merges toward max(min(100m, total), 1MB),
+      // so 100m gives 2 tasks.
       const stage = makeTypedStage({ shuffleReadBytes: 200 * MiB, taskCount: 1, sqlExecutionId: 1 });
       const f = of('shuffle', [stage], app({ 'spark.sql.adaptive.advisoryPartitionSizeInBytes': '256MB' }, '3.5.3'));
-      expect(f.partitions).toBe('sufficient');
-      expect(f.remediation).toEqual([]);
-      expect(f.recommendation).not.toMatch(/advisoryPartitionSizeInBytes/);
-      expect(of('shuffle', [stage], app({}, '3.5.3')).partitions).toBe('aqeCoalesced');
+      expect(f.partitions).toBe('aqeCoalesced');
+      expect(f.remediation).toEqual([
+        { ...key('spark.sql.adaptive.advisoryPartitionSizeInBytes', 'decrease'), suggested: '100m', alternative: 1 },
+        { kind: 'code', surface: 'code', hint: 'repartition before the expensive step', alternative: 2 },
+      ]);
+      expect(f.recommendation).toMatch(/the shuffle \(210 MB\) is smaller than one 268 MB advisory partition, so AQE merged it into 1 task/);
+      expect(f.recommendation).toMatch(/lower spark\.sql\.adaptive\.advisoryPartitionSizeInBytes to 100m \(about 2 tasks\)/);
+      expect(f.recommendation).not.toMatch(/will not help/);
+      const larger = of('shuffle', [stage], app({}, '3.5.3'));
+      expect(larger.remediation).toEqual([key('spark.sql.adaptive.advisoryPartitionSizeInBytes', 'decrease')]);
+      expect(larger.recommendation).not.toMatch(/smaller than one/);
     });
     it('points at the advisory partition size when AQE coalesced a shuffle that is still large', () => {
       const f = of('shuffle', [makeTypedStage({ shuffleReadBytes: 600 * MiB, taskCount: 2, sqlExecutionId: 1 })], app({}, '3.5.3'));
@@ -1055,19 +1064,50 @@ describe('partition-count advice follows what sized the stage', () => {
     const tiny2 = { taskCount: 2, submittedAt: 0, completedAt: 20 * 60000 };
     const cfg = { 'spark.sql.shuffle.partitions': '400' };
 
-    it('gives no partition advice when the coalesced shuffle fits in one advisory partition', () => {
+    // Expected task counts follow AQE coalescing (ShufflePartitionsUtil.coalescePartitions at v3.5.0),
+    // which merges toward max(min(advisory, total / minNumPartitions), 1MB).
+    const advisoryRemedy = (/** @type {Finding} */ f) => present(f.remediation).find((r) => r.kind === 'conf' && r.key === ADVISORY);
+
+    it('names an advisory size that spreads a coalesced shuffle smaller than one advisory partition', () => {
+      // 24 MiB in 2 tasks, no executor data: aim for twice the tasks, so 6m; 24 MiB / 6 MiB = 4 tasks.
       const f = of('stageSlowness', { ...tiny2, shuffleReadBytes: 24 * MiB }, cfg);
-      expect(f.partitions).toBe('sufficient');
-      expect(f.remediation).toEqual([]);
+      expect(f.shuffleUnderAdvisory).toBe(true);
+      expect(keys(f)).toEqual([ADVISORY, 'code']);
+      expect(advisoryRemedy(f)).toMatchObject({ direction: 'decrease', suggested: '6m' });
       // 24 MiB and the 64 MiB default advisory size, both in decimal MB.
-      expect(f.recommendation).toMatch(/its 2 tasks read about 25 MB in total, less than one 67 MB advisory partition/);
-      expect(f.recommendation).not.toMatch(/partition-count problem|lower spark\.sql\.adaptive\.advisoryPartitionSizeInBytes/);
-      expect(coreFindingGenericRecommendation(f)).not.toMatch(/advisoryPartitionSizeInBytes|shuffle\.partitions/);
+      expect(f.recommendation).toMatch(/the shuffle \(25 MB\) is smaller than one 67 MB advisory partition, so AQE merged it into 2 tasks/);
+      expect(f.recommendation).toMatch(/the time goes to per-row compute\. To spread it, lower spark\.sql\.adaptive\.advisoryPartitionSizeInBytes to 6m \(about 4 tasks\) or repartition before the expensive step/);
+      expect(f.recommendation).not.toMatch(/partition-count problem|will not help/);
+      expect(coreFindingGenericRecommendation(f)).toMatch(/per-row compute: lower spark\.sql\.adaptive\.advisoryPartitionSizeInBytes/);
+      expect(coreFindingGenericRecommendation(f)).not.toMatch(/partition-count problem|will not help/);
     });
 
-    it('keeps the advisory advice when each task reads more than the advisory size', () => {
+    it('aims the advisory size at the cluster\'s cores, never under the 1MB minimum partition size', () => {
+      // 24 MiB on 64 cores: 24 MiB / 64 is under 1MB, so AQE floors the target at 1MB: 24 tasks.
+      const f = present(analyzedRunFrom({
+        app: makeApp({ config: cfg, sparkVersion: '3.5.0' }),
+        stages: new Map([[1, makeTypedStage({ id: 1, sqlExecutionId: 3, ...tiny2, shuffleReadBytes: 24 * MiB })]]),
+        executors: { added: [addedExecutor('1', 0, 64)], removed: [] },
+        sql: FINAL_PLAN,
+      }).catalog.find(ofType('stageSlowness')));
+      expect(advisoryRemedy(f)).toMatchObject({ suggested: '1m' });
+      expect(f.recommendation).toMatch(/to 1m \(about 24 tasks\)/);
+      // More tasks is the advice, so the estimate keeps its modeled saving.
+      expect(present(present(f.impactEstimate).wallClock).high).toBeGreaterThan(0);
+    });
+
+    it('suggests only a repartition when the minimum partition size leaves no smaller advisory size', () => {
+      // 2 MiB in 2 tasks: each already reads the 1MB floor, so no advisory size adds tasks.
+      const f = of('stageSlowness', { ...tiny2, shuffleReadBytes: 2 * MiB }, cfg);
+      expect(f.shuffleUnderAdvisory).toBe(true);
+      expect(keys(f)).toEqual(['code']);
+      expect(f.recommendation).toMatch(/To spread it, repartition before the expensive step\./);
+      expect(coreFindingGenericRecommendation(f)).not.toMatch(/advisoryPartitionSizeInBytes/);
+    });
+
+    it('keeps the partition-count advice when the coalesced shuffle is larger than one advisory partition', () => {
       const f = of('stageSlowness', { ...tiny2, shuffleReadBytes: 400 * MiB }, cfg);
-      expect(f.partitions).toBeUndefined();
+      expect(f.shuffleUnderAdvisory).toBeUndefined();
       expect(keys(f)).toEqual([ADVISORY]);
       expect(f.recommendation).toMatch(/partition-count problem.*lower spark\.sql\.adaptive\.advisoryPartitionSizeInBytes/);
     });
@@ -1075,34 +1115,22 @@ describe('partition-count advice follows what sized the stage', () => {
     it('keeps the advisory advice when AQE coalesced 400 partitions into 10 tasks just under the advisory size', () => {
       // 10 tasks of 60 MiB under a 64 MiB advisory size: a 16 MiB advisory size gives about 40 tasks.
       const f = of('stageSlowness', { ...slow, taskCount: 10, shuffleReadBytes: 600 * MiB }, cfg);
-      expect(f.partitions).toBeUndefined();
+      expect(f.shuffleUnderAdvisory).toBeUndefined();
       expect(keys(f)).toEqual([ADVISORY]);
       expect(f.recommendation).toMatch(/lower spark\.sql\.adaptive\.advisoryPartitionSizeInBytes/);
     });
 
     it('compares against the effective advisory size, logged or set by the query', () => {
       const stage = { ...tiny2, shuffleReadBytes: 100 * MiB };
-      expect(of('stageSlowness', stage, cfg).partitions).toBeUndefined();
-      expect(of('stageSlowness', stage, { ...cfg, [ADVISORY]: '128MB' }).partitions).toBe('sufficient');
+      expect(of('stageSlowness', stage, cfg).shuffleUnderAdvisory).toBeUndefined();
+      expect(of('stageSlowness', stage, { ...cfg, [ADVISORY]: '128MB' }).shuffleUnderAdvisory).toBe(true);
     });
 
-    it('claims no saving from more partitions when it gives no partition advice', () => {
-      // 2 tasks on 64 cores: the modeled gain from more partitions is most of the stage's active time.
-      const estimate = (/** @type {number} */ shuffleReadBytes) => present(present(analyzedRunFrom({
-        app: makeApp({ config: cfg, sparkVersion: '3.5.0' }),
-        stages: new Map([[1, makeTypedStage({ id: 1, sqlExecutionId: 3, ...tiny2, shuffleReadBytes })]]),
-        executors: { added: [addedExecutor('1', 0, 64)], removed: [] },
-        sql: FINAL_PLAN,
-      }).catalog.find(ofType('stageSlowness'))).impactEstimate);
-      expect(estimate(24 * MiB).wallClock).toBeNull();
-      expect(present(estimate(400 * MiB).wallClock).high).toBeGreaterThan(0);
-    });
-
-    it('says AQE sizes merged tasks from the default parallelism only while parallelismFirst is on', () => {
+    it('says AQE caps merged tasks at the default parallelism only while parallelismFirst is on', () => {
       const stage = { ...tiny2, shuffleReadBytes: 24 * MiB };
       expect(of('stageSlowness', stage, cfg).recommendation).toMatch(new RegExp(`with ${PARALLELISM_FIRST} on`));
       const off = of('stageSlowness', stage, { ...cfg, [PARALLELISM_FIRST]: 'false' });
-      expect(off.partitions).toBe('sufficient');
+      expect(off.shuffleUnderAdvisory).toBe(true);
       expect(off.recommendation).not.toMatch(/parallelismFirst/);
     });
 

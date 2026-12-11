@@ -5,7 +5,7 @@ import {
 import { decreaseConf, increaseConf } from '../../remediation.ts';
 import type { Finding, ImpactEstimate, FindingOf } from '../../types.ts';
 import { defineStageDetector } from '../define.ts';
-import { ADVISORY_PARTITION_SIZE_KEY, shufflePartitionCase, shuffleUnderOneAdvisoryPartition } from '../partition.ts';
+import { ADVISORY_PARTITION_SIZE_KEY, shufflePartitionCase, smallCoalescedShuffleFix } from '../partition.ts';
 import { stageBelowRuntimeFloor } from '../runtime-floor.ts';
 import { MB } from '../units.ts';
 import type { NumericFinding } from '../finding-bases.ts';
@@ -29,13 +29,13 @@ export const shuffleDetector = defineStageDetector({
     const bytes = stage.shuffleReadBytes;
     if (bytes <= thresholds.minBytes) return null;
     if (stageBelowRuntimeFloor(stage, ctx, thresholds.stageFloorPct)) return null;
-    const basis = shufflePartitionCase(stage, ctx);
-    const { count, key } = basis;
-    // A coalesced shuffle that fits in one advisory partition was not split by the advisory size.
-    const partitions = basis.partitions === 'aqeCoalesced' && shuffleUnderOneAdvisoryPartition(stage, ctx) != null ? 'sufficient' : basis.partitions;
+    const { partitions, count, key } = shufflePartitionCase(stage, ctx);
+    const small = partitions === 'aqeCoalesced' ? smallCoalescedShuffleFix(stage, ctx) : null;
     const perTask = formatBytes(bytes / Math.max(1, stage.taskCount));
     const fix = partitions === 'sufficient'
       ? { text: `its ${stage.taskCount} tasks already read about ${perTask} each, so more partitions will not help: consider a broadcast join for the smaller side`, remediation: [] }
+      : small
+        ? { text: `${small.merged}: to spread it, ${small.spread}, or add a broadcast join`, remediation: small.remediation }
       : partitions === 'aqeCoalesced'
         ? { text: `AQE coalesced it into ${stage.taskCount} tasks (from ${count} configured partitions): consider lowering ${ADVISORY_PARTITION_SIZE_KEY} or adding a broadcast join`, remediation: [decreaseConf(ADVISORY_PARTITION_SIZE_KEY)] }
         : partitions === 'ownPartitioning'

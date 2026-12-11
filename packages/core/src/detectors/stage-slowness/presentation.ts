@@ -12,7 +12,11 @@ export const presentation = {
     genericRecommendation(f) {
       if (f.reads === 'input') return 'Often too few or too uneven input partitions: check input file sizes and lower spark.sql.files.maxPartitionBytes, or look for a large per-task data volume driving heavy spill.';
       if (f.reads === 'other') return 'Check what the stage computes and for a large per-task data volume driving heavy spill.';
-      if (f.partitions === 'sufficient') return 'The whole shuffle fits in one advisory partition, so more partitions will not help: check what the stage computes.';
+      if (f.shuffleUnderAdvisory) {
+        return partitionAdviceKind(f) === 'aqe'
+          ? 'The shuffle is smaller than one advisory partition, so AQE merged it into few tasks and the time goes to per-row compute: lower spark.sql.adaptive.advisoryPartitionSizeInBytes to spread it over more tasks, or repartition before the expensive step.'
+          : 'The shuffle is smaller than one advisory partition, so AQE merged it into few tasks and the time goes to per-row compute: repartition before the expensive step to spread it over more tasks.';
+      }
       const spill = 'or check for a large per-task data volume driving heavy shuffle and spill.';
       switch (partitionAdviceKind(f)) {
         case 'aqe': return `Often a partition-count problem: AQE coalesced the shuffle, so lower spark.sql.adaptive.advisoryPartitionSizeInBytes to get more tasks, ${spill}`;

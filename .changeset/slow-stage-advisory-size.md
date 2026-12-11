@@ -5,4 +5,4 @@
 'sparkforensics-web': patch
 ---
 
-Slow-stage and shuffle findings no longer suggest lowering the advisory partition size when AQE coalesced a shuffle that fits in one advisory partition. The slow-stage finding says so, claims no saving from more partitions, and notes when parallelismFirst sizes the merged tasks.
+Slow-stage and shuffle findings on an AQE-coalesced shuffle smaller than one advisory partition no longer call it a partition-count problem. They say AQE merged the small shuffle into few tasks, name an advisory partition size that spreads it over more tasks (or a repartition before the expensive step), and note when parallelismFirst caps the merged tasks.

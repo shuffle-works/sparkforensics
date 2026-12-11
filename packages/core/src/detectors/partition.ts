@@ -1,7 +1,7 @@
 import { walkPlanTree } from '../plan-tree-walk.ts';
 import { planShowsSkewSplit } from '../aqe-skew.ts';
 import { IDEAL_BYTES_PER_PARTITION_TASK } from '../impact-model.ts';
-import { codeFix, decreaseConf, increaseConf, setConf } from '../remediation.ts';
+import { alternatives, codeFix, decreaseConf, increaseConf, setConf } from '../remediation.ts';
 import type { PlanNode } from '../types.ts';
 import type { Remediation, StageReads, ShufflePartitions } from '../finding-types.ts';
 import { parseSparkBytes } from '../spark-conf.ts';
@@ -215,29 +215,51 @@ export function tinyShuffleFix(stage: DetectorStage, ctx: DetectorCtx, coalesceT
   return { text: `lowering ${key} or using .coalesce(${coalesceTo})${note}`, remediation: [decreaseConf(key)] };
 }
 
-// The effective advisory partition size, in bytes, when a stage's whole shuffle read fits in one
-// advisory partition; null otherwise or when the conf is not a size. AQE packs merged tasks up to the
-// advisory size, so such a stage's task count was not set by it: parallelismFirst or the partition
-// boundaries split it, and lowering the advisory size is not the stage's lever.
-export function shuffleUnderOneAdvisoryPartition(stage: DetectorStage, ctx: DetectorCtx): number | null {
-  const advisory = parseSparkBytes(effectiveConf(stageApp(ctx, stage), ADVISORY_PARTITION_SIZE_KEY));
-  return advisory != null && stage.shuffleReadBytes < advisory ? advisory : null;
+const MIN_PARTITION_SIZE_KEY = 'spark.sql.adaptive.coalescePartitions.minPartitionSize';
+const MiB = 1024 * 1024;
+
+// The advice for an AQE-coalesced shuffle smaller than one effective advisory partition, or null for
+// a larger shuffle. AQE merges toward max(min(advisory, total / minNumPartitions), minPartitionSize),
+// minNumPartitions being defaultParallelism with parallelismFirst on and 1 with it off
+// (ShufflePartitionsUtil.coalescePartitions at v3.5.0), so such a shuffle ends in few tasks. An
+// advisory size under the current per-task read spreads it over more: one that would fill the
+// cluster's cores, or double the task count without core data, floored at minPartitionSize (1MB by
+// default). When that floor leaves no smaller size, only a repartition spreads it.
+export function smallCoalescedShuffleFix(stage: DetectorStage, ctx: DetectorCtx): { merged: string; spread: string; remediation: Remediation[] } | null {
+  const app = stageApp(ctx, stage);
+  const advisory = parseSparkBytes(effectiveConf(app, ADVISORY_PARTITION_SIZE_KEY));
+  const total = stage.shuffleReadBytes;
+  if (advisory == null || total >= advisory) return null;
+  const tasks = Math.max(1, stage.taskCount);
+  const sizing = parallelismFirstOn(app) ? `, with ${PARALLELISM_FIRST_KEY} on also capping each at the shuffle's total size over the default parallelism` : '';
+  const merged = `the shuffle (${formatBytes(total)}) is smaller than one ${formatBytes(advisory)} advisory partition, so AQE merged it into ${stage.taskCount} task${stage.taskCount === 1 ? '' : 's'}${sizing}`;
+  const repartition = 'repartition before the expensive step';
+  const floor = parseSparkBytes(effectiveConf(app, MIN_PARTITION_SIZE_KEY)) ?? MiB;
+  const wanted = Math.max(ctx.impact.totalCores, 2 * tasks);
+  const target = Math.max(floor, Math.ceil(total / wanted));
+  const suggested = target >= MiB ? Math.floor(target / MiB) * MiB : Math.max(1, Math.floor(target / 1024)) * 1024;
+  if (suggested >= total / tasks) return { merged, spread: repartition, remediation: [codeFix(repartition)] };
+  const value = suggested >= MiB ? `${suggested / MiB}m` : `${suggested / 1024}k`;
+  return {
+    merged,
+    spread: `lower ${ADVISORY_PARTITION_SIZE_KEY} to ${value} (about ${Math.ceil(total / suggested)} tasks) or ${repartition}`,
+    remediation: alternatives([decreaseConf(ADVISORY_PARTITION_SIZE_KEY, value)], [codeFix(repartition)]),
+  };
 }
 
 // stageSlowness's fix on a stage that reads a shuffle: more tasks. spark.default.parallelism sizes
 // RDD shuffles only (the DataFrame shuffle reads spark.sql.shuffle.partitions), so it is not offered.
-// `partitions` is 'sufficient' where AQE coalesced a shuffle that fits in one advisory partition
-// (shuffleUnderOneAdvisoryPartition), and the text then carries no partition advice.
-export function slowShuffleFix(stage: DetectorStage, ctx: DetectorCtx): { text: string; remediation: Remediation[]; partitions?: 'sufficient' } {
+// `shuffleUnderAdvisory` marks an AQE-coalesced shuffle smaller than one advisory partition
+// (smallCoalescedShuffleFix), whose text names per-row compute instead of a partition-count problem.
+export function slowShuffleFix(stage: DetectorStage, ctx: DetectorCtx): { text: string; remediation: Remediation[]; shuffleUnderAdvisory?: true } {
   const { lever, count, key, explicitRepartition } = partitionLever(stage, ctx);
   if (lever === 'aqeCoalesced') {
-    const advisory = shuffleUnderOneAdvisoryPartition(stage, ctx);
-    if (advisory != null) {
-      const sizing = parallelismFirstOn(stageApp(ctx, stage)) ? `, and with ${PARALLELISM_FIRST_KEY} on AQE sizes merged tasks from the shuffle's total size over the default parallelism` : '';
+    const small = smallCoalescedShuffleFix(stage, ctx);
+    if (small) {
       return {
-        partitions: 'sufficient',
-        text: `its ${stage.taskCount} tasks read about ${formatBytes(stage.shuffleReadBytes)} in total, less than one ${formatBytes(advisory)} advisory partition${sizing}, so more partitions will not help`,
-        remediation: [],
+        shuffleUnderAdvisory: true,
+        text: `${small.merged}, and the time goes to per-row compute. To spread it, ${small.spread}`,
+        remediation: small.remediation,
       };
     }
     return {

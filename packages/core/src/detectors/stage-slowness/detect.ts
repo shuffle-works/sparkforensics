@@ -4,14 +4,14 @@ import type { Finding, ImpactEstimate, FindingOf } from '../../types.ts';
 import { defineStageDetector } from '../define.ts';
 import { slowShuffleFix, stageReads } from '../partition.ts';
 import type { NumericFinding } from '../finding-bases.ts';
-import type { AllKeys, ShufflePartitions, StageReads } from '../../finding-types.ts';
+import type { AllKeys, StageReads } from '../../finding-types.ts';
 import type { DiscriminatorSlot } from '../../finding-meta.ts';
 
 export interface StageSlownessEvidence {
   // What the stage reads, which decides the fix: a shuffle, input files, or neither.
   reads?: StageReads;
-  // 'sufficient' where AQE coalesced a shuffle that fits in one advisory partition, so no partition-count advice applies.
-  partitions?: ShufflePartitions;
+  // Whether AQE coalesced a shuffle smaller than one advisory partition, so the advice names per-row compute.
+  shuffleUnderAdvisory?: boolean;
 }
 
 export interface StageSlownessFinding extends NumericFinding<'stageSlowness'>, StageSlownessEvidence {}
@@ -37,8 +37,8 @@ export const stageSlownessDetector = defineStageDetector({
     // that reads input files gets the input-partitioning remedy instead.
     const reads = stageReads(stage);
     const shuffleFix = reads === 'shuffle' ? slowShuffleFix(stage, ctx) : null;
-    const recommendation = shuffleFix?.partitions === 'sufficient'
-      ? `This stage ran ${value} minutes with no more specific cause flagged: ${shuffleFix.text}. Check what the stage computes.`
+    const recommendation = shuffleFix?.shuffleUnderAdvisory
+      ? `This stage ran ${value} minutes with no more specific cause flagged: ${shuffleFix.text}.`
       : shuffleFix
       ? `This stage ran ${value} minutes with no more specific cause flagged: often a partition-count problem, ${shuffleFix.text}, or check for a large per-task data volume driving heavy shuffle and spill.`
       : reads === 'input'
@@ -47,7 +47,7 @@ export const stageSlownessDetector = defineStageDetector({
     return {
       type: 'stageSlowness', stageId: stage.id, impactBand,
       metric: 'stageDurationMinutes', value, reads,
-      ...(shuffleFix?.partitions && { partitions: shuffleFix.partitions }),
+      ...(shuffleFix?.shuffleUnderAdvisory && { shuffleUnderAdvisory: true }),
       recommendation,
       remediation: shuffleFix
         ? shuffleFix.remediation
@@ -64,8 +64,6 @@ export const stageSlownessDetector = defineStageDetector({
     // is queueing no partition count recovers. Splitting partitions splits the longest task
     // too, hence TAIL_CLAIM's post-fix floor. Unknown cluster size: no defensible figure.
     if (ctx.totalCores <= 0) return costOnly('modeled');
-    // A shuffle that fits in one advisory partition gets no partition-count advice, so no claim.
-    if (finding.partitions === 'sufficient') return costOnly('modeled');
     // A stage that read no input and no shuffle, its tasks idle waiting on an external system,
     // gains nothing from more partitions: claim 0. Stages that read bytes keep their claim.
     const readBytes = (stage.inputBytes ?? 0) + (stage.shuffleReadBytes ?? 0);
@@ -89,7 +87,7 @@ export const detectors = [stageSlownessDetector] as const;
 
 /** The public evidence fields per emitted type, as the evidence report lists them. */
 export const evidenceKeys = {
-  stageSlowness: ['reads', 'partitions'],
+  stageSlowness: ['reads', 'shuffleUnderAdvisory'],
 } as const satisfies {
   stageSlowness: readonly AllKeys<StageSlownessEvidence>[];
 };
