@@ -22,8 +22,9 @@ export interface StragglerEvidence {
   unit: 'count' | 'pct' | 'ratio';
   speculativeTasks: number;
   stragglerCount: number;
-  // The case the skew advice in the recommendation was written for (see SkewOrigin); set only
-  // when the cause is 'data'.
+  // The case the skew advice in the recommendation was written for (see SkewOrigin); set when the
+  // cause is 'data', when an 'unexplained' tail has data as its largest share, and when data is
+  // within DATA_TIE_MARGIN of a leading 'gc', 'fetchWait' or 'host' cause.
   origin?: SkewOrigin;
   aqeSkew?: AqeSkewCase;
   // 'data' only on a tail skew's own gate does not admit: skew reports every other data-driven tail.

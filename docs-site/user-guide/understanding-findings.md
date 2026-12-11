@@ -47,7 +47,10 @@ there is no ratio to take (`evidence.dataRatio` is absent, and the advice says t
 median task read almost nothing): GC and fetch wait claim their share of the slow
 tasks' extra time first, and a slow task that read data (at least 1 MiB or 1,000
 records) owns what is left. When the data share is under 50%, the cause is the largest
-of GC, fetch wait, host and what none of them accounts for. With no data volume
+of GC, fetch wait, host and what none of them accounts for. When that cause is GC,
+fetch wait or host, the data share is within 5 points of it and the slow tasks read
+at least twice the median task's data, the cause stays and the finding also carries
+the skew diagnosis (`evidence.origin`, `evidence.aqeSkew`) and its fix. With no data volume
 to compare, what none of them accounts for is labelled `unattributed` (no share is
 reported) instead of `unexplained`; GC, fetch wait or host still win when larger. A
 stage with no tail attribution is `unattributed` too. An `unattributed` tail is
