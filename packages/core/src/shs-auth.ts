@@ -84,6 +84,8 @@ function fetchWithCa(ca: string[]): typeof fetch {
       for (const [name, value] of Object.entries(res.headers)) {
         for (const v of Array.isArray(value) ? value : [value]) if (v !== undefined) headers.append(name, v);
       }
+      // Readable.toWeb is typed with node:stream/web's ReadableStream, which the DOM lib's does not accept.
+      // ast-grep-ignore: no-unknown-cast
       const body = [204, 205].includes(status) ? null : Readable.toWeb(res) as unknown as ReadableStream<Uint8Array>;
       resolve(new Response(body, { status, statusText: res.statusMessage, headers }));
     });
