@@ -237,6 +237,15 @@ describe('decompressed output limits', () => {
     expect(message).toMatch(/^Could not read "eventlog\.zst" in the zip archive: Output too large/);
   });
 
+  it.runIf(nativeZstdAvailable).each([
+    ['threaded', createThreadedZstdDecoder],
+    ['inline', createNativeZstdDecoder],
+  ])('stops a plain %s native zstd file that passes the per-entry limit', async (_, decoder) => {
+    const bomb = new Uint8Array(zstdCompressSync(new Uint8Array(24 * MIB).fill(10)));
+    const message = errorOf(await parseError(bomb, 'bomb.zst', { outputPerEntry: 4 * MIB }, undefined, decoder));
+    expect(message).toMatch(/^Could not read "bomb\.zst": Output too large/);
+  });
+
   it('stops a zstd stream in the in-thread fallback once a slice passes its limit', async () => {
     const decoders = createWorkerZstdDecoders(
       () => { throw new Error('workers blocked'); },

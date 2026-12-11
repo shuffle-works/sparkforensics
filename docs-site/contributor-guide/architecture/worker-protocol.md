@@ -115,8 +115,8 @@ names the caps and the parser fails with an `InputLimitError` when one is passed
   decompress worker. An external zstd decoder has no per-push cap in `streamFile` or the zip
   entry reader: the native Node decoders gather a frame over many pushes and deliver its output
   later, and the browser zstd client caps each slice itself, in the decompress worker or, when
-  the worker cannot start, around the fzstd fallback on the parse worker. A zip entry also stops
-  at 64 GiB of output, whatever its codec. A plain file has no total cap.
+  the worker cannot start, around the fzstd fallback on the parse worker. A zip entry or a
+  compressed file also stops at 64 GiB of output, whatever its codec.
 - 256 Mi characters in one NDJSON line, in `buildChunkDecoder`. The error reads
   `Line too long`.
 - 32 MiB for the compressed or decompressed length of one LZ4Block or Snappy block, the

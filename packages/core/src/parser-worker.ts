@@ -85,7 +85,7 @@ export async function streamFile(
   onChunk: (chunk: Uint8Array, pct?: number) => void,
   chunkSize: number,
   zstdDecoder?: ZstdDecoderFactory,
-  limits: Pick<DecodeLimits, 'outputPerPush'> = DEFAULT_DECODE_LIMITS,
+  limits: Pick<DecodeLimits, 'outputPerPush'> & Partial<Pick<DecodeLimits, 'outputPerEntry'>> = DEFAULT_DECODE_LIMITS,
 ): Promise<void> {
   const header = new Uint8Array(await file.slice(0, Math.min(8, file.size)).arrayBuffer());
   const codec = sniffCodec(header);
@@ -97,10 +97,11 @@ export async function streamFile(
   // the uncompressed branch.
   let currentPct = 0;
   // A small slice can inflate to gigabytes: fail once the output one push delivers passes the limit.
-  // An external zstd decoder has no per-push cap: the Node decoders gather a frame over many pushes
-  // and deliver its output later, and the browser decoder (worker or its in-thread fallback) caps
-  // each slice itself. A plain file has no total cap: a real log can decode to many GiB.
+  // An external zstd decoder has no per-push cap, only the total cap: the Node decoders gather a
+  // frame over many pushes and deliver its output later, and the browser decoder (worker or its
+  // in-thread fallback) caps each slice itself.
   const guard = createOutputGuard(limits);
+  const zstdGuard = createOutputGuard({ outputPerPush: Infinity, outputPerEntry: limits.outputPerEntry });
   const emit = (inflated: Uint8Array) => {
     guard.add(inflated.length);
     onChunk(inflated, currentPct);
@@ -110,7 +111,7 @@ export async function streamFile(
   const gunzip = codec === 'gz' ? new (Gunzip as unknown as StreamingDecoderCtor)(emit) : null;
   const lz4 = codec === 'lz4' ? createLz4BlockDecoder(emit) : null;
   const zstd: ReturnType<ZstdDecoderFactory> | null = codec !== 'zstd' ? null
-    : zstdDecoder ? zstdDecoder((inflated) => onChunk(inflated, currentPct))
+    : zstdDecoder ? zstdDecoder((inflated) => { zstdGuard.add(inflated.length); onChunk(inflated, currentPct); })
       // The library's typings do not declare its streaming constructor.
       // ast-grep-ignore: no-unknown-cast
       : new (ZstdDecompress as unknown as StreamingDecoderCtor)(emit);
