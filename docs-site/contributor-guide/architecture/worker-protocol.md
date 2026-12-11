@@ -6,8 +6,9 @@ Worker to main:
 
 - `app`, `stage`, `sql`, `executor`, `job`, `progress`: progressive, posted as
   the parser reads.
-- `sqlPlan` (`{ type: 'sqlPlan', data: { executionId, planTree } }`): posted by
-  `endSqlExecution` once a SQL execution's plan tree resolves. A repeated
+- `sqlPlan` (`{ type: 'sqlPlan', data: { executionId, planTree, endTime } }`): posted by
+  `endSqlExecution` once a SQL execution's plan tree resolves. It carries the
+  end time because the main thread holds a copy of the `sql` record. A repeated
   `SQLExecutionEnd` for that execution posts nothing, so no later `sql` message
   replaces the entry holding its `planTree`.
 - `runAggregates`: one whole-run core-time-series summary (busy-core-ms, peak

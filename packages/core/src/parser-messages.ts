@@ -18,7 +18,7 @@ export type ParserMessage =
   | { type: 'app'; data: SparkAppInfo }
   | { type: 'stage'; data: FinalizedStage }
   | { type: 'sql'; data: SqlExecution }
-  | { type: 'sqlPlan'; data: { executionId: number; planTree: PlanNode } }
+  | { type: 'sqlPlan'; data: { executionId: number; planTree: PlanNode; endTime: number } }
   | { type: 'executor'; data: ExecutorEvent }
   | { type: 'job'; data: Job }
   | { type: 'runAggregates'; data: RunAggregates }

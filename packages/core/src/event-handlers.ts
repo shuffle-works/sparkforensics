@@ -1287,7 +1287,7 @@ function setExchangeColumns(state: ParserState, executionId: number, description
 export function endSqlExecution(
   event: z.infer<typeof SqlExecutionEndEventSchema>,
   state: ParserState
-): { type: 'sql'; data: SqlExecutionRecord } | { type: 'sqlPlan'; data: { executionId: number; planTree: PlanNode } } | null {
+): { type: 'sql'; data: SqlExecutionRecord } | { type: 'sqlPlan'; data: { executionId: number; planTree: PlanNode; endTime: number } } | null {
   const exec = state.sqlExecutions.get(event.executionId);
   if (exec) exec.endTime = event.time;
   // A repeated end for an execution whose plan was already posted: its raw plan is gone, and the
@@ -1315,7 +1315,8 @@ export function endSqlExecution(
   state.resolvedPlanExecutions.add(event.executionId);
 
   state.evidenceInputs.resolvedSqlPlans++;
-  return { type: 'sqlPlan', data: { executionId: event.executionId, planTree } };
+  // The main thread holds a copy of the start record, so the end time travels with the tree.
+  return { type: 'sqlPlan', data: { executionId: event.executionId, planTree, endTime: event.time } };
 }
 
 // Keeps the latest total of every SQL metric accumulator a stage reports, for the execution that

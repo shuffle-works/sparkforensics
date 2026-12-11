@@ -315,6 +315,16 @@ describe('SQL execution plans', () => {
     expect(plan && plan.type === 'sqlPlan' && plan.data.planTree.name).toBe('Initial');
   });
 
+  it('gives the model the end time of an execution whose plan resolves', () => {
+    const { emitted } = run([START(1), END(1)]);
+    const model = emptyAppModel();
+    const handlers = createModelCallbacks(model, {});
+    // Structured clone, as the browser worker posts each message: nothing aliases worker state.
+    for (const m of emitted) routeMessage(structuredClone(m), handlers);
+    expect(model.sql.get(1)?.endTime).toBe(5);
+    expect(model.sql.get(1)?.planTree?.name).toBe('Initial');
+  });
+
   it('keeps the plan tree when an adaptive update arrives after the end', () => {
     const { state, emitted } = run([START(1), UPDATE(1, 'Mid'), END(1), UPDATE(1, 'Late')]);
     expect(emitted.at(-1)?.type).toBe('sqlPlan');
