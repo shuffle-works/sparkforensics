@@ -140,6 +140,12 @@ tests skip and the snapshot check has no logs (see
 locally but throws when `CI` is set, so a missing submodule fails CI instead of
 skipping silently.
 
+The `/shs-proxy` route needs no Docker image, live Spark process or live History Server in
+tests: the corpus log stands in for the upstream. To check the Fetch-from-History-Server UI flow
+by hand, including its unreachable-upstream and application-not-found recovery states, point
+`npm run local-server` at a real History Server and use the **Fetch from Spark History Server**
+disclosure.
+
 `packages/core/test/fixtures/aqe-skew-spark-3.5.ndjson` and `aqe-skew-spark-4.0.ndjson` are
 real local-mode runs (Spark 3.5.9 and 4.0.4) of three queries over 1M rows with 60% on one key,
 joined to a 2,000-row table with auto-broadcast off, 16 shuffle partitions, a 2 MB skew
