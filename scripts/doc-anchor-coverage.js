@@ -1,7 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DETECTORS } from '../packages/core/src/detectors.ts';
+import { detectorCatalog } from '../packages/core/src/detector-catalog.ts';
 import { DieError, ensureTuningDocs } from './fetch-tuning-docs.mjs';
 
 // Detector -> doc-anchor coverage contract: every detector docAnchor must
@@ -49,8 +50,111 @@ export function computeDocAnchorCoverage(detectors, anchors) {
   return { deadLinks, orphaned };
 }
 
+// Stamp drift is reported as warnings until the reference stamps every detector page.
+// Set to true to make the checks below fail the run.
+export const FAIL_ON_STAMP_DRIFT = false;
+
+/**
+ * Compares detector versions with the "reviewed against detector version" stamps that
+ * reference pages carry in their `detectors` map (anchors.json mirrors the manifest).
+ * A detector with several stamps counts as reviewed at the highest one.
+ * @param {readonly { type: string, version: number }[]} catalog
+ * @param {readonly { anchor: string, detectors?: Record<string, number> }[]} anchors
+ */
+export function computeDetectorStampDrift(catalog, anchors) {
+  const stamped = new Map(); // type -> { version, anchor } for the highest stamp
+  for (const entry of anchors) {
+    for (const [type, version] of Object.entries(entry.detectors ?? {})) {
+      if (version > (stamped.get(type)?.version ?? -1)) stamped.set(type, { version, anchor: entry.anchor });
+    }
+  }
+  // A type can have several catalog rows; its version is the highest.
+  const versions = new Map();
+  for (const d of catalog) versions.set(d.type, Math.max(d.version, versions.get(d.type) ?? 0));
+  const types = [...versions.keys()].sort();
+  const unstamped = types.filter((t) => !stamped.has(t));
+  const stale = types
+    .filter((t) => stamped.has(t) && versions.get(t) > stamped.get(t).version)
+    .map((t) => ({ type: t, version: versions.get(t), stamp: stamped.get(t).version, anchor: stamped.get(t).anchor }));
+  return { unstamped, stale, total: types.length };
+}
+
+// A key is not preceded by a word character or dot (so class names such as
+// org.apache.spark.serializer.X are skipped), and not followed by more key text or `(`
+// (so spark.executor.memory does not match inside spark.executor.memoryOverhead, and
+// spark.sql(...) is a call, not a key). spark.conf.* is the runtime config API, not a key.
+// In detector sources a quoted string ending in a dot, such as 'spark.sql.adaptive.', is a
+// key prefix, not a key.
+const KEY_START = String.raw`(?<![\w.])`;
+const KEY_END = String.raw`(?![\w(]|\.\w)`;
+const SPARK_KEY = new RegExp(
+  `${KEY_START}spark\\.(?!conf\\.)[A-Za-z][A-Za-z0-9_.]*[A-Za-z0-9]${KEY_END}(?!\\.['"\`])`,
+  'g',
+);
+
+/**
+ * Every spark.* key named in the given detector sources.
+ * @param {readonly string[]} sources
+ * @returns {string[]}
+ */
+export function collectSparkKeys(sources) {
+  return [...new Set(sources.flatMap((text) => text.match(SPARK_KEY) ?? []))].sort();
+}
+
+/**
+ * Keys that appear nowhere in the reference text.
+ * @param {readonly string[]} keys
+ * @param {string} referenceText
+ * @returns {string[]}
+ */
+export function findUnreferencedSparkKeys(keys, referenceText) {
+  return keys.filter((key) => !new RegExp(`${KEY_START}${key.replaceAll('.', '\\.')}${KEY_END}`).test(referenceText));
+}
+
+/**
+ * Text of every file under `dir` whose name ends in one of `extensions`.
+ * @param {string} dir
+ * @param {readonly string[]} extensions
+ * @returns {string[]}
+ */
+function readTree(dir, extensions) {
+  return readdirSync(dir, { withFileTypes: true, recursive: true })
+    .filter((e) => e.isFile() && extensions.some((x) => e.name.endsWith(x)))
+    .map((e) => readFileSync(join(e.parentPath, e.name), 'utf8'));
+}
+
 export function isDirectExecution(scriptPath = process.argv[1], moduleUrl = import.meta.url) {
   return Boolean(scriptPath) && resolve(scriptPath) === fileURLToPath(moduleUrl);
+}
+
+/**
+ * Prints the stamp and spark.* key warnings; returns how many there were.
+ * @param {string} root
+ * @param {readonly { anchor: string, detectors?: Record<string, number> }[]} anchors
+ * @returns {number}
+ */
+function reportStampDrift(root, anchors) {
+  const pin = JSON.parse(readFileSync(join(root, 'packages/core/src/docs-content/upstream.json'), 'utf8')).commit;
+  const reference = `reference ${pin.slice(0, 7)}`;
+  const { unstamped, stale, total } = computeDetectorStampDrift(detectorCatalog(), anchors);
+  const detectorsDir = join(root, 'packages/core/src/detectors');
+  const keys = collectSparkKeys(readTree(detectorsDir, ['.ts']));
+  const docs = join(root, 'packages/core/src/docs-content');
+  const referenceText = [...readTree(join(docs, 'chapters'), ['.md']), ...readTree(join(docs, 'tuning'), ['.md'])].join('\n');
+  const missingKeys = findUnreferencedSparkKeys(keys, referenceText);
+
+  const level = FAIL_ON_STAMP_DRIFT ? 'error' : 'warning';
+  const lines = [
+    ...stale.map((s) => `detector ${s.type} is at version ${s.version}, page #${s.anchor} was reviewed at ${s.stamp} (+${s.version - s.stamp}); ${reference}`),
+    ...(unstamped.length === total
+      ? [`no reference page stamps a detector version; ${reference}`]
+      : unstamped.map((t) => `detector ${t} is stamped by no reference page; ${reference}`)),
+    ...missingKeys.map((k) => `${k} is read or recommended by a detector but absent from the reference content; ${reference}`),
+  ];
+  // On GitHub Actions each line becomes an annotation, so it shows on the run summary.
+  const prefix = process.env.GITHUB_ACTIONS === 'true' ? `::${level} title=Tuning reference drift::` : `doc-anchor coverage ${level}: `;
+  for (const line of lines) console.warn(`${prefix}${line}`);
+  return lines.length;
 }
 
 // CLI entry: same report as tests/doc-anchor-coverage.test.js but exit-coded.
@@ -67,10 +171,11 @@ function main() {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');
   const anchors = JSON.parse(readFileSync(join(root, 'packages/core/src/docs-content/chapters/nav-index.json'), 'utf8'));
   const { deadLinks, orphaned } = computeDocAnchorCoverage(DETECTORS, anchors);
+  const driftCount = reportStampDrift(root, anchors);
 
   if (!deadLinks.length && !orphaned.length) {
     console.log('doc-anchor coverage: no dead links or orphaned Detector Catalog anchors.');
-    return 0;
+    return FAIL_ON_STAMP_DRIFT && driftCount ? 1 : 0;
   }
 
   console.error(

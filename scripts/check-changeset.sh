@@ -67,4 +67,29 @@ if [ -z "$HAS_CHANGESET" ]; then
   exit 1
 fi
 
+# A change under a detector folder must bump that detector's `version`, or a changeset
+# must say the change does not alter tuning knowledge (the reference pages are stamped
+# with the version they were reviewed against; see doc-anchor-coverage.js).
+DETECTOR_DIRS=$(echo "$CHANGED" | sed -n 's|^\(packages/core/src/detectors/[^/]*\)/.*|\1|p' | sort -u)
+EXEMPT=""
+for f in $HAS_CHANGESET; do
+  grep -qi 'does not alter tuning knowledge' "$f" && EXEMPT=1
+done
+if [ -z "$EXEMPT" ]; then
+  UNBUMPED=""
+  for dir in $DETECTOR_DIRS; do
+    DIFF=$(git diff -U0 "origin/${BASE_REF}...HEAD" -- "$dir")
+    OLD_VERSIONS=$(echo "$DIFF" | grep -E '^-' | grep -Eo '[^A-Za-z]version: [0-9]+' | sort -u || true)
+    NEW_VERSIONS=$(echo "$DIFF" | grep -E '^\+' | grep -Eo '[^A-Za-z]version: [0-9]+' | sort -u || true)
+    if [ -z "$NEW_VERSIONS" ] || [ "$OLD_VERSIONS" = "$NEW_VERSIONS" ]; then
+      UNBUMPED="$UNBUMPED $dir"
+    fi
+  done
+  if [ -n "$UNBUMPED" ]; then
+    echo "These detector folders changed without a version bump:$UNBUMPED"
+    echo "Raise the detector's \`version\` in its detect.ts, or state \"does not alter tuning knowledge\" in a changeset."
+    exit 1
+  fi
+fi
+
 echo "Changeset present, ok."

@@ -5,10 +5,100 @@ import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { DETECTORS } from '@sparkforensics/core/analysis';
-import { computeDocAnchorCoverage } from '../scripts/doc-anchor-coverage.js';
+import {
+  collectSparkKeys,
+  computeDetectorStampDrift,
+  computeDocAnchorCoverage,
+  findUnreferencedSparkKeys,
+} from '../scripts/doc-anchor-coverage.js';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const CLI_SCRIPT = join(root, 'scripts', 'doc-anchor-coverage.js');
+
+describe('computeDetectorStampDrift', () => {
+  const catalog = [
+    { type: 'skew', version: 3 },
+    { type: 'gc', version: 1 },
+    { type: 'gc', version: 2 },
+    { type: 'spill', version: 1 },
+  ];
+
+  it('reports a detector newer than its page stamp, with the delta inputs', () => {
+    const anchors = [{ anchor: 'bottleneck-skew', detectors: { skew: 2, gc: 2, spill: 1 } }];
+
+    expect(computeDetectorStampDrift(catalog, anchors)).toEqual({
+      unstamped: [],
+      stale: [{ type: 'skew', version: 3, stamp: 2, anchor: 'bottleneck-skew' }],
+      total: 3,
+    });
+  });
+
+  it('reports a detector that no page stamps, and treats a repeated type as its highest version', () => {
+    const anchors = [{ anchor: 'a', detectors: { skew: 3, gc: 2 } }, { anchor: 'b' }];
+
+    expect(computeDetectorStampDrift(catalog, anchors)).toMatchObject({ unstamped: ['spill'], stale: [] });
+  });
+
+  it('counts the highest stamp when several pages stamp one detector', () => {
+    /** @type {{ anchor: string, detectors: Record<string, number> }[]} */
+    const anchors = [
+      { anchor: 'old', detectors: { skew: 1, gc: 2, spill: 1 } },
+      { anchor: 'new', detectors: { skew: 3 } },
+    ];
+
+    expect(computeDetectorStampDrift(catalog, anchors)).toMatchObject({ unstamped: [], stale: [] });
+  });
+
+  it('reports every detector as unstamped while no page carries stamps', () => {
+    expect(computeDetectorStampDrift(catalog, [{ anchor: 'a' }])).toMatchObject({
+      unstamped: ['gc', 'skew', 'spill'],
+      total: 3,
+    });
+  });
+});
+
+describe('spark.* key check', () => {
+  it('collects keys from detector sources and skips class names', () => {
+    const sources = [
+      "const a = 'spark.sql.shuffle.partitions'; // see spark.executor.memory.",
+      "const k = 'org.apache.spark.serializer.KryoSerializer'; const b = 'spark.sql.shuffle.partitions';",
+    ];
+
+    expect(collectSparkKeys(sources)).toEqual(['spark.executor.memory', 'spark.sql.shuffle.partitions']);
+  });
+
+  it('returns the keys the reference text never mentions', () => {
+    const reference = 'Set `spark.executor.memory` and spark.sql.shuffle.partitions.';
+
+    expect(findUnreferencedSparkKeys(['spark.executor.memory', 'spark.sql.adaptive.enabled'], reference)).toEqual([
+      'spark.sql.adaptive.enabled',
+    ]);
+  });
+
+  it('does not count a longer key or a class name as a mention of a shorter key', () => {
+    const reference = 'Raise spark.executor.memoryOverhead, set spark.speculation.multiplier, use org.apache.spark.serializer.KryoSerializer.';
+
+    expect(
+      findUnreferencedSparkKeys(['spark.executor.memory', 'spark.speculation', 'spark.serializer'], reference),
+    ).toEqual(['spark.executor.memory', 'spark.speculation', 'spark.serializer']);
+  });
+
+  it('counts a key that ends a sentence', () => {
+    expect(findUnreferencedSparkKeys(['spark.speculation'], 'Turn on spark.speculation.')).toEqual([]);
+  });
+
+  it('skips a quoted key prefix that ends in a dot', () => {
+    const sources = ["if (r.key.startsWith('spark.sql.adaptive.')) return 'aqe'; // spark.sql.adaptive.enabled"];
+
+    expect(collectSparkKeys(sources)).toEqual(['spark.sql.adaptive.enabled']);
+  });
+
+  it('skips method calls and the runtime config API', () => {
+    const sources = ["spark.sql('select 1'); // effectiveConf reads what `spark.conf.set` changed", "spark.conf.set('spark.sql.adaptive.enabled', 'true')"];
+
+    expect(collectSparkKeys(sources)).toEqual(['spark.sql.adaptive.enabled']);
+  });
+});
 
 describe('computeDocAnchorCoverage', () => {
   it('reports no dead links or orphans when every anchor is covered both ways', () => {
@@ -111,5 +201,18 @@ describe('doc-anchor-coverage.js CLI entry (exit-coded, run for real)', () => {
     } else {
       expect(stderr).toContain('doc-anchor coverage:');
     }
+  });
+
+  it('prints the same drift lines as GitHub warning annotations on GitHub Actions', () => {
+    const run = (/** @type {string} */ githubActions) =>
+      spawnSync('node', [CLI_SCRIPT], { encoding: 'utf8', env: { ...process.env, GITHUB_ACTIONS: githubActions } }).stderr;
+    const messages = (/** @type {string} */ stderr, /** @type {string} */ prefix) =>
+      stderr.split('\n').filter((line) => line.startsWith(prefix)).map((line) => line.slice(prefix.length));
+
+    const plain = messages(run(''), 'doc-anchor coverage warning: ');
+    const annotated = run('true');
+
+    expect(messages(annotated, '::warning title=Tuning reference drift::')).toEqual(plain);
+    expect(annotated).not.toContain('doc-anchor coverage warning:');
   });
 });
