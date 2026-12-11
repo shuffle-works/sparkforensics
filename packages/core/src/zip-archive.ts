@@ -11,6 +11,7 @@
 // parts over in archive order, not the order they must be parsed in. The
 // central directory has the real sizes and lets the caller pick the order.
 import { UnzipInflate, strFromU8 } from './vendor/fflate.js';
+import { DEFAULT_DECODE_LIMITS, createOutputGuard, type DecodeLimits } from './decode-limits.ts';
 
 export type ZipSource = {
   size: number;
@@ -125,13 +126,18 @@ export async function listZipEntries(source: ZipSource): Promise<ZipEntry[]> {
  * Streams one entry's decompressed bytes to `onChunk`, reading `chunkSize`
  * compressed bytes at a time and awaiting `onChunk` before reading more, so an
  * async consumer (an off-thread zstd decoder) applies backpressure. `onRead`
- * reports compressed bytes consumed, for progress.
+ * reports compressed bytes consumed, for progress. An entry that inflates past
+ * `limits` (one slice, or the whole entry) throws an InputLimitError.
  */
 export async function streamZipEntry(
   source: ZipSource,
   entry: ZipEntry,
   onChunk: (chunk: Uint8Array) => void | Promise<void>,
-  { chunkSize, onRead }: { chunkSize: number; onRead?: (bytes: number) => void },
+  { chunkSize, onRead, limits = DEFAULT_DECODE_LIMITS }: {
+    chunkSize: number;
+    onRead?: (bytes: number) => void;
+    limits?: Pick<DecodeLimits, 'outputPerPush' | 'outputPerEntry'>;
+  },
 ): Promise<void> {
   const header = await readRange(source, entry.localHeaderOffset, entry.localHeaderOffset + 30);
   if (u32(header, 0) !== LOCAL_HEADER_SIG) throw new Error(`bad local header for "${entry.name}"`);
@@ -143,14 +149,25 @@ export async function streamZipEntry(
   }
 
   const pending: Uint8Array[] = [];
+  const guard = createOutputGuard(limits);
   let inflateError: Error | null = null;
   // The library's typings do not declare its streaming constructor.
   // ast-grep-ignore: no-unknown-cast
   const inflater = entry.compression === 8 ? new (UnzipInflate as unknown as ZipEntryInflaterCtor)() : null;
   if (inflater) {
     inflater.ondata = (err, data) => {
-      if (err) inflateError = err;
-      else if (data.length) pending.push(data);
+      if (err) {
+        inflateError = err;
+        return;
+      }
+      if (!data.length) return;
+      try {
+        guard.add(data.length);
+      } catch (e) {
+        inflateError = e instanceof Error ? e : new Error(String(e));
+        return;
+      }
+      pending.push(data);
     };
   }
 
@@ -158,6 +175,7 @@ export async function streamZipEntry(
     const end = Math.min(dataEnd, offset + chunkSize);
     const slice = await readRange(source, offset, end);
     offset = end;
+    guard.beginPush();
     if (inflater) inflater.push(slice, offset >= dataEnd);
     else pending.push(slice);
     if (inflateError) throw inflateError;

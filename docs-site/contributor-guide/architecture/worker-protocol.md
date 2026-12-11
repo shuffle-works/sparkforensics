@@ -100,7 +100,26 @@ and at most three slices' output is ever queued. The final `push()` resolves
 once every slice is acknowledged. When `streamFile` gives up mid-stream (for
 example a failed file read) it calls `cancel()`. A parse exception inside a
 `chunk` handler makes the client post `cancel` itself and fail the stream,
-which surfaces on the next `push()`.
+which surfaces on the next `push()`. The window counts input, so each slice's output
+is capped too: the worker stops a slice that decodes to more than 128 MiB and sends
+`error`, and the client fails the stream when more than that arrives between two
+`consumed` replies.
+
+### Decoded size limits
+
+A small input can expand without bound, so `packages/core/src/decode-limits.ts`
+names the caps and the parser fails with an `InputLimitError` when one is passed:
+
+- 128 MiB of output from one input slice, in `streamFile`, the zip entry reader and the
+  decompress worker. A zip entry also stops at 64 GiB of output.
+- 256 Mi characters in one NDJSON line, in `buildChunkDecoder`. The error reads
+  `Line too long`.
+- 32 MiB for the compressed or decompressed length of one LZ4Block or Snappy block, the
+  largest block LZ4BlockOutputStream writes. A block that yields a different length from
+  its header, or a match offset before the start of the output, is corrupt and throws.
+
+Real logs sit far below these: they compress 15 to 20 times and Spark writes 32 KB blocks.
+`runParse` reports a limit error as `Could not read "<name>": ...`, not as a codec failure.
 
 When the nested worker cannot start (`new Worker` throws or its script fails to
 load), the parse worker logs a warning

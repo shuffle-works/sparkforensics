@@ -33,6 +33,7 @@ import { effectiveSparkConf } from './spark-conf.ts';
 import { identifyRunPlatform, type RunPlatform } from './run-platform.ts';
 import type { ParserEmit, ParserMessage } from './parser-messages.ts';
 import { DRIVER_EXECUTOR_ID } from './executor-peaks.ts';
+import { MAX_LINE_CHARS, lineTooLong } from './decode-limits.ts';
 import type {
   AppResources, Job, ExecutorAddedEvent, ExecutorRemovedEvent, PlanNode, RddInfo, SparkAppInfo, EvidenceInputs, StageAttemptTotals,
 } from './types';
@@ -276,7 +277,7 @@ export interface JoinedLine {
   tail: string;
 }
 
-export function buildChunkDecoder() {
+export function buildChunkDecoder(maxLineChars: number = MAX_LINE_CHARS) {
   const decoder = new TextDecoder('utf-8');
   // Decoded partial line after the last newline, carried to the next chunk, and its flat first
   // piece (pending itself until later text is appended to it).
@@ -385,6 +386,7 @@ export function buildChunkDecoder() {
       } else {
         pending = pending + text;
       }
+      if (pending.length > maxLineChars) throw lineTooLong(maxLineChars);
     } else {
       // Zero-length lines are dropped to match a `.filter(l => l.length)`.
       let first: string;
@@ -677,6 +679,13 @@ export function accumulateTask(
   event: z.infer<typeof TaskEndEventSchema>, state: ParserState, accumulableIds?: readonly number[],
 ): null {
   foldTaskExecutorMetrics(event, state);
+  // Without both times the task has no duration; a missing one read as 0 would give an
+  // epoch-sized figure. The line is unusable, so it counts as skipped.
+  const taskInfo = event['Task Info'];
+  if (!Number.isFinite(taskInfo?.['Launch Time']) || !Number.isFinite(taskInfo?.['Finish Time'])) {
+    state.skippedLines++;
+    return null;
+  }
   const stageId = event['Stage ID'];
   const stage = state.stages.get(stageId);
   if (!stage) return null;
@@ -967,7 +976,8 @@ export function updateEnvironment(event: z.infer<typeof EnvironmentUpdateEventSc
 export function startJob(event: z.infer<typeof JobStartEventSchema>, state: ParserState): null {
   const stageIds = event['Stage IDs'] ?? [];
   const sqlExecIdStr = event['Properties']?.['spark.sql.execution.id'];
-  const sqlExecutionId = sqlExecIdStr != null ? parseInt(String(sqlExecIdStr), 10) : null;
+  const parsedExecutionId = sqlExecIdStr != null ? parseInt(String(sqlExecIdStr), 10) : null;
+  const sqlExecutionId = parsedExecutionId !== null && Number.isFinite(parsedExecutionId) ? parsedExecutionId : null;
   if (sqlExecutionId != null) {
     if (!state.sqlExecStages.has(sqlExecutionId)) state.sqlExecStages.set(sqlExecutionId, new Set());
     const stageSet = state.sqlExecStages.get(sqlExecutionId)!;
@@ -1264,7 +1274,8 @@ export function startSqlExecution(event: z.infer<typeof SqlExecutionStartEventSc
     state.executorAccumState.set(exec.id, new Map());
     setExchangeColumns(state, exec.id, event.physicalPlanDescription);
   }
-  return { type: 'sql', data: exec };
+  // The raw plan stays worker-side: only the resolved `sqlPlan` tree goes to the main thread.
+  return { type: 'sql', data: { ...exec, sparkPlanInfo: null } };
 }
 
 function setExchangeColumns(state: ParserState, executionId: number, description: string | undefined): void {
@@ -1341,6 +1352,9 @@ export function applyAdaptiveExecutionUpdate(
 ): { type: 'sql'; data: SqlExecutionRecord } | null {
   const exec = state.sqlExecutions.get(event.executionId);
   if (!exec) return null; // late update for an unseen execution, discard (same pattern as applyDriverAccumUpdates)
+  // The plan is resolved and posted: a later update would repost the execution without its planTree
+  // (onSql overwrites) and put a raw plan back on the record.
+  if (state.resolvedPlanExecutions.has(event.executionId)) return null;
   if (event.sparkPlanInfo != null) {
     exec.sparkPlanInfo = event.sparkPlanInfo;
     setExchangeColumns(state, event.executionId, event.physicalPlanDescription);

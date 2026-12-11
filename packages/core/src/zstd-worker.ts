@@ -3,6 +3,7 @@
 // drives it through zstd-worker-client.ts; both ends of the message protocol live in the types
 // below, and zstd-worker-client.ts documents the flow control.
 import { Decompress as ZstdDecompress } from './vendor/fzstd.js';
+import { MAX_OUTPUT_PER_PUSH, createOutputGuard } from './decode-limits.ts';
 
 // Parse worker -> decompress worker. `seq` numbers a stream's input slices from 0.
 export type ZstdWorkerRequest =
@@ -33,11 +34,15 @@ type StreamingDecoderCtor = new (onChunk: (chunk: Uint8Array) => void) => Stream
 export function createZstdWorkerHandler(
   post: ZstdWorkerPost,
   batchBytes: number = OUTPUT_BATCH_BYTES,
+  maxOutputPerSlice: number = MAX_OUTPUT_PER_PUSH,
 ): (msg: ZstdWorkerRequest) => void {
   let streamId = -1;
   let decoder: StreamingDecoder | null = null;
   let batch = new Uint8Array(batchBytes);
   let batchUsed = 0;
+  // Counts the bytes one input slice decodes to. A few KB of RLE blocks decode to gigabytes, so
+  // the guard stops the slice before it posts them all.
+  const guard = createOutputGuard({ outputPerPush: maxOutputPerSlice });
 
   // Hand `batch` over without copying it again: transfer its whole buffer with the filled
   // length and start a fresh one. fzstd's chunk is a view of a buffer it reuses, so the copy
@@ -51,6 +56,7 @@ export function createZstdWorkerHandler(
   };
 
   const collect = (chunk: Uint8Array) => {
+    guard.add(chunk.length);
     let offset = 0;
     while (offset < chunk.length) {
       const n = Math.min(chunk.length - offset, batchBytes - batchUsed);
@@ -81,6 +87,7 @@ export function createZstdWorkerHandler(
       return;
     }
     try {
+      guard.beginPush();
       decoder.push(new Uint8Array(msg.bytes), msg.final);
       flush();
     } catch (e) {
