@@ -284,7 +284,14 @@ shuffle, often a partition-count problem: raise `spark.sql.shuffle.partitions`
 when the stage ran that many tasks, lower
 `spark.sql.adaptive.advisoryPartitionSizeInBytes` when AQE coalesced them, or
 raise the stage's own `repartition(n)` or RDD parallelism; or check for a
-large per-task data volume driving heavy shuffle and spill. On a stage that
+large per-task data volume driving heavy shuffle and spill. When AQE
+coalesced the shuffle into tasks that each read less than the effective
+`spark.sql.adaptive.advisoryPartitionSizeInBytes` (`evidence.partitions` is
+`sufficient`), the advisory size is not the limit and no partition advice is
+given: check what the stage computes. With
+`spark.sql.adaptive.coalescePartitions.parallelismFirst` on, AQE also sizes merged
+tasks from the shuffle's total size over the default parallelism, and the
+finding says so. On a stage that
 reads input files and no shuffle, check input file sizes and lower
 `spark.sql.files.maxPartitionBytes`. `evidence.reads` says which case
 applied (`shuffle`, `input` or `other`).

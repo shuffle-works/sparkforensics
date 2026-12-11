@@ -688,6 +688,11 @@ describe('remediation fits the stage, plan and effective conf across finding typ
       expect(f.recommendation).toMatch(/broadcast join/);
       expect(f.recommendation).not.toMatch(/increasing spark\.sql\.shuffle\.partitions/);
     });
+    it('never offers the advisory size to tasks that read less than the advisory size', () => {
+      const f = of('shuffle', [makeTypedStage({ shuffleReadBytes: 60 * MiB, taskCount: 2, sqlExecutionId: 1 })], app({}, '3.5.3'));
+      expect(f.partitions).toBe('sufficient');
+      expect(f.remediation).toEqual([]);
+    });
     it('points at the advisory partition size when AQE coalesced a shuffle that is still large', () => {
       const f = of('shuffle', [makeTypedStage({ shuffleReadBytes: 600 * MiB, taskCount: 2, sqlExecutionId: 1 })], app({}, '3.5.3'));
       expect(f.partitions).toBe('aqeCoalesced');
@@ -1016,7 +1021,7 @@ describe('partition-count advice follows what sized the stage', () => {
       const tinyStage = { taskCount: 300, taskDurationP50: 50, taskDurationP95: 100, shuffleReadBytes: 10 * MiB };
       expect(keys(of('tinyTask', tinyStage, config, '3.5.0', planWith(REPARTITION_NUM, null)))).toEqual(['code']);
       expect(keys(of('tinyTask', tinyStage, config, '3.5.0', planWith(REQUIREMENTS, 'coalesced')))).toEqual([PARALLELISM_FIRST, ADVISORY]);
-      const slow = { taskCount: 300, submittedAt: 0, completedAt: 20 * 60000, shuffleReadBytes: 10 * MiB };
+      const slow = { taskCount: 300, submittedAt: 0, completedAt: 20 * 60000, shuffleReadBytes: 30 * GiB };
       expect(keys(of('stageSlowness', slow, config, '3.5.0', planWith(REPARTITION_NUM, null)))).toEqual(['code']);
       expect(keys(of('stageSlowness', slow, config, '3.5.0', planWith(REQUIREMENTS, 'coalesced')))).toEqual([ADVISORY]);
     });
@@ -1042,7 +1047,39 @@ describe('partition-count advice follows what sized the stage', () => {
   });
 
   describe('stageSlowness', () => {
-    const slow = { taskCount: 400, submittedAt: 0, completedAt: 20 * 60000, shuffleReadBytes: 10 * MiB };
+    const slow = { taskCount: 400, submittedAt: 0, completedAt: 20 * 60000, shuffleReadBytes: 30 * GiB };
+    const tiny2 = { taskCount: 2, submittedAt: 0, completedAt: 20 * 60000 };
+    const cfg = { 'spark.sql.shuffle.partitions': '400' };
+
+    it('gives no partition advice when each task reads less than the advisory size', () => {
+      const f = of('stageSlowness', { ...tiny2, shuffleReadBytes: 24 * MiB }, cfg);
+      expect(f.partitions).toBe('sufficient');
+      expect(f.remediation).toEqual([]);
+      expect(f.recommendation).toMatch(/its 2 tasks read about 13 MB each, under the 64MB advisory partition size/);
+      expect(f.recommendation).not.toMatch(/partition-count problem|lower spark\.sql\.adaptive\.advisoryPartitionSizeInBytes/);
+      expect(coreFindingGenericRecommendation(f)).not.toMatch(/advisoryPartitionSizeInBytes|shuffle\.partitions/);
+    });
+
+    it('keeps the advisory advice when each task reads more than the advisory size', () => {
+      const f = of('stageSlowness', { ...tiny2, shuffleReadBytes: 400 * MiB }, cfg);
+      expect(f.partitions).toBeUndefined();
+      expect(keys(f)).toEqual([ADVISORY]);
+      expect(f.recommendation).toMatch(/partition-count problem.*lower spark\.sql\.adaptive\.advisoryPartitionSizeInBytes/);
+    });
+
+    it('compares against the effective advisory size, logged or set by the query', () => {
+      const stage = { ...tiny2, shuffleReadBytes: 200 * MiB };
+      expect(of('stageSlowness', stage, cfg).partitions).toBeUndefined();
+      expect(of('stageSlowness', stage, { ...cfg, [ADVISORY]: '128MB' }).partitions).toBe('sufficient');
+    });
+
+    it('says AQE sizes merged tasks from the default parallelism only while parallelismFirst is on', () => {
+      const stage = { ...tiny2, shuffleReadBytes: 24 * MiB };
+      expect(of('stageSlowness', stage, cfg).recommendation).toMatch(new RegExp(`with ${PARALLELISM_FIRST} on`));
+      const off = of('stageSlowness', stage, { ...cfg, [PARALLELISM_FIRST]: 'false' });
+      expect(off.partitions).toBe('sufficient');
+      expect(off.recommendation).not.toMatch(/parallelismFirst/);
+    });
 
     it('never offers spark.default.parallelism', () => {
       for (const [stage, config] of /** @type {[Partial<Stage>, Config][]} */ ([[slow, { 'spark.sql.shuffle.partitions': '400' }], [{ ...slow, taskCount: 120 }, { 'spark.sql.shuffle.partitions': '400' }], [slow, { 'spark.sql.shuffle.partitions': '64' }]])) {

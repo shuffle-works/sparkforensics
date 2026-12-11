@@ -4,18 +4,20 @@ import type { Finding, ImpactEstimate, FindingOf } from '../../types.ts';
 import { defineStageDetector } from '../define.ts';
 import { slowShuffleFix, stageReads } from '../partition.ts';
 import type { NumericFinding } from '../finding-bases.ts';
-import type { AllKeys, StageReads } from '../../finding-types.ts';
+import type { AllKeys, ShufflePartitions, StageReads } from '../../finding-types.ts';
 import type { DiscriminatorSlot } from '../../finding-meta.ts';
 
 export interface StageSlownessEvidence {
   // What the stage reads, which decides the fix: a shuffle, input files, or neither.
   reads?: StageReads;
+  // 'sufficient' where the tasks already read less than the advisory partition size, so no partition-count advice applies.
+  partitions?: ShufflePartitions;
 }
 
 export interface StageSlownessFinding extends NumericFinding<'stageSlowness'>, StageSlownessEvidence {}
 
 export const stageSlownessDetector = defineStageDetector({
-  type: 'stageSlowness', order: 65, bandPolicy: 'derived', fixEffort: 'code', version: 2,
+  type: 'stageSlowness', order: 65, bandPolicy: 'derived', fixEffort: 'code', version: 3,
   emits: ['stageSlowness'],
   docAnchor: '#bottleneck-stage-slowness',
   thresholds: { infoMin: 15 },
@@ -35,7 +37,9 @@ export const stageSlownessDetector = defineStageDetector({
     // that reads input files gets the input-partitioning remedy instead.
     const reads = stageReads(stage);
     const shuffleFix = reads === 'shuffle' ? slowShuffleFix(stage, ctx) : null;
-    const recommendation = shuffleFix
+    const recommendation = shuffleFix?.partitions === 'sufficient'
+      ? `This stage ran ${value} minutes with no more specific cause flagged: ${shuffleFix.text}. Check what the stage computes.`
+      : shuffleFix
       ? `This stage ran ${value} minutes with no more specific cause flagged: often a partition-count problem, ${shuffleFix.text}, or check for a large per-task data volume driving heavy shuffle and spill.`
       : reads === 'input'
         ? `This stage ran ${value} minutes with no more specific cause flagged and reads mostly input files: often too few or too uneven input partitions, so check input file sizes and lower spark.sql.files.maxPartitionBytes, or look for a large per-task data volume driving heavy spill.`
@@ -43,6 +47,7 @@ export const stageSlownessDetector = defineStageDetector({
     return {
       type: 'stageSlowness', stageId: stage.id, impactBand,
       metric: 'stageDurationMinutes', value, reads,
+      ...(shuffleFix?.partitions && { partitions: shuffleFix.partitions }),
       recommendation,
       remediation: shuffleFix
         ? shuffleFix.remediation
@@ -82,7 +87,7 @@ export const detectors = [stageSlownessDetector] as const;
 
 /** The public evidence fields per emitted type, as the evidence report lists them. */
 export const evidenceKeys = {
-  stageSlowness: ['reads'],
+  stageSlowness: ['reads', 'partitions'],
 } as const satisfies {
   stageSlowness: readonly AllKeys<StageSlownessEvidence>[];
 };

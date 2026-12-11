@@ -4,6 +4,8 @@ import { IDEAL_BYTES_PER_PARTITION_TASK } from '../impact-model.ts';
 import { codeFix, decreaseConf, increaseConf, setConf } from '../remediation.ts';
 import type { PlanNode } from '../types.ts';
 import type { Remediation, StageReads, ShufflePartitions } from '../finding-types.ts';
+import { parseSparkBytes } from '../spark-conf.ts';
+import { formatBytes } from '../units.ts';
 import { effectiveConf, loggedAs, stageApp } from './conf.ts';
 import type { DetectorApp, DetectorCtx, DetectorStage } from './types.ts';
 
@@ -215,9 +217,24 @@ export function tinyShuffleFix(stage: DetectorStage, ctx: DetectorCtx, coalesceT
 
 // stageSlowness's fix on a stage that reads a shuffle: more tasks. spark.default.parallelism sizes
 // RDD shuffles only (the DataFrame shuffle reads spark.sql.shuffle.partitions), so it is not offered.
-export function slowShuffleFix(stage: DetectorStage, ctx: DetectorCtx): { text: string; remediation: Remediation[] } {
+// `partitions` is 'sufficient' where AQE coalesced the shuffle into tasks that each read less than the
+// effective advisory size: the advisory size caps a merged task, so lowering it cannot add tasks
+// the stage needs, and the text then carries no partition advice.
+export function slowShuffleFix(stage: DetectorStage, ctx: DetectorCtx): { text: string; remediation: Remediation[]; partitions?: 'sufficient' } {
   const { lever, count, key, explicitRepartition } = partitionLever(stage, ctx);
   if (lever === 'aqeCoalesced') {
+    const app = stageApp(ctx, stage);
+    const advisoryConf = effectiveConf(app, ADVISORY_PARTITION_SIZE_KEY);
+    const advisory = parseSparkBytes(advisoryConf);
+    const perTask = stage.shuffleReadBytes / Math.max(1, stage.taskCount);
+    if (advisory != null && perTask < advisory) {
+      const sizing = parallelismFirstOn(app) ? `, and with ${PARALLELISM_FIRST_KEY} on AQE sizes merged tasks from the shuffle's total size over the default parallelism` : '';
+      return {
+        partitions: 'sufficient',
+        text: `its ${stage.taskCount} tasks read about ${formatBytes(perTask)} each, under the ${advisoryConf} advisory partition size${sizing}, so more partitions will not help`,
+        remediation: [],
+      };
+    }
     return {
       text: `AQE coalesced the ${count} configured shuffle partitions into ${stage.taskCount} tasks, so lower ${ADVISORY_PARTITION_SIZE_KEY} to get more of them`,
       remediation: [decreaseConf(ADVISORY_PARTITION_SIZE_KEY)],
