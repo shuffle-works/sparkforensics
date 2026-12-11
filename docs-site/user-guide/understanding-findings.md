@@ -290,15 +290,9 @@ large per-task data volume driving heavy shuffle and spill. When AQE
 coalesced a shuffle that is smaller in total than the effective
 `spark.sql.adaptive.advisoryPartitionSizeInBytes`
 (`evidence.shuffleUnderAdvisory`), AQE merged it into few tasks and the time
-goes to per-row compute. The finding then names an advisory size that spreads
-the shuffle over more tasks: enough to fill the cluster's cores, or double the
-task count when the log has no executor cores, and never under
-`spark.sql.adaptive.coalescePartitions.minPartitionSize`. It also suggests a
-repartition before the expensive step. When that floor leaves no smaller
-size, it suggests only the repartition. With
-`spark.sql.adaptive.coalescePartitions.parallelismFirst` on, AQE also caps merged
-tasks at the shuffle's total size over the default parallelism, and the
-finding says so. On a stage that
+goes to per-row compute. The finding then says so and offers two ways to
+spread the work: a repartition before the expensive step, or a lower advisory
+size. On a stage that
 reads input files and no shuffle, check input file sizes and lower
 `spark.sql.files.maxPartitionBytes`. `evidence.reads` says which case
 applied (`shuffle`, `input` or `other`).

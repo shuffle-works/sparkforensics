@@ -35,7 +35,7 @@ export const shuffleDetector = defineStageDetector({
     const fix = partitions === 'sufficient'
       ? { text: `its ${stage.taskCount} tasks already read about ${perTask} each, so more partitions will not help: consider a broadcast join for the smaller side`, remediation: [] }
       : small
-        ? { text: `${small.merged}: to spread it, ${small.spread}, or add a broadcast join`, remediation: small.remediation }
+        ? { text: `${small.merged}. To spread it, ${small.spread}, or add a broadcast join`, remediation: small.remediation }
       : partitions === 'aqeCoalesced'
         ? { text: `AQE coalesced it into ${stage.taskCount} tasks (from ${count} configured partitions): consider lowering ${ADVISORY_PARTITION_SIZE_KEY} or adding a broadcast join`, remediation: [decreaseConf(ADVISORY_PARTITION_SIZE_KEY)] }
         : partitions === 'ownPartitioning'

@@ -312,9 +312,8 @@ sized it: `spark.sql.shuffle.partitions`, AQE's advisory size or
 `parallelismFirst` where AQE coalesced the stage (`parallelismFirst=false` comes
 first while it is on, the advisory size after it), or a `code` entry where the
 stage's own `repartition(n)` or RDD parallelism did. A coalesced shuffle smaller
-than one advisory partition (`evidence.shuffleUnderAdvisory`) gets a `decrease`
-of the advisory size with a value as an `alternative` to a `code` repartition,
-or only the `code` entry when no smaller size applies. `straggler` carries `evidence.origin` and the same skew
+than one advisory partition (`evidence.shuffleUnderAdvisory`) gets a `code`
+repartition and a `decrease` of the advisory size with no value, as alternatives. `straggler` carries `evidence.origin` and the same skew
 advice as a skew finding on that stage when its `evidence.cause` is `data`; `unattributed` gets no fix, and other causes get advice for that cause. `coldStart` and `autoscalingChurn`
 carry `evidence.dynamicAllocation` (`on` or `off`) and suggest no
 dynamic-allocation property when it is `off`. `underBroadcast` and
