@@ -92,8 +92,8 @@ advice follows the effective conf (`evidence.partitions`): `raise` when the
 property limits the stage, `sufficient` when the tasks already read a good
 size each, `aqeCoalesced` when AQE merged the partitions of a stage in a SQL
 execution (lower `spark.sql.adaptive.advisoryPartitionSizeInBytes`; for a
-shuffle smaller than one advisory partition, the finding names the value and
-suggests a repartition before the expensive step), and
+shuffle smaller than one advisory partition, the finding offers a repartition
+before the expensive step or a lower advisory size, with no value), and
 `ownPartitioning` when the property did not size the stage: it is already high
 enough, or the stage's exchange has no AQE shuffle read over it. The stage's own
 `repartition(n)` or RDD parallelism limits it, as for any stage outside a SQL
