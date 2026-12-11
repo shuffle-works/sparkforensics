@@ -219,12 +219,12 @@ export function tinyShuffleFix(stage: DetectorStage, ctx: DetectorCtx, coalesceT
 // a larger shuffle. AQE merges toward min(advisory, total / minNumPartitions), minNumPartitions being
 // defaultParallelism with parallelismFirst on and 1 with it off (ShufflePartitionsUtil.coalescePartitions
 // at v3.5.0), so such a shuffle ends in few tasks and the time goes to per-row compute.
-export function smallCoalescedShuffleFix(stage: DetectorStage, ctx: DetectorCtx): { merged: string; spread: string; remediation: Remediation[] } | null {
+export function smallCoalescedShuffleFix(stage: DetectorStage, ctx: DetectorCtx): { tasks: string; spread: string; remediation: Remediation[] } | null {
   const advisory = parseSparkBytes(effectiveConf(stageApp(ctx, stage), ADVISORY_PARTITION_SIZE_KEY));
   if (advisory == null || stage.shuffleReadBytes >= advisory) return null;
   const repartition = 'repartition before the expensive step';
   return {
-    merged: `AQE merged its small shuffle (${formatBytes(stage.shuffleReadBytes)}) into ${stage.taskCount} task${stage.taskCount === 1 ? '' : 's'}`,
+    tasks: `${stage.taskCount} task${stage.taskCount === 1 ? '' : 's'}`,
     spread: `${repartition} or lower ${ADVISORY_PARTITION_SIZE_KEY}`,
     remediation: alternatives([codeFix(repartition)], [decreaseConf(ADVISORY_PARTITION_SIZE_KEY)]),
   };
@@ -241,7 +241,7 @@ export function slowShuffleFix(stage: DetectorStage, ctx: DetectorCtx): { text: 
     if (small) {
       return {
         shuffleUnderAdvisory: true,
-        text: `${small.merged}, so the time goes to per-row compute. To spread it, ${small.spread}`,
+        text: `AQE merged its small shuffle (${formatBytes(stage.shuffleReadBytes)}) into ${small.tasks}, so the time goes to per-row compute. To spread it, ${small.spread}`,
         remediation: small.remediation,
       };
     }

@@ -697,7 +697,7 @@ describe('remediation fits the stage, plan and effective conf across finding typ
         { kind: 'code', surface: 'code', hint: 'repartition before the expensive step', alternative: 1 },
         { ...key('spark.sql.adaptive.advisoryPartitionSizeInBytes', 'decrease'), alternative: 2 },
       ]);
-      expect(f.recommendation).toBe('210 MB shuffled in this stage: AQE merged its small shuffle (210 MB) into 1 task. To spread it, repartition before the expensive step or lower spark.sql.adaptive.advisoryPartitionSizeInBytes, or add a broadcast join.');
+      expect(f.recommendation).toBe('210 MB shuffled in this stage: AQE merged it into 1 task. To spread it, repartition before the expensive step or lower spark.sql.adaptive.advisoryPartitionSizeInBytes, or add a broadcast join.');
       const larger = of('shuffle', [stage], app({}, '3.5.3'));
       expect(larger.remediation).toEqual([key('spark.sql.adaptive.advisoryPartitionSizeInBytes', 'decrease')]);
       expect(larger.recommendation).not.toMatch(/small shuffle/);
