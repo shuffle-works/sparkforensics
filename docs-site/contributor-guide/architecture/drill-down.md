@@ -122,7 +122,17 @@ and docs usable when `dist/` is deployed under a URL subpath.
 against every detector's `docAnchor` and warns (never fails) on dead links
 (detector points at an anchor the nav index doesn't have) or orphaned
 Detector Catalog anchors (no detector points at them); see
-`scripts/doc-anchor-coverage.js`. The landing page
+`scripts/doc-anchor-coverage.js`. The same script, run by `npm run doc-anchor-coverage`,
+prints warnings for tuning-reference drift:
+
+- Each reference page lists, in the `detectors` map of its `nav-index.json` entry, the detector version it was last reviewed against (for example `{ skew: 3 }`). The script warns about a detector whose version is newer than its highest stamp, and about a detector no page stamps. While no page carries stamps, it prints one line.
+- Every `spark.*` key in `packages/core/src/detectors/` must appear in the reference chapters or tuning pages. The script warns about each key that does not.
+
+Both checks are warn-only. Set `FAIL_ON_STAMP_DRIFT` in the script to make them fail the run.
+
+The weekly `tuning-reference-drift` workflow runs the script against the regenerated upstream docs. Stamps are owned by the reference repo: land the page review there first, then bump the pin. For the detector side of the rule, see [Changesets and releases](../contributing.md#changesets-and-releases).
+
+The landing page
 (`docs-site/tuning-reference/index.md`, the symptom-picker entry page) is
 hand-authored, committed markdown, unlike the generated pages next to it.
 

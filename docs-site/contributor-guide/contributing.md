@@ -45,6 +45,12 @@ answer its prompts, and commit the generated `.changeset/*.md` file. CI's
 instructions to fix it. `docs-site/` and `docs/` are exempt: doc-only changes
 don't need one.
 
+A change under `packages/core/src/detectors/<folder>/` must also raise that
+detector's `version` in its `detect.ts`, because reference pages record the
+detector version they were reviewed against. If the change leaves tuning
+knowledge as it was (a rename, a refactor), write "does not alter tuning
+knowledge" in a changeset instead. `scripts/check-changeset.sh` enforces both.
+
 Needing a changeset doesn't mean getting published, though. Only
 `packages/cli`, `packages/mcp`, `packages/server`, and the two alias packages
 publish to npm. The aliases, `packages/analyze` (`sparkforensics-analyze`) and

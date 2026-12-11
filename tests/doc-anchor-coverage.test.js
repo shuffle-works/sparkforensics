@@ -5,10 +5,80 @@ import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { DETECTORS } from '@sparkforensics/core/analysis';
-import { computeDocAnchorCoverage } from '../scripts/doc-anchor-coverage.js';
+import {
+  FAIL_ON_STAMP_DRIFT,
+  collectSparkKeys,
+  computeDetectorStampDrift,
+  computeDocAnchorCoverage,
+  findUnreferencedSparkKeys,
+} from '../scripts/doc-anchor-coverage.js';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const CLI_SCRIPT = join(root, 'scripts', 'doc-anchor-coverage.js');
+
+describe('computeDetectorStampDrift', () => {
+  const catalog = [
+    { type: 'skew', version: 3 },
+    { type: 'gc', version: 1 },
+    { type: 'gc', version: 2 },
+    { type: 'spill', version: 1 },
+  ];
+
+  it('reports a detector newer than its page stamp, with the delta inputs', () => {
+    const anchors = [{ anchor: 'bottleneck-skew', detectors: { skew: 2, gc: 2, spill: 1 } }];
+
+    expect(computeDetectorStampDrift(catalog, anchors)).toEqual({
+      unstamped: [],
+      stale: [{ type: 'skew', version: 3, stamp: 2, anchor: 'bottleneck-skew' }],
+      total: 3,
+    });
+  });
+
+  it('reports a detector that no page stamps, and treats a repeated type as its highest version', () => {
+    const anchors = [{ anchor: 'a', detectors: { skew: 3, gc: 2 } }, { anchor: 'b' }];
+
+    expect(computeDetectorStampDrift(catalog, anchors)).toMatchObject({ unstamped: ['spill'], stale: [] });
+  });
+
+  it('counts the highest stamp when several pages stamp one detector', () => {
+    const anchors = [
+      { anchor: 'old', detectors: { skew: 1, gc: 2, spill: 1 } },
+      { anchor: 'new', detectors: { skew: 3 } },
+    ];
+
+    expect(computeDetectorStampDrift(catalog, anchors)).toMatchObject({ unstamped: [], stale: [] });
+  });
+
+  it('reports every detector as unstamped while no page carries stamps', () => {
+    expect(computeDetectorStampDrift(catalog, [{ anchor: 'a' }])).toMatchObject({
+      unstamped: ['gc', 'skew', 'spill'],
+      total: 3,
+    });
+  });
+
+  it('stays warn-only', () => {
+    expect(FAIL_ON_STAMP_DRIFT).toBe(false);
+  });
+});
+
+describe('spark.* key check', () => {
+  it('collects keys from detector sources and skips class names', () => {
+    const sources = [
+      "const a = 'spark.sql.shuffle.partitions'; // see spark.executor.memory.",
+      "const k = 'org.apache.spark.serializer.KryoSerializer'; const b = 'spark.sql.shuffle.partitions';",
+    ];
+
+    expect(collectSparkKeys(sources)).toEqual(['spark.executor.memory', 'spark.sql.shuffle.partitions']);
+  });
+
+  it('returns the keys the reference text never mentions', () => {
+    const reference = 'Set `spark.executor.memory` and spark.sql.shuffle.partitions.';
+
+    expect(findUnreferencedSparkKeys(['spark.executor.memory', 'spark.sql.adaptive.enabled'], reference)).toEqual([
+      'spark.sql.adaptive.enabled',
+    ]);
+  });
+});
 
 describe('computeDocAnchorCoverage', () => {
   it('reports no dead links or orphans when every anchor is covered both ways', () => {

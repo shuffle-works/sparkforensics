@@ -54,6 +54,11 @@ jobs:
       - name: Regenerate docs from upstream head
         if: steps.upstream.outputs.moved == 'true'
         run: npm run docs:bump -- "${{ steps.upstream.outputs.head }}"
+      # Warn-only: detector versions against the page stamps, and spark.* keys
+      # against the reference text, for the content a bump would ship.
+      - name: Detector stamps and spark keys against upstream head
+        if: steps.upstream.outputs.moved == 'true'
+        run: npm run doc-anchor-coverage
       - name: Core tests against upstream head
         if: steps.upstream.outputs.moved == 'true'
         run: npm run test:core
