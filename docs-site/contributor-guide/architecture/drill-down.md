@@ -130,7 +130,7 @@ prints warnings for tuning-reference drift:
 
 Both checks are warn-only. Set `FAIL_ON_STAMP_DRIFT` in the script to make them fail the run. The detector version-bump rule in `scripts/check-changeset.sh` is different: it is a hard gate that fails CI.
 
-The weekly `tuning-reference-drift` workflow runs the script against the regenerated upstream docs. Stamps are owned by the reference repo: land the page review there first, then bump the pin. For the detector side of the rule, see [Changesets and releases](../contributing.md#changesets-and-releases).
+The weekly `tuning-reference-drift` workflow runs the script against the regenerated upstream docs when the reference has moved, and against the pinned docs when it has not. On GitHub Actions each warning is a run annotation. Stamps are owned by the reference repo: land the page review there first, then bump the pin. For the detector side of the rule, see [Changesets and releases](../contributing.md#changesets-and-releases).
 
 The landing page
 (`docs-site/tuning-reference/index.md`, the symptom-picker entry page) is

@@ -83,9 +83,14 @@ export function computeDetectorStampDrift(catalog, anchors) {
 // org.apache.spark.serializer.X are skipped), and not followed by more key text or `(`
 // (so spark.executor.memory does not match inside spark.executor.memoryOverhead, and
 // spark.sql(...) is a call, not a key). spark.conf.* is the runtime config API, not a key.
+// In detector sources a quoted string ending in a dot, such as 'spark.sql.adaptive.', is a
+// key prefix, not a key.
 const KEY_START = String.raw`(?<![\w.])`;
 const KEY_END = String.raw`(?![\w(]|\.\w)`;
-const SPARK_KEY = new RegExp(`${KEY_START}spark\\.(?!conf\\.)[A-Za-z][A-Za-z0-9_.]*[A-Za-z0-9]${KEY_END}`, 'g');
+const SPARK_KEY = new RegExp(
+  `${KEY_START}spark\\.(?!conf\\.)[A-Za-z][A-Za-z0-9_.]*[A-Za-z0-9]${KEY_END}(?!\\.['"\`])`,
+  'g',
+);
 
 /** Every spark.* key named in the given detector sources. */
 export function collectSparkKeys(sources) {
@@ -127,7 +132,9 @@ function reportStampDrift(root, anchors) {
       : unstamped.map((t) => `detector ${t} is stamped by no reference page; ${reference}`)),
     ...missingKeys.map((k) => `${k} is read or recommended by a detector but absent from the reference content; ${reference}`),
   ];
-  for (const line of lines) console.warn(`doc-anchor coverage ${level}: ${line}`);
+  // On GitHub Actions each line becomes an annotation, so it shows on the run summary.
+  const prefix = process.env.GITHUB_ACTIONS === 'true' ? `::${level} title=Tuning reference drift::` : `doc-anchor coverage ${level}: `;
+  for (const line of lines) console.warn(`${prefix}${line}`);
   return lines.length;
 }
 

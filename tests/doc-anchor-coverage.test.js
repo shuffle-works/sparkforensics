@@ -86,6 +86,12 @@ describe('spark.* key check', () => {
     expect(findUnreferencedSparkKeys(['spark.speculation'], 'Turn on spark.speculation.')).toEqual([]);
   });
 
+  it('skips a quoted key prefix that ends in a dot', () => {
+    const sources = ["if (r.key.startsWith('spark.sql.adaptive.')) return 'aqe'; // spark.sql.adaptive.enabled"];
+
+    expect(collectSparkKeys(sources)).toEqual(['spark.sql.adaptive.enabled']);
+  });
+
   it('skips method calls and the runtime config API', () => {
     const sources = ["spark.sql('select 1'); // effectiveConf reads what `spark.conf.set` changed", "spark.conf.set('spark.sql.adaptive.enabled', 'true')"];
 
@@ -194,5 +200,18 @@ describe('doc-anchor-coverage.js CLI entry (exit-coded, run for real)', () => {
     } else {
       expect(stderr).toContain('doc-anchor coverage:');
     }
+  });
+
+  it('prints the same drift lines as GitHub warning annotations on GitHub Actions', () => {
+    const run = (githubActions) =>
+      spawnSync('node', [CLI_SCRIPT], { encoding: 'utf8', env: { ...process.env, GITHUB_ACTIONS: githubActions } }).stderr;
+    const messages = (stderr, prefix) =>
+      stderr.split('\n').filter((line) => line.startsWith(prefix)).map((line) => line.slice(prefix.length));
+
+    const plain = messages(run(''), 'doc-anchor coverage warning: ');
+    const annotated = run('true');
+
+    expect(messages(annotated, '::warning title=Tuning reference drift::')).toEqual(plain);
+    expect(annotated).not.toContain('doc-anchor coverage warning:');
   });
 });
