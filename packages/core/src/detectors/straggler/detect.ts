@@ -24,7 +24,7 @@ export interface StragglerEvidence {
   stragglerCount: number;
   // The case the skew advice in the recommendation was written for (see SkewOrigin); set when the
   // cause is 'data', when an 'unexplained' tail has data as its largest share, and when data is
-  // within DATA_TIE_MARGIN of a leading 'gc', 'fetchWait' or 'host' cause.
+  // within DATA_TIE_MARGIN of a leading 'gc', 'fetchWait' or 'host' cause, or above it.
   origin?: SkewOrigin;
   aqeSkew?: AqeSkewCase;
   // 'data' only on a tail skew's own gate does not admit: skew reports every other data-driven tail.
@@ -161,7 +161,7 @@ function stragglerAdvice(stage: DetectorStage, ctx: DetectorCtx, tail: TailVerdi
   }
 }
 
-// A tail whose leading cause is not data, with data within DATA_TIE_MARGIN of it, keeps that cause and
+// A tail whose leading cause is not data, with data within DATA_TIE_MARGIN of it or above it, keeps that cause and
 // gains the data diagnosis and fix, so a coin-flip attribution does not drop the join advice.
 function withNearTieData(advice: ReturnType<typeof stragglerAdvice>, stage: DetectorStage, ctx: DetectorCtx, tail: TailVerdict): ReturnType<typeof stragglerAdvice> {
   const a = tail.attribution;
@@ -169,9 +169,10 @@ function withNearTieData(advice: ReturnType<typeof stragglerAdvice>, stage: Dete
   const fix = skewFix(stage, ctx, false, tail);
   const dataShare = Math.round((a.dataMs / a.excessMs) * 100);
   const ratio = Math.round(a.dataRatio * 10) / 10;
+  const dataLead = dataShare > tail.sharePct ? `Data volume accounts for ${dataShare}%` : `Data volume is close behind at ${dataShare}%`;
   return {
     evidence: { ...advice.evidence, origin: fix.origin, aqeSkew: fix.aqeSkew },
-    recommendation: `${advice.recommendation} Data volume is close behind at ${dataShare}% (the slow tasks read a median ${ratio}× the data of the median task): ${fix.text}.`,
+    recommendation: `${advice.recommendation} ${dataLead} (the slow tasks read a median ${ratio}× the data of the median task): ${fix.text}.`,
     remediation: [...(advice.remediation ?? []), ...fix.remediation],
   };
 }

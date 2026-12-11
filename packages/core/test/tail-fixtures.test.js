@@ -34,15 +34,18 @@ describe('skew diagnosis through analyze() on hand-built logs', () => {
 });
 
 describe('tailVerdict near tie', () => {
-  /** @param {number} dataMs @param {number} hostMs @param {number | null} [dataRatio] */
-  const verdict = (dataMs, hostMs, dataRatio = 3) => tailVerdict({
-    tailAttribution: { tasks: 4, excessMs: 1000, dataMs, gcMs: 0, fetchWaitMs: 0, hostMs, host: 'h', hostTasks: 4, dataRatio, cpuPct: null },
+  /** @param {number} dataMs @param {number} hostMs @param {number | null} [dataRatio] @param {number} [gcMs] */
+  const verdict = (dataMs, hostMs, dataRatio = 3, gcMs = 0) => tailVerdict({
+    tailAttribution: { tasks: 4, excessMs: 1000, dataMs, gcMs, fetchWaitMs: 0, hostMs, host: 'h', hostTasks: 4, dataRatio, cpuPct: null },
   }, 0.5);
 
   it('flags data within the margin of a leading host, and keeps the host cause', () => {
     expect(DATA_TIE_MARGIN).toBe(0.05);
     expect(verdict(480, 520)).toMatchObject({ cause: 'host', dataNearTie: true });
     expect(verdict(450, 500)).toMatchObject({ cause: 'host', dataNearTie: true });
+  });
+  it('flags data that leads the chosen cause while staying under the data share', () => {
+    expect(verdict(450, 300, 3, 250)).toMatchObject({ cause: 'host', sharePct: 30, dataNearTie: true });
   });
   it('does not flag data past the margin', () => {
     expect(verdict(449, 500)).toMatchObject({ cause: 'host', dataNearTie: false });

@@ -90,7 +90,7 @@ export function skewGate(
 // means only the duration is known, so straggler reports it and skew does not.
 export interface TailVerdict {
   cause: TailCause;
-  // True when a cause other than data leads, but data volume is within DATA_TIE_MARGIN of it and the
+  // True when a cause other than data leads, but data volume is within DATA_TIE_MARGIN of it (or above it) and the
   // slow tasks read at least MORE_DATA_RATIO times the median task's data: the data fix applies too.
   dataNearTie: boolean;
   // Share (0-100) of the tail's extra time the cause accounts for; 0 for 'unattributed'.

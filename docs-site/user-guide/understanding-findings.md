@@ -48,7 +48,7 @@ median task read almost nothing): GC and fetch wait claim their share of the slo
 tasks' extra time first, and a slow task that read data (at least 1 MiB or 1,000
 records) owns what is left. When the data share is under 50%, the cause is the largest
 of GC, fetch wait, host and what none of them accounts for. When that cause is GC,
-fetch wait or host, the data share is within 5 points of it and the slow tasks read
+fetch wait or host, the data share is within 5 points of it, or above it, and the slow tasks read
 at least twice the median task's data, the cause stays and the finding also carries
 the skew diagnosis (`evidence.origin`, `evidence.aqeSkew`) and its fix. With no data volume
 to compare, what none of them accounts for is labelled `unattributed` (no share is
