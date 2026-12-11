@@ -15,7 +15,7 @@ Open `http://127.0.0.1:4173` and drop a log in. This is **local-server
 mode**: it also fetches runs from a Spark History Server on your behalf.
 Port and environment-variable overrides are in
 [Server configuration](#server-configuration). What changes for a static
-deploy is in the [project README](https://github.com/shuffle-works/sparkforensics#deploy-modes).
+deploy is in the [project README](https://github.com/shuffle-works/sparkforensics#deploy-modes-and-server-configuration).
 
 The [hosted demo](https://shuffle-works.github.io/sparkforensics/) runs the
 same dashboard but can't fetch from a History Server. To work on
