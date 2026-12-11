@@ -159,7 +159,8 @@ A `code` entry has no `key`, `direction` or `suggested`, only a `surface` and a 
 "remediation": [{ "kind": "code", "surface": "code", "hint": "salt the key or repartition on a better key" }]
 ```
 
-Skew findings, and straggler findings whose cause is `data`, carry one when no property can fix them: the
+Skew findings, and straggler findings that carry the skew diagnosis (see
+[understanding findings](../understanding-findings.md)), carry one when no property can fix them: the
 stage's `evidence.origin` is `other`, or AQE skew-join handling is on and its
 `evidence.aqeSkew` case calls for a change to the job. The `hint` is the remedy
 the `recommendation` gives.

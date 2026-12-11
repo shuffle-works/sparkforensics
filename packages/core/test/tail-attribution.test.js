@@ -208,6 +208,19 @@ describe('skew and straggler by tail cause', () => {
     expect(straggler.origin).toBeUndefined();
   });
 
+  it.each([
+    ['trails', { dataMs: 48000, hostMs: 52000 }, 'Data volume is close behind at 48%'],
+    ['leads', { dataMs: 45000, hostMs: 30000, gcMs: 25000 }, 'Data volume accounts for 45%'],
+  ])('adds the data fix to a host tail when data %s it within the tie rule', (_label, over, text) => {
+    const findings = analyzedRunFrom({ app, stages: stage(tail({ ...over, host: 'worker-7', hostTasks: 9, dataRatio: 3 })) }).catalog;
+    expect(types(findings)).toEqual(['straggler']);
+    const straggler = findingOfType(findings, 'straggler');
+    expect(straggler.cause).toBe('host');
+    expect(straggler.origin).toBeDefined();
+    expect(straggler.recommendation).toContain(text);
+    expect(straggler.recommendation).toContain('salt the key');
+  });
+
   it('raises executor memory for a GC-driven tail and speculation for a host-driven one', () => {
     const gc = findingOfType(analyzedRunFrom({ app, stages: stage(tail({ gcMs: 60000 })) }).catalog, 'straggler');
     expect(gc.remediation).toEqual([{ kind: 'conf', surface: 'infra', key: 'spark.executor.memory', direction: 'increase', suggested: null }]);

@@ -90,19 +90,29 @@ export function skewGate(
 // means only the duration is known, so straggler reports it and skew does not.
 export interface TailVerdict {
   cause: TailCause;
+  // True when a cause other than data leads, but data volume is within DATA_TIE_MARGIN of it (or above it) and the
+  // slow tasks read at least MORE_DATA_RATIO times the median task's data: the data fix applies too.
+  dataNearTie: boolean;
   // Share (0-100) of the tail's extra time the cause accounts for; 0 for 'unattributed'.
   sharePct: number;
   attribution: TailAttribution | null;
 }
 
+// A tail reading at least this many times the median task's data is not described as reading no more.
+export const MORE_DATA_RATIO = 2;
+// Share of the tail's extra time within which data volume counts as tied with the leading cause.
+export const DATA_TIE_MARGIN = 0.05;
+
 export function tailVerdict(stage: Pick<DetectorStage, 'tailAttribution'>, dataShareMin: number): TailVerdict {
   const a = stage.tailAttribution ?? null;
-  if (a === null || !(a.excessMs > 0)) return { cause: 'unattributed', sharePct: 0, attribution: a };
+  if (a === null || !(a.excessMs > 0)) return { cause: 'unattributed', sharePct: 0, dataNearTie: false, attribution: a };
   const pct = (ms: number) => Math.round((ms / a.excessMs) * 100);
-  if (a.dataMs / a.excessMs >= dataShareMin) return { cause: 'data', sharePct: pct(a.dataMs), attribution: a };
+  if (a.dataMs / a.excessMs >= dataShareMin) return { cause: 'data', sharePct: pct(a.dataMs), dataNearTie: false, attribution: a };
   const rest = Math.max(0, a.excessMs - a.dataMs - a.gcMs - a.fetchWaitMs - a.hostMs);
   const causes: [TailCause, number][] = [['gc', a.gcMs], ['fetchWait', a.fetchWaitMs], ['host', a.hostMs],
     [a.dataRatio === null ? 'unattributed' : 'unexplained', rest]];
   const [cause, ms] = causes.reduce((best, c) => (c[1] > best[1] ? c : best));
-  return { cause, sharePct: cause === 'unattributed' ? 0 : pct(ms), attribution: a };
+  const dataNearTie = (cause === 'gc' || cause === 'fetchWait' || cause === 'host')
+    && (a.dataRatio ?? 0) >= MORE_DATA_RATIO && a.dataMs >= ms - DATA_TIE_MARGIN * a.excessMs;
+  return { cause, sharePct: cause === 'unattributed' ? 0 : pct(ms), dataNearTie, attribution: a };
 }
