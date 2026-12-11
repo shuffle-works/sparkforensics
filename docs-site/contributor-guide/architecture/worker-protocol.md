@@ -6,8 +6,9 @@ Worker to main:
 
 - `app`, `stage`, `sql`, `executor`, `job`, `progress`: progressive, posted as
   the parser reads.
-- `sqlPlan` (`{ type: 'sqlPlan', data: { executionId, planTree } }`): posted by
-  `endSqlExecution` once a SQL execution's plan tree resolves. A repeated
+- `sqlPlan` (`{ type: 'sqlPlan', data: { executionId, planTree, endTime } }`): posted by
+  `endSqlExecution` once a SQL execution's plan tree resolves. It carries the
+  end time because the main thread holds a copy of the `sql` record. A repeated
   `SQLExecutionEnd` for that execution posts nothing, so no later `sql` message
   replaces the entry holding its `planTree`.
 - `runAggregates`: one whole-run core-time-series summary (busy-core-ms, peak
@@ -90,8 +91,9 @@ output is copied once into a 1 MiB batch):
   `cancel { id }` drops the stream.
 - Decompress to parse: `ready` once, at startup. `chunk { id, bytes, length }`
   carries decoded output in batches of up to 1 MiB. `consumed { id, seq }`
-  follows the last `chunk` of slice `seq`. `error { id, message }` ends the
-  stream, and its message becomes the usual `Could not decompress` error.
+  follows the last `chunk` of slice `seq`. `error { id, message, limit }` ends the
+  stream, and its message becomes the usual `Could not decompress` error, or a
+  limit error when `limit` is set.
 
 Flow control is a window of three input slices: `push()` resolves while fewer
 than three slices wait for their `consumed`. Each `chunk` is parsed in its
@@ -100,7 +102,31 @@ and at most three slices' output is ever queued. The final `push()` resolves
 once every slice is acknowledged. When `streamFile` gives up mid-stream (for
 example a failed file read) it calls `cancel()`. A parse exception inside a
 `chunk` handler makes the client post `cancel` itself and fail the stream,
-which surfaces on the next `push()`.
+which surfaces on the next `push()`. The window counts input, so each slice's output
+is capped too: the worker stops a slice that decodes to more than 128 MiB and sends
+`error`, and the client fails the stream when more than that arrives between two
+`consumed` replies.
+
+### Decoded size limits
+
+A small input can expand without bound, so `packages/core/src/decode-limits.ts`
+names the caps and the parser fails with an `InputLimitError` when one is passed:
+
+- 128 MiB of output from one input slice, in `streamFile`, the zip entry reader and the
+  decompress worker. An external zstd decoder has no per-push cap in `streamFile` or the zip
+  entry reader: the native Node decoders gather a frame over many pushes and deliver its output
+  later, and the browser zstd client caps each slice itself, in the decompress worker or, when
+  the worker cannot start, around the fzstd fallback on the parse worker. A zip entry or a
+  compressed file also stops at 64 GiB of output, whatever its codec.
+- 256 Mi characters in one NDJSON line, in `buildChunkDecoder`. The error reads
+  `Line too long`.
+- 32 MiB for the compressed or decompressed length of one LZ4Block or Snappy block, the
+  largest block LZ4BlockOutputStream writes. A block that yields a different length from
+  its header, or a match offset before the start of the output, is corrupt and throws.
+
+Real logs sit far below these: they compress 15 to 20 times and Spark writes 32 KB blocks.
+`runParse` reports a limit error as `Could not read "<name>": ...` (or `Could not read "<entry>" in
+the zip archive: ...`), not as a codec failure.
 
 When the nested worker cannot start (`new Worker` throws or its script fails to
 load), the parse worker logs a warning

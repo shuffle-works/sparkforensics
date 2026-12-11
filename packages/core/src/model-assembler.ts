@@ -31,9 +31,9 @@ export function createModelCallbacks(
         if (stage) stage.sqlExecutionId = exec.id;
       }
     },
-    onSqlPlan({ executionId, planTree }) {
+    onSqlPlan({ executionId, planTree, endTime }) {
       const exec = appModel.sql.get(executionId);
-      if (exec) exec.planTree = planTree;
+      if (exec) { exec.planTree = planTree; exec.endTime = endTime; }
     },
     onExecutor(event) {
       if (event.kind === 'added') appModel.executors.added.push(event);

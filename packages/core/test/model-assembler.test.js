@@ -49,14 +49,14 @@ describe('createModelCallbacks', () => {
     const cb = createModelCallbacks(appModel, { onProgress: vi.fn(), onDone: vi.fn(), onError: vi.fn() });
     const planTree = { id: '0', name: 'Project', children: [] };
     cb.onSql({ id: 7 });
-    cb.onSqlPlan({ executionId: 7, planTree });
+    cb.onSqlPlan({ executionId: 7, planTree, endTime: 5 });
     expect(appModel.sql.get(7)?.planTree).toEqual(planTree);
   });
 
   it('ignores onSqlPlan for an execution id it has not seen without throwing', () => {
     const appModel = emptyAppModel();
     const cb = createModelCallbacks(appModel, { onProgress: vi.fn(), onDone: vi.fn(), onError: vi.fn() });
-    expect(() => cb.onSqlPlan({ executionId: 999, planTree: { id: '0', name: 'Project', children: [] } })).not.toThrow();
+    expect(() => cb.onSqlPlan({ executionId: 999, planTree: { id: '0', name: 'Project', children: [] }, endTime: 5 })).not.toThrow();
     expect(appModel.sql.has(999)).toBe(false);
   });
 

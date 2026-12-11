@@ -682,6 +682,12 @@ describe('getFindingDocumentation', () => {
     expect(present(doc.tuningDoc).content.length).toBeGreaterThan(0);
   });
 
+  it('injects the detector thresholds table at the marker of the spill page', () => {
+    const content = present(getFindingDocumentation('spill').tuningDoc).content;
+    expect(content).not.toContain('<!-- detector:');
+    expect(content).toContain('| High disk spill, largest task | 1 GiB |');
+  });
+
   it('resolves stageShape\'s tuning doc to the skew page it is a sub-anchor of', () => {
     const doc = getFindingDocumentation('stageShape');
     expect(doc.tuningDoc).not.toBeNull();

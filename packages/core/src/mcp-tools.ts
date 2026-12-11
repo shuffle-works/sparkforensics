@@ -25,6 +25,7 @@ import { findingName, titleCase } from './finding-names.ts';
 import { FINDING_TYPES } from './cli/flag-values.ts';
 import { docAnchorForType } from './detector-docs.ts';
 import { DETECTORS } from './detector-catalog.ts';
+import { injectThresholdTables } from './threshold-table.ts';
 import type { ThresholdOverrides } from './detectors.ts';
 import { tunedDetectors } from './threshold-overrides.ts';
 import { tuningDocSlugForAnchor, pageForAnchor } from './docs-config.ts';
@@ -439,7 +440,7 @@ export function getFindingDocumentation(type: string): FindingDocumentation {
   const tuningPath = slug ? join(DOCS_CONTENT_DIR, 'tuning', `${slug}.md`) : null;
   let tuningDoc: FindingDocumentation['tuningDoc'] = null;
   if (tuningPath && anchor && existsSync(tuningPath)) {
-    const tuningContent = readFileSync(tuningPath, 'utf8');
+    const tuningContent = injectThresholdTables(readFileSync(tuningPath, 'utf8'));
     tuningDoc = { anchor, title: extractDocTitle(tuningContent), content: tuningContent };
   } else if (anchor && !slug) {
     // A section hosted on a chapter page (e.g. autoscaling churn on cluster-config): return the
@@ -463,7 +464,7 @@ function findNavEntry(page: string): NavEntry | undefined {
 
 function readNavEntryContent(entry: NavEntry): string {
   const dir = entry.store === 'tuning' ? 'tuning' : 'chapters';
-  return readFileSync(join(DOCS_CONTENT_DIR, dir, `${entry.slug}.md`), 'utf8');
+  return injectThresholdTables(readFileSync(join(DOCS_CONTENT_DIR, dir, `${entry.slug}.md`), 'utf8'));
 }
 
 export interface ReferenceDoc { anchor: string; title: string; content: string; }

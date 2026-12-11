@@ -1900,10 +1900,11 @@ describe('dispatchLine: deferred AQE updates', () => {
     }
   });
 
-  it('parses updates at once for an execution that already ended or was never started', () => {
+  it('drops updates at once for an execution that already ended or was never started', () => {
     const { state } = run([START(1), END(1), UPDATE(1, 'Late'), UPDATE(2, 'Unknown')]);
     expect(state.pendingAdaptiveUpdates.size).toBe(0);
-    expect(present(state.sqlExecutions.get(1)).sparkPlanInfo?.nodeName).toBe('Late');
+    expect(present(state.sqlExecutions.get(1)).sparkPlanInfo).toBeNull();
+    expect(state.sqlExecutions.has(2)).toBe(false);
   });
 
   it('applies a never-ended execution\'s latest update at parse completion', () => {

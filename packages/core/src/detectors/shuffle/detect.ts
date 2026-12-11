@@ -5,7 +5,7 @@ import {
 import { decreaseConf, increaseConf } from '../../remediation.ts';
 import type { Finding, ImpactEstimate, FindingOf } from '../../types.ts';
 import { defineStageDetector } from '../define.ts';
-import { ADVISORY_PARTITION_SIZE_KEY, shufflePartitionCase } from '../partition.ts';
+import { ADVISORY_PARTITION_SIZE_KEY, shufflePartitionCase, smallCoalescedShuffleFix } from '../partition.ts';
 import { stageBelowRuntimeFloor } from '../runtime-floor.ts';
 import { MB } from '../units.ts';
 import type { NumericFinding } from '../finding-bases.ts';
@@ -19,7 +19,7 @@ export interface ShuffleEvidence {
 export interface ShuffleFinding extends NumericFinding<'shuffle'>, ShuffleEvidence {}
 
 export const shuffleDetector = defineStageDetector({
-  type: 'shuffle', order: 20, bandPolicy: 'derived', fixEffort: 'config', version: 1,
+  type: 'shuffle', order: 20, bandPolicy: 'derived', fixEffort: 'config', version: 2,
   emits: ['shuffle'],
   docAnchor: '#bottleneck-shuffle',
   // stageFloorPct: the 0.5% runtime floor. The shuffle claim is clipped to the stage, so on a
@@ -30,9 +30,12 @@ export const shuffleDetector = defineStageDetector({
     if (bytes <= thresholds.minBytes) return null;
     if (stageBelowRuntimeFloor(stage, ctx, thresholds.stageFloorPct)) return null;
     const { partitions, count, key } = shufflePartitionCase(stage, ctx);
+    const small = partitions === 'aqeCoalesced' ? smallCoalescedShuffleFix(stage, ctx) : null;
     const perTask = formatBytes(bytes / Math.max(1, stage.taskCount));
     const fix = partitions === 'sufficient'
       ? { text: `its ${stage.taskCount} tasks already read about ${perTask} each, so more partitions will not help: consider a broadcast join for the smaller side`, remediation: [] }
+      : small
+        ? { text: `AQE merged it into ${small.tasks}. To spread it, ${small.spread}, or add a broadcast join`, remediation: small.remediation }
       : partitions === 'aqeCoalesced'
         ? { text: `AQE coalesced it into ${stage.taskCount} tasks (from ${count} configured partitions): consider lowering ${ADVISORY_PARTITION_SIZE_KEY} or adding a broadcast join`, remediation: [decreaseConf(ADVISORY_PARTITION_SIZE_KEY)] }
         : partitions === 'ownPartitioning'

@@ -186,7 +186,10 @@ Both consumers are thin loops over that array:
 Default thresholds live only in each entry's `thresholds`; see
 [Bottleneck thresholds](./detector-contract/threshold-tables.md#bottleneck-thresholds). Only the CLI and
 the MCP server can override them, per run: see
-[Tuning thresholds](#tuning-thresholds).
+[Tuning thresholds](#tuning-thresholds). Each threshold also needs a label and unit in
+`THRESHOLD_LABELS` (`packages/core/src/threshold-table.ts`), which renders the thresholds table at
+each `<!-- detector:<type> -->` marker in the tuning reference; `tests/threshold-table.test.js`
+fails on a missing or stale label.
 
 ## Module layout {#module-layout}
 

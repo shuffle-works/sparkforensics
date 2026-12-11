@@ -113,7 +113,9 @@ chapters):
 to its owning page. `npm run docs:build` (run automatically by `npm run
 build`) generates `packages/core/src/docs-content/` from the pin if needed
 (`scripts/fetch-tuning-docs.mjs`), reshapes it into
-`docs-site/tuning-reference/*.md` (`scripts/build-tuning-reference.mjs`), then
+`docs-site/tuning-reference/*.md` (`scripts/build-tuning-reference.mjs`, which also replaces each
+`<!-- detector:<type> -->` marker with a thresholds table built from that detector's definition
+through `packages/core/src/threshold-table.ts`), then
 VitePress renders it into `docs-site/.vitepress/dist`, and the `copyDocsSite`
 plugin (`vite-plugins/copy-docs-site.ts`, registered in `vite.config.ts`)
 copies that output to `dist/docs`; Vite's relative asset base keeps the app
