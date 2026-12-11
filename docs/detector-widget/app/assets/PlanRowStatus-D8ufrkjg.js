@@ -1,0 +1,1 @@
+import{i as e}from"./board-layout-D1OP-4za.js";import{an as t}from"./finding-widget-DeByQoZJ.js";var n=t();function r({rows:t,density:r}){if(r!==`advanced`)return null;let i=t.every(({finding:e})=>e.confidence===t[0].finding.confidence)?t[0].finding:void 0;return(0,n.jsx)(e,{confidence:i?.confidence,validationRequired:i?.validationRequired,evidenceKey:`sqlPlan`})}export{r as t};
