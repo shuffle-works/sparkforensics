@@ -156,6 +156,11 @@ whose nine empty tasks and one 400 MiB task make a single-key shuffle. It sits i
 because `evidence-panels-not-empty.test.tsx` opens every log directly under `fixtures/`.
 `single-key-shuffle.test.js` reads it.
 
+`aqe-one-sided-join-skew.ndjson`, `rdd-shuffle-skew.ndjson` and `data-host-near-tie.ndjson` in the same folder
+are hand-made logs of one 24-task shuffle-reading stage each: a left outer join with an AQE final plan, a
+stage outside any SQL execution, and a tail whose extra time is 48% data and 52% one host.
+`tail-fixtures.test.js` reads them. Their generator is not kept; edit the events by hand.
+
 ### Corpus regression snapshot
 
 `dev/corpus-snapshot.json` records every finding (type, location, band,
