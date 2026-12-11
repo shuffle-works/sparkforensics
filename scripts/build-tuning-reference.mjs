@@ -8,6 +8,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pageForAnchor, isKnownDocAnchor } from '../packages/core/src/docs-config.ts';
+import { injectThresholdTables } from '../packages/core/src/threshold-table.ts';
 
 /** @typedef {{ anchor: string, title: string, brief?: string }} PageEntry */
 /** @typedef {PageEntry & { store: string, slug: string }} NavEntry */
@@ -86,6 +87,7 @@ export function renderPage(entry, md, isKnown, resolvePage) {
   let body = injectHeadingAnchor(md, entry.anchor);
   body = rewriteCrossLinks(body, entry.anchor, isKnown, resolvePage);
   body = rewriteDiagramPaths(body);
+  body = injectThresholdTables(body);
   return pageFrontmatter(entry) + body;
 }
 
