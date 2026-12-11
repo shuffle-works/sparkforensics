@@ -49,6 +49,8 @@ describe('check-changeset.sh detector version rule', () => {
     });
     expect(res.status).toBe(1);
     expect(res.stdout).toContain('packages/core/src/detectors/skew');
+    expect(res.stdout).toContain("Raise the detector's `version` in its detect.ts");
+    expect(res.stderr).toBe('');
   });
 
   it('passes when the detector version is bumped', () => {

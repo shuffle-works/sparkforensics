@@ -35,7 +35,7 @@ import { KNOWN_DOC_ANCHORS, tuningDocSlugForAnchor } from '../packages/core/src/
 
 /** @typedef {{ repository: string, commit: string }} Pin */
 /** @typedef {{ source: string, commit?: string | null, dir?: string, dirty?: boolean, transformVersion: number }} Stamp */
-/** @typedef {{ anchor: string, title: string, file: string, brief?: string, keywords?: string[] }} ManifestEntry */
+/** @typedef {{ anchor: string, title: string, file: string, brief?: string, keywords?: string[], detectors?: Record<string, number> }} ManifestEntry */
 /** @typedef {{ groups: { title: string, entries: ManifestEntry[] }[] }} Manifest */
 /** @typedef {Error & { stderr?: Buffer | string }} GitError */
 
@@ -63,7 +63,7 @@ export function isLocalOnlyEntry(name) {
 // Bump whenever renderDocsContent's output changes for the same upstream
 // commit (filters, normalization, nav-index shape), so existing caches
 // regenerate instead of passing as fresh.
-export const TRANSFORM_VERSION = 3;
+export const TRANSFORM_VERSION = 4;
 export const OVERRIDE_ENV = 'SPARK_TUNING_REFERENCE_DIR';
 const CHANGESET_PACKAGES = ['sparkforensics-web', 'sparkforensics-cli', 'sparkforensics-mcp', 'sparkforensics-server'];
 const GIT_TIMEOUT_MS = 120_000;
@@ -133,7 +133,7 @@ export function collectRequiredAnchors(scanDirs = ANCHOR_SCAN_DIRS, knownAnchors
 // Projects a parsed content manifest into the generated nav index consumed by
 // the render step, the docs-site sidebar, and doc-anchor-coverage. `store`/
 // `slug` locate each entry's generated markdown; `brief` becomes the page's
-// meta description.
+// meta description; `detectors` carries the page's reviewed-against stamps.
 /** @param {Manifest} manifest */
 export function projectNavIndex(manifest) {
   const out = [];
@@ -150,6 +150,7 @@ export function projectNavIndex(manifest) {
         keywords: entry.keywords ?? [],
         store,
         slug,
+        ...(entry.detectors ? { detectors: entry.detectors } : {}),
       });
     }
   }

@@ -49,7 +49,9 @@ A change under `packages/core/src/detectors/<folder>/` must also raise that
 detector's `version` in its `detect.ts`, because reference pages record the
 detector version they were reviewed against. If the change leaves tuning
 knowledge as it was (a rename, a refactor), write "does not alter tuning
-knowledge" in a changeset instead. `scripts/check-changeset.sh` enforces both.
+knowledge" in a changeset instead. `scripts/check-changeset.sh` enforces both
+rules, and this one is a hard gate: CI fails the PR when it is not met. The
+stamp and `spark.*` key checks in `npm run doc-anchor-coverage` only warn.
 
 Needing a changeset doesn't mean getting published, though. Only
 `packages/cli`, `packages/mcp`, `packages/server`, and the two alias packages

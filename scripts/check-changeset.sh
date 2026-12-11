@@ -87,7 +87,7 @@ if [ -z "$EXEMPT" ]; then
   done
   if [ -n "$UNBUMPED" ]; then
     echo "These detector folders changed without a version bump:$UNBUMPED"
-    echo "Raise the detector's `version` in its detect.ts, or state \"does not alter tuning knowledge\" in a changeset."
+    echo "Raise the detector's \`version\` in its detect.ts, or state \"does not alter tuning knowledge\" in a changeset."
     exit 1
   fi
 fi

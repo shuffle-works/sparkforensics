@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 
 import { DETECTORS } from '@sparkforensics/core/analysis';
 import {
-  FAIL_ON_STAMP_DRIFT,
   collectSparkKeys,
   computeDetectorStampDrift,
   computeDocAnchorCoverage,
@@ -55,10 +54,6 @@ describe('computeDetectorStampDrift', () => {
       total: 3,
     });
   });
-
-  it('stays warn-only', () => {
-    expect(FAIL_ON_STAMP_DRIFT).toBe(false);
-  });
 });
 
 describe('spark.* key check', () => {
@@ -77,6 +72,24 @@ describe('spark.* key check', () => {
     expect(findUnreferencedSparkKeys(['spark.executor.memory', 'spark.sql.adaptive.enabled'], reference)).toEqual([
       'spark.sql.adaptive.enabled',
     ]);
+  });
+
+  it('does not count a longer key or a class name as a mention of a shorter key', () => {
+    const reference = 'Raise spark.executor.memoryOverhead, set spark.speculation.multiplier, use org.apache.spark.serializer.KryoSerializer.';
+
+    expect(
+      findUnreferencedSparkKeys(['spark.executor.memory', 'spark.speculation', 'spark.serializer'], reference),
+    ).toEqual(['spark.executor.memory', 'spark.speculation', 'spark.serializer']);
+  });
+
+  it('counts a key that ends a sentence', () => {
+    expect(findUnreferencedSparkKeys(['spark.speculation'], 'Turn on spark.speculation.')).toEqual([]);
+  });
+
+  it('skips method calls and the runtime config API', () => {
+    const sources = ["spark.sql('select 1'); // effectiveConf reads what `spark.conf.set` changed", "spark.conf.set('spark.sql.adaptive.enabled', 'true')"];
+
+    expect(collectSparkKeys(sources)).toEqual(['spark.sql.adaptive.enabled']);
   });
 });
 

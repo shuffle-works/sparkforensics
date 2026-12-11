@@ -16,6 +16,13 @@ describe('projectNavIndex', () => {
     ]);
   });
 
+  it('carries a page\'s detectors stamp map into its nav-index entry', () => {
+    const manifest = {
+      groups: [{ title: 'Bottleneck Reference', entries: [{ file: 'content/bottlenecks/skew.md', anchor: 'bottleneck-skew', title: 'Data Skew', detectors: { skew: 1 } }] }],
+    };
+    expect(projectNavIndex(manifest)[0].detectors).toEqual({ skew: 1 });
+  });
+
   it('keeps the subfolder in a chapter slug', () => {
     const manifest = { groups: [{ title: 'Native Engines', entries: [{ file: 'content/native-engines/photon.md', anchor: 'native-photon', title: 'Photon' }] }] };
     expect(projectNavIndex(manifest)[0]).toMatchObject({ store: 'chapters', slug: 'native-engines/photon' });

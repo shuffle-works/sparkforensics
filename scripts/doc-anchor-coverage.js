@@ -79,8 +79,13 @@ export function computeDetectorStampDrift(catalog, anchors) {
   return { unstamped, stale, total: types.length };
 }
 
-// Not preceded by a word character or dot, so class names such as org.apache.spark.serializer.X are skipped.
-const SPARK_KEY = /(?<![\w.])spark\.[A-Za-z][A-Za-z0-9_.]*[A-Za-z0-9]/g;
+// A key is not preceded by a word character or dot (so class names such as
+// org.apache.spark.serializer.X are skipped), and not followed by more key text or `(`
+// (so spark.executor.memory does not match inside spark.executor.memoryOverhead, and
+// spark.sql(...) is a call, not a key). spark.conf.* is the runtime config API, not a key.
+const KEY_START = String.raw`(?<![\w.])`;
+const KEY_END = String.raw`(?![\w(]|\.\w)`;
+const SPARK_KEY = new RegExp(`${KEY_START}spark\\.(?!conf\\.)[A-Za-z][A-Za-z0-9_.]*[A-Za-z0-9]${KEY_END}`, 'g');
 
 /** Every spark.* key named in the given detector sources. */
 export function collectSparkKeys(sources) {
@@ -89,7 +94,7 @@ export function collectSparkKeys(sources) {
 
 /** Keys that appear nowhere in the reference text. */
 export function findUnreferencedSparkKeys(keys, referenceText) {
-  return keys.filter((key) => !referenceText.includes(key));
+  return keys.filter((key) => !new RegExp(`${KEY_START}${key.replaceAll('.', '\\.')}${KEY_END}`).test(referenceText));
 }
 
 /** Text of every file under `dir` whose name ends in one of `extensions`. */
