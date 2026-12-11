@@ -48,3 +48,16 @@ jobs:
           publish_dir: ./dist
           publish_branch: build
           force_orphan: true
+
+  # Tells the site repository to sync now instead of waiting for its daily
+  # run. SITE_SYNC_TOKEN needs Actions: write on shuffle-works-site-build.
+  sync-site:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Dispatch the site sync workflow
+        env:
+          GH_TOKEN: ${{ secrets.SITE_SYNC_TOKEN }}
+        run: gh workflow run sync-site.yml -R shuffle-works/shuffle-works-site-build
