@@ -145,7 +145,7 @@ export function createWorkerZstdDecoders(
           inFlight--;
           wake?.();
         } else if (msg.type === 'error') {
-          stream.fail(new Error(msg.message));
+          stream.fail(msg.limit ? new InputLimitError(msg.message) : new Error(msg.message));
         }
       },
       fail(err) {

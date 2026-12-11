@@ -9,7 +9,7 @@ import { naturalCompare, reassembleRollingEntries } from './rolling-log-reassemb
 import { listZipEntries, streamZipEntry, type ZipEntry, type ZipSource } from './zip-archive.ts';
 import type { ZstdDecoderFactory } from './parser-worker.ts';
 import type { ParserEmit, ParserMessage } from './parser-messages.ts';
-import { DEFAULT_DECODE_LIMITS, createOutputGuard, type DecodeLimits } from './decode-limits.ts';
+import { DEFAULT_DECODE_LIMITS, createOutputGuard, decodeFailureMessage, type DecodeLimits } from './decode-limits.ts';
 
 export { naturalCompare, reassembleRollingEntries };
 
@@ -81,12 +81,10 @@ function createEntryDecoder(
   let held: Uint8Array | null = null;
   let sink: CodecSink | null = null;
   // Counts what the codec decodes: past the per-push limit one slice is a bomb, past the per-entry
-  // limit the entry is. An external zstd decoder runs off this call and guards its own slices.
-  let guard = createOutputGuard({ outputPerPush: limits.outputPerPush, outputPerEntry: limits.outputPerEntry });
+  // limit the entry is.
+  const guard = createOutputGuard({ outputPerPush: limits.outputPerPush, outputPerEntry: limits.outputPerEntry });
   const open = () => {
-    const codec = sniffCodec(head);
-    if (codec === 'zstd' && zstdDecoder) guard = createOutputGuard({ outputPerPush: Infinity, outputPerEntry: limits.outputPerEntry });
-    sink = openCodecSink(codec, name, (chunk) => { guard.add(chunk.length); onChunk(chunk); }, zstdDecoder);
+    sink = openCodecSink(sniffCodec(head), name, (chunk) => { guard.add(chunk.length); onChunk(chunk); }, zstdDecoder);
     held = head;
   };
   return {
@@ -317,7 +315,7 @@ export async function parseZipArchive(
       await entryDecoder.end();
     } catch (e) {
       entryDecoder.cancel();
-      onInvalid(`Could not decompress "${entry.name}" in the zip archive: ${e instanceof Error ? e.message : String(e)}`);
+      onInvalid(decodeFailureMessage(`"${entry.name}" in the zip archive`, e));
       return;
     }
   }

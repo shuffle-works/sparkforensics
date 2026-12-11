@@ -8,7 +8,7 @@ import type { ParserEmit, ParserMessage } from './parser-messages.ts';
 import { runParseFromUrl, sniffCodec, parseZipArchive } from './shs-fetch.ts';
 import { isZip } from './zip-archive.ts';
 import { createWorkerZstdDecoders } from './zstd-worker-client.ts';
-import { DEFAULT_DECODE_LIMITS, InputLimitError, createOutputGuard, type DecodeLimits } from './decode-limits.ts';
+import { DEFAULT_DECODE_LIMITS, createOutputGuard, decodeFailureMessage, type DecodeLimits } from './decode-limits.ts';
 
 export {
   buildChunkDecoder, createState, normalizeSparkProperties, parseSparkMemoryMB, extractResources,
@@ -96,8 +96,7 @@ export async function streamFile(
   // each push so compressed codecs report bytes-read progress too, not just
   // the uncompressed branch.
   let currentPct = 0;
-  // A small slice can inflate to gigabytes: fail once one slice's output passes the limit. An
-  // external zstd decoder (worker or native) decodes off this call and guards its own output.
+  // A small slice can inflate to gigabytes: fail once the output one push delivers passes the limit.
   const guard = createOutputGuard(limits);
   const emit = (inflated: Uint8Array) => {
     guard.add(inflated.length);
@@ -107,9 +106,8 @@ export async function streamFile(
   // ast-grep-ignore: no-unknown-cast
   const gunzip = codec === 'gz' ? new (Gunzip as unknown as StreamingDecoderCtor)(emit) : null;
   const lz4 = codec === 'lz4' ? createLz4BlockDecoder(emit) : null;
-  const onZstdChunk = (inflated: Uint8Array) => onChunk(inflated, currentPct);
   const zstd: ReturnType<ZstdDecoderFactory> | null = codec !== 'zstd' ? null
-    : zstdDecoder ? zstdDecoder(onZstdChunk)
+    : zstdDecoder ? zstdDecoder(emit)
       // The library's typings do not declare its streaming constructor.
       // ast-grep-ignore: no-unknown-cast
       : new (ZstdDecompress as unknown as StreamingDecoderCtor)(emit);
@@ -142,12 +140,6 @@ export async function streamFile(
   }
   if (lz4) lz4.end();
   if (snappy) snappy.end();
-}
-
-// A decoded size past a limit names its own cause; any other decode failure is a codec error.
-function decodeFailureMessage(name: string, e: unknown): string {
-  const message = e instanceof Error ? e.message : String(e);
-  return e instanceof InputLimitError ? `Could not read "${name}": ${message}` : `Could not decompress "${name}": ${message}`;
 }
 
 // Parse a dropped `File`, always streaming to honor the core invariant: the
@@ -199,7 +191,7 @@ export async function runParse(
   try {
     await streamFile(file, feed, chunkSize, zstdDecoder, limits);
   } catch (e) {
-    emit({ type: 'error', message: decodeFailureMessage(file.name, e) });
+    emit({ type: 'error', message: decodeFailureMessage(`"${file.name}"`, e) });
     return;
   }
 
@@ -256,7 +248,7 @@ export async function runParseFiles(
     try {
       await streamFile(file, feed, chunkSize, zstdDecoder, limits);
     } catch (e) {
-      emit({ type: 'error', message: decodeFailureMessage(file.name, e) });
+      emit({ type: 'error', message: decodeFailureMessage(`"${file.name}"`, e) });
       return;
     }
     bytesBeforeCurrentFile += file.size;

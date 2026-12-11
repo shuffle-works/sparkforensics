@@ -38,6 +38,12 @@ export function lineTooLong(limit: number): InputLimitError {
   return new InputLimitError(`Line too long: a line passes ${mib(limit)} without a newline.`);
 }
 
+/** A decoded size past a limit names its own cause; any other decode failure is a codec error. */
+export function decodeFailureMessage(subject: string, e: unknown): string {
+  const message = e instanceof Error ? e.message : String(e);
+  return e instanceof InputLimitError ? `Could not read ${subject}: ${message}` : `Could not decompress ${subject}: ${message}`;
+}
+
 /** Counts decompressed bytes against the per-push and per-stream limits. Call beginPush() before each input slice. */
 export function createOutputGuard({ outputPerPush, outputPerEntry = Infinity }: { outputPerPush: number; outputPerEntry?: number }) {
   let push = 0;

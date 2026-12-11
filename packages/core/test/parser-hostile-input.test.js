@@ -9,7 +9,8 @@ import { createWorkerZstdDecoders } from '../src/zstd-worker-client.ts';
 import { createModelCallbacks } from '../src/model-assembler.ts';
 import { routeMessage } from '../src/ingest.ts';
 import { emptyAppModel } from '../src/run-serialization.ts';
-import { MAX_BLOCK_BYTES } from '../src/decode-limits.ts';
+import { InputLimitError, MAX_BLOCK_BYTES } from '../src/decode-limits.ts';
+import { createNativeZstdDecoder, createThreadedZstdDecoder, nativeZstdAvailable } from '../src/cli/native-zstd.ts';
 
 /** @typedef {import('../src/parser-messages.ts').ParserMessage} ParserMessage */
 
@@ -37,11 +38,11 @@ function fakeFile(bytes, name = 'eventlog') {
   };
 }
 
-/** @param {Uint8Array} bytes @param {string} name @param {import('../src/decode-limits.ts').DecodeLimits extends infer L ? Partial<L> : never} [limits] @param {number} [chunkSize] */
-async function parseError(bytes, name, limits, chunkSize) {
+/** @param {Uint8Array} bytes @param {string} name @param {import('../src/decode-limits.ts').DecodeLimits extends infer L ? Partial<L> : never} [limits] @param {number} [chunkSize] @param {import('../src/parser-worker.ts').ZstdDecoderFactory} [zstdDecoder] */
+async function parseError(bytes, name, limits, chunkSize, zstdDecoder) {
   /** @type {ParserMessage[]} */
   const emitted = [];
-  await runParse(fakeFile(bytes, name), createState(), { emit: (m) => emitted.push(m), limits, chunkSize });
+  await runParse(fakeFile(bytes, name), createState(), { emit: (m) => emitted.push(m), limits, chunkSize, zstdDecoder });
   return emitted;
 }
 
@@ -197,7 +198,7 @@ describe('decompressed output limits', () => {
     handle({ type: 'start', id: 1 });
     handle({ type: 'data', id: 1, seq: 0, bytes: new Uint8Array(zstdCompressSync(zeros)).buffer, final: true });
     const decoded = posted.reduce((sum, m) => sum + (m.type === 'chunk' ? m.length : 0), 0);
-    expect(posted.at(-1)).toMatchObject({ type: 'error', message: expect.stringMatching(/Output too large/) });
+    expect(posted.at(-1)).toMatchObject({ type: 'error', message: expect.stringMatching(/Output too large/), limit: true });
     expect(posted.some((m) => m.type === 'consumed')).toBe(false);
     expect(decoded).toBeLessThanOrEqual(MIB);
   });
@@ -215,6 +216,33 @@ describe('decompressed output limits', () => {
     port.onmessage?.(/** @type {MessageEvent} */ (/** @type {unknown} */ ({ data: { type: 'chunk', id: 0, bytes: new ArrayBuffer(200), length: 200 } })));
     await expect(decoder.push(new Uint8Array(4), false)).rejects.toThrow(/Output too large/);
     expect(sent).toContainEqual({ type: 'cancel', id: 0 });
+  });
+
+  it.runIf(nativeZstdAvailable).each([
+    ['threaded', createThreadedZstdDecoder],
+    ['inline', createNativeZstdDecoder],
+  ])('stops the %s native zstd decoder once a slice of newlines passes the per-push limit', async (_, decoder) => {
+    const newlines = new Uint8Array(24 * MIB).fill(10);
+    const message = errorOf(await parseError(new Uint8Array(zstdCompressSync(newlines)), 'bomb.zst', { outputPerPush: 2 * MIB }, undefined, decoder));
+    expect(message).toMatch(/^Could not read "bomb\.zst": Output too large/);
+  });
+
+  it('reports a limit error from the decompress worker as a limit error, not a codec failure', async () => {
+    /** @type {import('../src/zstd-worker-client.ts').ZstdWorkerPort} */
+    const port = { postMessage() {}, onmessage: null, onerror: null, terminate() {} };
+    const decoder = createWorkerZstdDecoders(() => port, () => { throw new Error('unused'); })(() => {});
+    const first = decoder.push(new Uint8Array(4), false);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    port.onmessage?.(/** @type {MessageEvent} */ (/** @type {unknown} */ ({ data: { type: 'ready' } })));
+    await first;
+    port.onmessage?.(/** @type {MessageEvent} */ (/** @type {unknown} */ ({ data: { type: 'error', id: 0, message: 'Output too large: x', limit: true } })));
+    await expect(decoder.push(new Uint8Array(4), false)).rejects.toBeInstanceOf(InputLimitError);
+  });
+
+  it('reports a zip entry line past the limit as "line too long", not a codec failure', async () => {
+    const zip = zipSync({ eventlog: new Uint8Array(3 * MIB).fill(97) });
+    const message = errorOf(await parseError(zip, 'logs.zip', { lineChars: MIB }));
+    expect(message).toMatch(/^Could not read "eventlog" in the zip archive: Line too long/);
   });
 
   it('reports a line past the limit as "line too long"', async () => {

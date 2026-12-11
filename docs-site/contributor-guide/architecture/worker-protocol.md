@@ -90,8 +90,9 @@ output is copied once into a 1 MiB batch):
   `cancel { id }` drops the stream.
 - Decompress to parse: `ready` once, at startup. `chunk { id, bytes, length }`
   carries decoded output in batches of up to 1 MiB. `consumed { id, seq }`
-  follows the last `chunk` of slice `seq`. `error { id, message }` ends the
-  stream, and its message becomes the usual `Could not decompress` error.
+  follows the last `chunk` of slice `seq`. `error { id, message, limit }` ends the
+  stream, and its message becomes the usual `Could not decompress` error, or a
+  limit error when `limit` is set.
 
 Flow control is a window of three input slices: `push()` resolves while fewer
 than three slices wait for their `consumed`. Each `chunk` is parsed in its
@@ -110,8 +111,8 @@ is capped too: the worker stops a slice that decodes to more than 128 MiB and se
 A small input can expand without bound, so `packages/core/src/decode-limits.ts`
 names the caps and the parser fails with an `InputLimitError` when one is passed:
 
-- 128 MiB of output from one input slice, in `streamFile`, the zip entry reader and the
-  decompress worker. A zip entry also stops at 64 GiB of output.
+- 128 MiB of output from one input slice, in `streamFile` and the zip entry reader for every
+  codec (the native Node zstd decoders included), and in the decompress worker. A zip entry also stops at 64 GiB of output.
 - 256 Mi characters in one NDJSON line, in `buildChunkDecoder`. The error reads
   `Line too long`.
 - 32 MiB for the compressed or decompressed length of one LZ4Block or Snappy block, the
@@ -119,7 +120,8 @@ names the caps and the parser fails with an `InputLimitError` when one is passed
   its header, or a match offset before the start of the output, is corrupt and throws.
 
 Real logs sit far below these: they compress 15 to 20 times and Spark writes 32 KB blocks.
-`runParse` reports a limit error as `Could not read "<name>": ...`, not as a codec failure.
+`runParse` reports a limit error as `Could not read "<name>": ...` (or `Could not read "<entry>" in
+the zip archive: ...`), not as a codec failure.
 
 When the nested worker cannot start (`new Worker` throws or its script fails to
 load), the parse worker logs a warning

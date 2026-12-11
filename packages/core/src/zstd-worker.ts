@@ -3,7 +3,7 @@
 // drives it through zstd-worker-client.ts; both ends of the message protocol live in the types
 // below, and zstd-worker-client.ts documents the flow control.
 import { Decompress as ZstdDecompress } from './vendor/fzstd.js';
-import { MAX_OUTPUT_PER_PUSH, createOutputGuard } from './decode-limits.ts';
+import { InputLimitError, MAX_OUTPUT_PER_PUSH, createOutputGuard } from './decode-limits.ts';
 
 // Parse worker -> decompress worker. `seq` numbers a stream's input slices from 0.
 export type ZstdWorkerRequest =
@@ -12,12 +12,13 @@ export type ZstdWorkerRequest =
   | { type: 'cancel'; id: number };
 
 // Decompress worker -> parse worker. Every `chunk` for input slice `seq` is posted before that
-// slice's `consumed`, and a stream's `error` is the last message it gets.
+// slice's `consumed`, and a stream's `error` is the last message it gets. `limit` marks an error
+// from a decoded-size limit (InputLimitError), not a codec failure.
 export type ZstdWorkerReply =
   | { type: 'ready' }
   | { type: 'chunk'; id: number; bytes: ArrayBuffer; length: number }
   | { type: 'consumed'; id: number; seq: number }
-  | { type: 'error'; id: number; message: string };
+  | { type: 'error'; id: number; message: string; limit: boolean };
 
 export type ZstdWorkerPost = (msg: ZstdWorkerReply, transfer?: Transferable[]) => void;
 
@@ -92,7 +93,7 @@ export function createZstdWorkerHandler(
       flush();
     } catch (e) {
       reset();
-      post({ type: 'error', id: msg.id, message: e instanceof Error ? e.message : String(e) });
+      post({ type: 'error', id: msg.id, message: e instanceof Error ? e.message : String(e), limit: e instanceof InputLimitError });
       return;
     }
     post({ type: 'consumed', id: msg.id, seq: msg.seq });
