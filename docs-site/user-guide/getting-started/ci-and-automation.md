@@ -323,7 +323,9 @@ Server (`--shs-base-url`/`--app-id`/`--attempt-id`) instead of a local file.
 An application with several attempts needs an attempt id: without one the
 fetch fails before any download and the message lists the attempt ids.
 `--shs-base-url` defaults to the `SPARKFORENSICS_SHS_BASE_URL` environment
-variable when `--app-id` is given; the flag takes precedence. It also supports
+variable when `--app-id` is given; the flag takes precedence. A secured server
+takes `--shs-header <name:value>` (repeatable), `--shs-bearer-env <VAR>` and
+`--shs-ca-file <path>`, see [Secured servers](#secured-servers). It also supports
 comparing a candidate run against a baseline with regression gating
 (`--baseline`/`--max-regression-pct`/`--regression-metric`/
 `--fail-on-introduced`; the baseline is a local file or rolling-log
@@ -979,6 +981,25 @@ npx -p sparkforensics-cli sparkforensics-analyze candidate.zstd --baseline basel
   `--stage-regression-budget`, an unknown metric or quality, and a metric
   named twice are usage errors (exit `2`), and so are `inputBytes` and
   `outputBytes`: workload volume has no regression direction.
+
+### Secured servers
+
+A History Server behind a gateway, SSO or a private TLS chain takes three options:
+
+- `--shs-header <name:value>` sends a header with every request. Repeat the flag for several.
+- `--shs-bearer-env <VAR>` sends the token in environment variable `VAR` as `Authorization: Bearer <token>`.
+- `--shs-ca-file <path>` trusts the certificate authority in this PEM file, in addition to the system ones.
+
+A command-line value shows in the process list, so pass a secret with `--shs-bearer-env`, not `--shs-header`.
+No output, `--redact` report or error message includes a header value or token.
+`--baseline-shs-header`, `--baseline-shs-bearer-env` and `--baseline-shs-ca-file` do the same for
+`--baseline-shs-base-url` and do not inherit the `--shs-*` values. `--auto-baseline` uses the `--shs-*` ones.
+Requests never follow a redirect. Node also reads `NODE_EXTRA_CA_CERTS` for the system trust store.
+
+```bash
+SHS_TOKEN=... npx -p sparkforensics-cli sparkforensics-analyze --shs-base-url https://history.internal:18480 \
+  --app-id application_1234_0002 --shs-bearer-env SHS_TOKEN --shs-ca-file ./internal-ca.pem
+```
 
 ### Baseline from a History Server
 

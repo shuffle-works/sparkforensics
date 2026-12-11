@@ -134,6 +134,21 @@ A call can then pass `{ appId }` alone, or `list_runs` with no arguments. A
 `shsBaseUrl` in the call takes precedence, and so does the flag over the
 variable. Without a default, `shsBaseUrl` is required.
 
+### Secured History Server {#secured-history-server}
+
+Set these environment variables for the server process. The MCP client and the model never see their values.
+
+| Variable | Use |
+|----------|-----|
+| `SPARKFORENSICS_SHS_BEARER_TOKEN` | Sent as `Authorization: Bearer <token>`. |
+| `SPARKFORENSICS_SHS_HEADERS` | Extra headers, one `name:value` per line. |
+| `SPARKFORENSICS_SHS_CA_FILE` | PEM file with a certificate authority to trust, in addition to the system ones. |
+
+The token and headers go only to the default History Server, so they need `--shs-base-url` or
+`SPARKFORENSICS_SHS_BASE_URL`; the server refuses to start without one. A call that names another
+`shsBaseUrl` is sent without them. Requests never follow a redirect, and no result or error includes a
+header value or token.
+
 ### Tuning thresholds
 
 To tune detector thresholds, start the server with `--thresholds <file>`

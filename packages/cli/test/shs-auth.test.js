@@ -1,0 +1,100 @@
+import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+import { main } from '../bin/sparkforensics-analyze.mjs';
+import { startSecuredShs } from '../../../tests/helpers/secured-shs.js';
+
+const TOKEN = 'cli-token-0123456789-secret';
+const APP_ID = 'application_0000000000000_0001';
+const NDJSON = `{"Event":"SparkListenerApplicationStart","App ID":"${APP_ID}","App Name":"t","Timestamp":0}\n{"Event":"SparkListenerApplicationEnd","Timestamp":100}\n`;
+
+/** @param {string[]} argv */
+async function run(argv) {
+  const out = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+  const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+  const previous = process.exitCode;
+  process.exitCode = undefined;
+  try {
+    await main(argv);
+    return {
+      status: process.exitCode,
+      stdout: out.mock.calls.map(([c]) => c).join(''),
+      stderr: err.mock.calls.map(([c]) => c).join(''),
+    };
+  } finally {
+    out.mockRestore();
+    err.mockRestore();
+    process.exitCode = previous;
+  }
+}
+
+describe('--shs-header, --shs-bearer-env and --shs-ca-file', () => {
+  /** @type {Awaited<ReturnType<typeof startSecuredShs>>} */
+  let shs;
+  beforeAll(async () => {
+    shs = await startSecuredShs({ token: TOKEN, appId: APP_ID, ndjson: NDJSON });
+    vi.stubEnv('SHS_TEST_TOKEN', TOKEN);
+  });
+  afterAll(async () => {
+    vi.unstubAllEnvs();
+    await shs.close();
+  });
+
+  const base = () => ['--shs-base-url', shs.baseUrl, '--app-id', APP_ID, '--redact'];
+
+  it('reads the run with the CA and the bearer token from the environment', async () => {
+    const { status, stdout, stderr } = await run([...base(), '--shs-ca-file', shs.caFile, '--shs-bearer-env', 'SHS_TEST_TOKEN']);
+    expect(status).toBe(0);
+    expect(stdout).toContain('"run"');
+    expect(stdout + stderr).not.toContain(TOKEN);
+  });
+
+  it('reads the run when the token is a header', async () => {
+    const { status } = await run([...base(), '--shs-ca-file', shs.caFile, '--shs-header', `Authorization: Bearer ${TOKEN}`]);
+    expect(status).toBe(0);
+  });
+
+  it.each([
+    ['the CA is missing', ['--shs-bearer-env', 'SHS_TEST_TOKEN']],
+    ['the token is missing', ['--shs-ca-file', 'CA']],
+  ])('fails when %s, and prints no token', async (_label, extra) => {
+    const argv = [...base(), ...extra.map((a) => (a === 'CA' ? shs.caFile : a))];
+    const { status, stdout, stderr } = await run(argv);
+    expect(status).not.toBe(0);
+    expect(stdout + stderr).not.toContain(TOKEN);
+  });
+
+  it('prints no token when the token is wrong', async () => {
+    const { status, stdout, stderr } = await run([...base(), '--shs-ca-file', shs.caFile, '--shs-header', 'Authorization: Bearer wrong-token-value']);
+    expect(status).not.toBe(0);
+    expect(stdout + stderr).not.toContain('wrong-token-value');
+    expect(stdout + stderr).not.toContain(TOKEN);
+  });
+
+  it('reports an unset bearer variable by name, as a usage error', async () => {
+    const { status, stderr } = await run([...base(), '--shs-bearer-env', 'SHS_TEST_UNSET_VARIABLE']);
+    expect(status).toBe(2);
+    expect(stderr).toContain('Environment variable SHS_TEST_UNSET_VARIABLE is not set or is empty.');
+  });
+
+  it('rejects a malformed header without quoting it', async () => {
+    const { status, stderr } = await run([...base(), '--shs-header', 'secret-without-colon']);
+    expect(status).toBe(2);
+    expect(stderr).toMatch(/name:value/);
+    expect(stderr).not.toContain('secret-without-colon');
+  });
+
+  it('requires the matching server flag', async () => {
+    const { status, stderr } = await run(['--shs-bearer-env', 'SHS_TEST_TOKEN', '--baseline-shs-ca-file', shs.caFile, 'x.ndjson']);
+    expect(status).toBe(2);
+    expect(stderr).toMatch(/require --(baseline-)?shs-base-url/);
+  });
+
+  it('applies the baseline options to the baseline server', async () => {
+    const { status, stdout, stderr } = await run([
+      ...base(), '--shs-ca-file', shs.caFile, '--shs-bearer-env', 'SHS_TEST_TOKEN',
+      '--baseline-shs-base-url', shs.baseUrl, '--baseline-app-id', APP_ID,
+      '--baseline-shs-ca-file', shs.caFile, '--baseline-shs-bearer-env', 'SHS_TEST_TOKEN',
+    ]);
+    expect(status).toBe(0);
+    expect(stdout + stderr).not.toContain(TOKEN);
+  });
+});

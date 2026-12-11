@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { denyNetwork } from '../../../tests/helpers/deny-network.js';
+import { startSecuredShs } from '../../../tests/helpers/secured-shs.js';
 import { packAndInstall, installedPackageNames } from '../../../tests/helpers/pack-and-install.js';
 import { MCP_TOOL_NAMES } from '../../core/src/mcp-server-factory.ts';
 
@@ -219,5 +220,48 @@ describe('sparkforensics-mcp with a log path', () => {
     } finally {
       guard.cleanup();
     }
+  }, 30000);
+});
+
+describe('sparkforensics-mcp with a secured History Server', () => {
+  const token = 'mcp-token-0123456789-secret';
+  const appId = 'application_0000000000000_0001';
+  const ndjson = `{"Event":"SparkListenerApplicationStart","App ID":"${appId}","App Name":"t","Timestamp":0}\n{"Event":"SparkListenerApplicationEnd","Timestamp":100}\n`;
+  /** @type {Awaited<ReturnType<typeof startSecuredShs>>} */
+  let shs;
+  beforeAll(async () => { shs = await startSecuredShs({ token, appId, ndjson }); });
+  afterAll(async () => { await shs.close(); });
+
+  /** @param {Record<string, string>} extraEnv */
+  async function connect(extraEnv) {
+    const transport = new StdioClientTransport({
+      command: binPath, args: ['--shs-base-url', shs.baseUrl], env: /** @type {Record<string, string>} */ ({ ...process.env, ...extraEnv }),
+    });
+    client = new Client({ name: 'test-client', version: '1.0.0' });
+    await client.connect(transport);
+    return client;
+  }
+
+  it('reads the token and CA from its environment, and returns neither', async () => {
+    const mcp = await connect({ SPARKFORENSICS_SHS_BEARER_TOKEN: token, SPARKFORENSICS_SHS_CA_FILE: shs.caFile });
+    const listed = await mcp.callTool({ name: 'list_runs', arguments: {} });
+    expect(listed.isError).toBeFalsy();
+    const diagnosed = await mcp.callTool({ name: 'diagnose_run', arguments: { source: { appId } } });
+    expect(diagnosed.isError).toBeFalsy();
+    expect(JSON.stringify([listed, diagnosed])).not.toContain(token);
+  }, 30000);
+
+  it('fails with a code and no token when the CA is not trusted', async () => {
+    const mcp = await connect({ SPARKFORENSICS_SHS_BEARER_TOKEN: token });
+    const result = await mcp.callTool({ name: 'list_runs', arguments: {} });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result)).not.toContain(token);
+  }, 30000);
+
+  it('refuses to start with a token and no default History Server', async () => {
+    const { stderr } = await execFileAsync(binPath, [], { env: { ...process.env, SPARKFORENSICS_SHS_BEARER_TOKEN: token }, timeout: 15000 })
+      .catch((e) => e);
+    expect(stderr).toContain('SPARKFORENSICS_SHS_BEARER_TOKEN');
+    expect(stderr).not.toContain(token);
   }, 30000);
 });

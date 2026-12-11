@@ -495,7 +495,7 @@ export function getFindingEvidence(
 /** `get_finding_evidence` for a caller whose `runId` may be gone: a cached `runId` is used,
  * otherwise `source` is loaded and, with `appId`, must hold that application (its redacted id under `redact`). */
 export async function resolveFindingEvidence(
-  { runId, source, appId }: RunRef & { appId?: string }, findingId: string, opts?: { redact?: boolean; thresholds?: ThresholdOverrides },
+  { runId, source, appId }: RunRef & { appId?: string }, findingId: string, opts?: { redact?: boolean; thresholds?: ThresholdOverrides; fetchImpl?: typeof fetch },
 ): Promise<{ runId: string; finding: FindingRow }> {
   if (appId !== undefined && !source) throw mcpError('invalid-argument', 'appId needs the source of the run to analyse.');
   if (runId) {
@@ -503,7 +503,7 @@ export async function resolveFindingEvidence(
     if (byRunId.has(runId) || !source) return getFindingEvidence(runId, findingId, opts);
   }
   if (!source) throw mcpError('invalid-argument', 'Provide runId, or source (with appId).');
-  const resolved = await resolveOrCreateRun({ source }, { thresholds: opts?.thresholds });
+  const resolved = await resolveOrCreateRun({ source }, { thresholds: opts?.thresholds, fetchImpl: opts?.fetchImpl });
   const actualAppId = opts?.redact
     ? buildEvidenceReport(resolved.appModel, { redact: true, markdown: false, thresholds: opts.thresholds }).json.summary.app.id ?? null
     : resolved.appModel.app?.id ?? null;
@@ -563,9 +563,9 @@ export function getRunSummary(runId: string, opts?: { redact?: boolean; threshol
 // Shared by compareRuns and evaluateBudgetsForRun: both need a resolved run's finding catalog
 // (same analyze() call shape) first.
 async function resolveAndAnalyze(
-  ref: RunRef, thresholds: ThresholdOverrides | undefined,
+  ref: RunRef, thresholds: ThresholdOverrides | undefined, fetchImpl?: typeof fetch,
 ): Promise<{ runId: string; run: ComparedRunInput }> {
-  const { runId, appModel } = await resolveOrCreateRun(ref, { thresholds });
+  const { runId, appModel } = await resolveOrCreateRun(ref, { thresholds, fetchImpl });
   const { catalog, config } = runFindings(appModel, thresholds);
   return { runId, run: { appModel, catalog, configFindings: config } };
 }
@@ -575,6 +575,7 @@ interface CompareRunsOptions {
   ignoreConf?: readonly string[]; noiseBand?: number; caveatThresholds?: CompareOptions['caveatThresholds']; generator?: ReportGenerator;
   /** `stagePairs`: add the per-pair rows, which the default view leaves out. */ include?: Array<'stagePairs'>;
   /** Find `a` on the History Server of the History Server run `b`, see `findShsBaseline`. */ autoBaseline?: boolean;
+  /** The `fetch` for History Server requests. */ fetchImpl?: typeof fetch;
 }
 export type CompareRunsOutput = McpCompareRunsResult & { markdown?: string; tunedThresholds?: Record<string, TunedThresholds>; baselineSelection?: BaselineSelection };
 
@@ -587,7 +588,7 @@ export async function compareRuns(a: RunRef, b: RunRef, opts?: CompareRunsOption
     if (!b.source || 'path' in b.source) {
       throw mcpError('invalid-argument', 'autoBaseline needs sourceB to name a run on a History Server (shsBaseUrl and appId).');
     }
-    const found = await findShsBaseline(b.source);
+    const found = await findShsBaseline(b.source, { fetchImpl: opts.fetchImpl });
     baselineSelection = opts.redact ? redactBaselineSelection(found) : found;
     if (!found.baseline) return analyzeAlone(b, baselineSelection, opts);
     a = { source: found.baseline };
@@ -606,7 +607,7 @@ export async function compareRuns(a: RunRef, b: RunRef, opts?: CompareRunsOption
   const [
     { runId: baselineRunId, run: runA },
     { runId: candidateRunId, run: runB },
-  ] = await Promise.all([resolveAndAnalyze(a, opts?.thresholds), resolveAndAnalyze(b, opts?.thresholds)]);
+  ] = await Promise.all([resolveAndAnalyze(a, opts?.thresholds, opts?.fetchImpl), resolveAndAnalyze(b, opts?.thresholds, opts?.fetchImpl)]);
 
   // Comparison reads findings and metrics from `catalog` and appModel.stages/sql, both fully populated,
   // and no per-task data, so it produces the same output as the dashboard.
@@ -647,9 +648,9 @@ export async function compareRuns(a: RunRef, b: RunRef, opts?: CompareRunsOption
 
 async function analyzeAlone(
   ref: RunRef, baselineSelection: BaselineSelection,
-  opts: { redact?: boolean; markdown?: boolean; thresholds?: ThresholdOverrides; generator?: ReportGenerator },
+  opts: { redact?: boolean; markdown?: boolean; thresholds?: ThresholdOverrides; generator?: ReportGenerator; fetchImpl?: typeof fetch },
 ): Promise<McpRunAloneResult> {
-  const { runId } = await resolveOrCreateRun(ref, { thresholds: opts.thresholds });
+  const { runId } = await resolveOrCreateRun(ref, { thresholds: opts.thresholds, fetchImpl: opts.fetchImpl });
   const { markdown, ...run } = diagnoseRun(runId, {
     redact: opts.redact, markdown: opts.markdown, thresholds: opts.thresholds, generator: opts.generator, view: 'compact',
   });
@@ -673,7 +674,7 @@ export async function evaluateBudgetsForRun(
   primary: RunRef,
   budgets: BudgetsConfig,
   secondary?: RunRef,
-  opts?: { thresholds?: ThresholdOverrides },
+  opts?: { thresholds?: ThresholdOverrides; fetchImpl?: typeof fetch },
 ): Promise<{
   /** Present with two runs: the regression baseline. */
   baselineRunId?: string;
@@ -704,8 +705,8 @@ export async function evaluateBudgetsForRun(
     throw mcpError('invalid-argument', (e as Error).message);
   }
   const [first, second] = await Promise.all([
-    resolveAndAnalyze(primary, opts?.thresholds),
-    secondary ? resolveAndAnalyze(secondary, opts?.thresholds) : Promise.resolve(undefined),
+    resolveAndAnalyze(primary, opts?.thresholds, opts?.fetchImpl),
+    secondary ? resolveAndAnalyze(secondary, opts?.thresholds, opts?.fetchImpl) : Promise.resolve(undefined),
   ]);
 
   // Same roles as the CLI's positional run + --baseline: with a second run, `primary` is the
