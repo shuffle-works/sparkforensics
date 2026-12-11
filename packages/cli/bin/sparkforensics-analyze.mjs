@@ -89,7 +89,8 @@ Options:
   --shs-bearer-env <VAR>            Send the token in environment variable VAR as
                                     "Authorization: Bearer <token>" to --shs-base-url.
   --shs-ca-file <path>              PEM file with a certificate authority to trust, in addition to the
-                                    system ones, for --shs-base-url.
+                                    system ones, for --shs-base-url. Before Node 22.15 it replaces
+                                    NODE_EXTRA_CA_CERTS: put every needed CA in the file.
   --app-id <id>                     Spark application ID to fetch. Required with --shs-base-url.
                                     Repeat it for several candidates from the same server, see
                                     "Several candidates". <id>:<attempt> names an attempt.

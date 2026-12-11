@@ -995,6 +995,8 @@ No output, `--redact` report or error message includes a header value or token.
 `--baseline-shs-header`, `--baseline-shs-bearer-env` and `--baseline-shs-ca-file` do the same for
 `--baseline-shs-base-url` and do not inherit the `--shs-*` values. `--auto-baseline` uses the `--shs-*` ones.
 Requests never follow a redirect. Node also reads `NODE_EXTRA_CA_CERTS` for the system trust store.
+On Node versions before 22.15, `--shs-ca-file` trusts only its file and Node's bundled roots and drops
+`NODE_EXTRA_CA_CERTS`, so put every CA the chain needs in the file.
 
 ```bash
 SHS_TOKEN=... npx -p sparkforensics-cli sparkforensics-analyze --shs-base-url https://history.internal:18480 \

@@ -10,7 +10,10 @@ export interface ShsAuthOptions {
   headers?: readonly string[];
   /** Sent as `Authorization: Bearer <token>`. */
   bearerToken?: string;
-  /** PEM file with a certificate authority to trust, in addition to the system ones. */
+  /**
+   * PEM file with a certificate authority to trust, in addition to the system ones. Before Node 22.15
+   * only the bundled roots and this file are trusted, without NODE_EXTRA_CA_CERTS.
+   */
   caFile?: string;
   /** When set, headers and the token go only to this origin; other servers get a plain request. */
   credentialOrigin?: string;

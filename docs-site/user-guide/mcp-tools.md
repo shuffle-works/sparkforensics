@@ -147,7 +147,8 @@ Set these environment variables for the server process. The MCP client and the m
 The token and headers go only to the default History Server, so they need `--shs-base-url` or
 `SPARKFORENSICS_SHS_BASE_URL`; the server refuses to start without one. A call that names another
 `shsBaseUrl` is sent without them. Requests never follow a redirect, and no result or error includes a
-header value or token.
+header value or token. On Node versions before 22.15, `SPARKFORENSICS_SHS_CA_FILE` trusts only its file
+and Node's bundled roots and drops `NODE_EXTRA_CA_CERTS`, so put every CA the chain needs in the file.
 
 ### Tuning thresholds
 
