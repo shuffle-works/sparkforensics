@@ -1,5 +1,6 @@
 import { IMPACT_BAND_ORDER } from '../../impact-band-order.ts';
 import { shareLabel, type MetricName } from '../../finding-presentation.ts';
+import { recommendationParts } from '../../finding-names.ts';
 import { STRAGGLER_FACTOR } from '../../stage-quantiles.ts';
 import { IMPACT_FLOOR_PCT_WARN, IMPACT_FLOOR_PCT_CRIT, appDurationMs } from '../../impact-band.ts';
 import { increaseConf } from '../../remediation.ts';
@@ -170,9 +171,13 @@ function withNearTieData(advice: ReturnType<typeof stragglerAdvice>, stage: Dete
   const dataShare = Math.round((a.dataMs / a.excessMs) * 100);
   const ratio = Math.round(a.dataRatio * 10) / 10;
   const dataLead = dataShare > tail.sharePct ? `Data volume accounts for ${dataShare}%` : `Data volume is close behind at ${dataShare}%`;
+  // The data fix goes before the cause's own fix, so the last ": " (where recommendationParts splits)
+  // stays ahead of the cause's fix even when the data fix holds a colon, and both show as the fix.
+  const { measured, fix: causeFix } = recommendationParts(advice.recommendation);
+  const dataPart = `${dataLead} (the slow tasks read a median ${ratio}× the data of the median task): ${fix.text}`;
   return {
     evidence: { ...advice.evidence, origin: fix.origin, aqeSkew: fix.aqeSkew },
-    recommendation: `${advice.recommendation} ${dataLead} (the slow tasks read a median ${ratio}× the data of the median task): ${fix.text}.`,
+    recommendation: measured != null ? `${measured}. ${dataPart}. Also ${causeFix}` : `${advice.recommendation} ${dataPart}.`,
     remediation: [...(advice.remediation ?? []), ...fix.remediation],
   };
 }

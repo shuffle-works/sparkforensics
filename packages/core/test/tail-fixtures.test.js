@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { analyzedRunFrom } from './fixtures/analyzed-run.js';
 import { tailVerdict, DATA_TIE_MARGIN } from '../src/detectors/tail.ts';
 import { present, firstOfType } from './fixtures/present.js';
+import { recommendationParts } from '../src/finding-names.ts';
 
 const synthetic = (/** @type {string} */ name) => fileURLToPath(new URL(`./fixtures/synthetic/${name}.ndjson`, import.meta.url));
 
@@ -30,6 +31,11 @@ describe('skew diagnosis through analyze() on hand-built logs', () => {
     expect(f).toMatchObject({ cause: 'host', host: 'host-3', origin: 'shuffleJoin', aqeSkew: 'belowThreshold' });
     expect(f.recommendation).toContain('host-3');
     expect(f.recommendation).toMatch(/Data volume is close behind at 48%/);
+    // "What to try" shows the part after the split: both the host action and the data fix.
+    const { measured, fix } = recommendationParts(f.recommendation ?? '');
+    expect(measured).toContain('host-3');
+    expect(fix).toContain('spark.speculation');
+    expect(fix).toContain('lower the threshold');
   });
 });
 
