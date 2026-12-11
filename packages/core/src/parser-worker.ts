@@ -8,6 +8,7 @@ import type { ParserEmit, ParserMessage } from './parser-messages.ts';
 import { runParseFromUrl, sniffCodec, parseZipArchive } from './shs-fetch.ts';
 import { isZip } from './zip-archive.ts';
 import { createWorkerZstdDecoders } from './zstd-worker-client.ts';
+import { DEFAULT_DECODE_LIMITS, createOutputGuard, decodeFailureMessage, type DecodeLimits } from './decode-limits.ts';
 
 export {
   buildChunkDecoder, createState, normalizeSparkProperties, parseSparkMemoryMB, extractResources,
@@ -41,7 +42,8 @@ const NOT_AN_EVENT_LOG = 'Not a Spark event log: no application-start event foun
 
 // zstdDecoder replaces the vendored fzstd for zstd input; the Node CLI/MCP path passes
 // cli/native-zstd.ts's native-zlib decoder, which a browser bundle can't import.
-type RunOpts = { emit?: EmitFn; chunkSize?: number; zstdDecoder?: ZstdDecoderFactory };
+// limits overrides DEFAULT_DECODE_LIMITS; tests pass small ones.
+type RunOpts = { emit?: EmitFn; chunkSize?: number; zstdDecoder?: ZstdDecoderFactory; limits?: Partial<DecodeLimits> };
 
 // Minimal shape streamFile/runParse/runParseFiles read off `file` (name, size,
 // slice(start,end).arrayBuffer()): narrower than the full DOM `File`. A real
@@ -83,6 +85,7 @@ export async function streamFile(
   onChunk: (chunk: Uint8Array, pct?: number) => void,
   chunkSize: number,
   zstdDecoder?: ZstdDecoderFactory,
+  limits: Pick<DecodeLimits, 'outputPerPush'> & Partial<Pick<DecodeLimits, 'outputPerEntry'>> = DEFAULT_DECODE_LIMITS,
 ): Promise<void> {
   const header = new Uint8Array(await file.slice(0, Math.min(8, file.size)).arrayBuffer());
   const codec = sniffCodec(header);
@@ -93,17 +96,26 @@ export async function streamFile(
   // each push so compressed codecs report bytes-read progress too, not just
   // the uncompressed branch.
   let currentPct = 0;
+  // A small slice can inflate to gigabytes: fail once the output one push delivers passes the limit.
+  // An external zstd decoder has no per-push cap, only the total cap: the Node decoders gather a
+  // frame over many pushes and deliver its output later, and the browser decoder (worker or its
+  // in-thread fallback) caps each slice itself.
+  const guard = createOutputGuard(limits);
+  const zstdGuard = createOutputGuard({ outputPerPush: Infinity, outputPerEntry: limits.outputPerEntry });
+  const emit = (inflated: Uint8Array) => {
+    guard.add(inflated.length);
+    onChunk(inflated, currentPct);
+  };
   // The library's typings do not declare its streaming constructor.
   // ast-grep-ignore: no-unknown-cast
-  const gunzip = codec === 'gz' ? new (Gunzip as unknown as StreamingDecoderCtor)((inflated) => onChunk(inflated, currentPct)) : null;
-  const lz4 = codec === 'lz4' ? createLz4BlockDecoder((inflated) => onChunk(inflated, currentPct)) : null;
-  const onZstdChunk = (inflated: Uint8Array) => onChunk(inflated, currentPct);
+  const gunzip = codec === 'gz' ? new (Gunzip as unknown as StreamingDecoderCtor)(emit) : null;
+  const lz4 = codec === 'lz4' ? createLz4BlockDecoder(emit) : null;
   const zstd: ReturnType<ZstdDecoderFactory> | null = codec !== 'zstd' ? null
-    : zstdDecoder ? zstdDecoder(onZstdChunk)
+    : zstdDecoder ? zstdDecoder((inflated) => { zstdGuard.add(inflated.length); onChunk(inflated, currentPct); })
       // The library's typings do not declare its streaming constructor.
       // ast-grep-ignore: no-unknown-cast
-      : new (ZstdDecompress as unknown as StreamingDecoderCtor)(onZstdChunk);
-  const snappy = codec === 'snappy' ? createSnappyBlockDecoder((inflated) => onChunk(inflated, currentPct)) : null;
+      : new (ZstdDecompress as unknown as StreamingDecoderCtor)(emit);
+  const snappy = codec === 'snappy' ? createSnappyBlockDecoder(emit) : null;
 
   // A fixed read size gives too few progress checkpoints on smaller files
   // (e.g. a 3 MB log at 512 KB reads is only ~6 steps, ~15% jumps): cap the
@@ -119,6 +131,7 @@ export async function streamFile(
       offset += stepSize;
       const final = offset >= file.size;
       currentPct = start / file.size;
+      guard.beginPush();
       if (gunzip) gunzip.push(slice, final);
       else if (lz4) lz4.push(slice);
       else if (zstd) await zstd.push(slice, final);
@@ -141,8 +154,9 @@ export async function streamFile(
 export async function runParse(
   file: FileSource,
   state: ParserState,
-  { emit = (msg: ParserMessage) => self.postMessage(msg), chunkSize = CHUNK_SIZE, zstdDecoder }: RunOpts = {},
+  { emit = (msg: ParserMessage) => self.postMessage(msg), chunkSize = CHUNK_SIZE, zstdDecoder, limits: limitOverrides }: RunOpts = {},
 ): Promise<void> {
+  const limits = { ...DEFAULT_DECODE_LIMITS, ...limitOverrides };
   if (file.size === 0) {
     emit({ type: 'error', message: 'File is empty.' });
     return;
@@ -155,6 +169,7 @@ export async function runParse(
     await parseZipArchive(file, state, emit, {
       zstdDecoder,
       chunkSize,
+      limits,
       progressEvery: PROGRESS_EMIT_LINES,
       reportPct: true,
       onInvalid: (detail) => emit({ type: 'error', message: detail ?? NOT_AN_EVENT_LOG }),
@@ -162,7 +177,7 @@ export async function runParse(
     return;
   }
 
-  const decoder = buildChunkDecoder();
+  const decoder = buildChunkDecoder(limits.lineChars);
   const joined: JoinedLine[] = [];
   let linesProcessed = 0;
   const feed = (bytes: Uint8Array, pct?: number) => {
@@ -178,10 +193,9 @@ export async function runParse(
   };
 
   try {
-    await streamFile(file, feed, chunkSize, zstdDecoder);
+    await streamFile(file, feed, chunkSize, zstdDecoder, limits);
   } catch (e) {
-    const message = e instanceof Error ? e.message : String(e);
-    emit({ type: 'error', message: `Could not decompress "${file.name}": ${message}` });
+    emit({ type: 'error', message: decodeFailureMessage(`"${file.name}"`, e) });
     return;
   }
 
@@ -206,14 +220,15 @@ export async function runParse(
 export async function runParseFiles(
   files: FileSource[],
   state: ParserState,
-  { emit = (msg: ParserMessage) => self.postMessage(msg), chunkSize = CHUNK_SIZE, zstdDecoder }: RunOpts = {},
+  { emit = (msg: ParserMessage) => self.postMessage(msg), chunkSize = CHUNK_SIZE, zstdDecoder, limits: limitOverrides }: RunOpts = {},
 ): Promise<void> {
+  const limits = { ...DEFAULT_DECODE_LIMITS, ...limitOverrides };
   if (files.length === 0) {
     emit({ type: 'error', message: 'Rolling event-log directory contained no event files.' });
     return;
   }
 
-  const decoder = buildChunkDecoder();
+  const decoder = buildChunkDecoder(limits.lineChars);
   const joined: JoinedLine[] = [];
   let linesProcessed = 0;
   const totalSize = files.reduce((sum, f) => sum + f.size, 0);
@@ -235,10 +250,9 @@ export async function runParseFiles(
   for (const file of files) {
     currentFileSize = file.size;
     try {
-      await streamFile(file, feed, chunkSize, zstdDecoder);
+      await streamFile(file, feed, chunkSize, zstdDecoder, limits);
     } catch (e) {
-      const message = e instanceof Error ? e.message : String(e);
-      emit({ type: 'error', message: `Could not decompress "${file.name}": ${message}` });
+      emit({ type: 'error', message: decodeFailureMessage(`"${file.name}"`, e) });
       return;
     }
     bytesBeforeCurrentFile += file.size;

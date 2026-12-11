@@ -1,9 +1,11 @@
 import { walkPlanTree } from '../plan-tree-walk.ts';
 import { planShowsSkewSplit } from '../aqe-skew.ts';
 import { IDEAL_BYTES_PER_PARTITION_TASK } from '../impact-model.ts';
-import { codeFix, decreaseConf, increaseConf, setConf } from '../remediation.ts';
+import { alternatives, codeFix, decreaseConf, increaseConf, setConf } from '../remediation.ts';
 import type { PlanNode } from '../types.ts';
 import type { Remediation, StageReads, ShufflePartitions } from '../finding-types.ts';
+import { parseSparkBytes } from '../spark-conf.ts';
+import { formatBytes } from '../units.ts';
 import { effectiveConf, loggedAs, stageApp } from './conf.ts';
 import type { DetectorApp, DetectorCtx, DetectorStage } from './types.ts';
 
@@ -213,11 +215,36 @@ export function tinyShuffleFix(stage: DetectorStage, ctx: DetectorCtx, coalesceT
   return { text: `lowering ${key} or using .coalesce(${coalesceTo})${note}`, remediation: [decreaseConf(key)] };
 }
 
+// The advice for an AQE-coalesced shuffle smaller than one effective advisory partition, or null for
+// a larger shuffle. AQE merges toward min(advisory, total / minNumPartitions), minNumPartitions being
+// defaultParallelism with parallelismFirst on and 1 with it off (ShufflePartitionsUtil.coalescePartitions
+// at v3.5.0), so such a shuffle ends in few tasks and the time goes to per-row compute.
+export function smallCoalescedShuffleFix(stage: DetectorStage, ctx: DetectorCtx): { tasks: string; spread: string; remediation: Remediation[] } | null {
+  const advisory = parseSparkBytes(effectiveConf(stageApp(ctx, stage), ADVISORY_PARTITION_SIZE_KEY));
+  if (advisory == null || stage.shuffleReadBytes >= advisory) return null;
+  const repartition = 'repartition before the expensive step';
+  return {
+    tasks: `${stage.taskCount} task${stage.taskCount === 1 ? '' : 's'}`,
+    spread: `${repartition} or lower ${ADVISORY_PARTITION_SIZE_KEY}`,
+    remediation: alternatives([codeFix(repartition)], [decreaseConf(ADVISORY_PARTITION_SIZE_KEY)]),
+  };
+}
+
 // stageSlowness's fix on a stage that reads a shuffle: more tasks. spark.default.parallelism sizes
 // RDD shuffles only (the DataFrame shuffle reads spark.sql.shuffle.partitions), so it is not offered.
-export function slowShuffleFix(stage: DetectorStage, ctx: DetectorCtx): { text: string; remediation: Remediation[] } {
+// `shuffleUnderAdvisory` marks an AQE-coalesced shuffle smaller than one advisory partition
+// (smallCoalescedShuffleFix), whose text names per-row compute instead of a partition-count problem.
+export function slowShuffleFix(stage: DetectorStage, ctx: DetectorCtx): { text: string; remediation: Remediation[]; shuffleUnderAdvisory?: true } {
   const { lever, count, key, explicitRepartition } = partitionLever(stage, ctx);
   if (lever === 'aqeCoalesced') {
+    const small = smallCoalescedShuffleFix(stage, ctx);
+    if (small) {
+      return {
+        shuffleUnderAdvisory: true,
+        text: `AQE merged its small shuffle (${formatBytes(stage.shuffleReadBytes)}) into ${small.tasks}, so the time goes to per-row compute. To spread it, ${small.spread}`,
+        remediation: small.remediation,
+      };
+    }
     return {
       text: `AQE coalesced the ${count} configured shuffle partitions into ${stage.taskCount} tasks, so lower ${ADVISORY_PARTITION_SIZE_KEY} to get more of them`,
       remediation: [decreaseConf(ADVISORY_PARTITION_SIZE_KEY)],

@@ -235,14 +235,16 @@ const NOT_PLAIN_WRITES = new Set([
   'CreateDeltaTableCommand', 'OptimizeTableCommand', 'RestoreTableCommand', 'DeltaReorgTableCommand',
 ]);
 
-const ARG_PARSERS: Record<string, (args: Arg[]) => Parsed | null> = {
-  InsertIntoHadoopFsRelationCommand: parseHadoopFsPath,
-  InsertIntoHiveTable: parseTableArg,
-  CreateHiveTableAsSelectCommand: parseTableArg,
-  OptimizedCreateHiveTableAsSelectCommand: parseTableArg,
-  CreateDataSourceTableAsSelectCommand: parseTableArg,
-  SaveIntoDataSourceCommand: parseSaveIntoDataSource,
-};
+// A Map, not an object: a plan node is named by the log, and a name like "constructor" or "__proto__"
+// must not match an inherited property.
+const ARG_PARSERS = new Map<string, (args: Arg[]) => Parsed | null>([
+  ['InsertIntoHadoopFsRelationCommand', parseHadoopFsPath],
+  ['InsertIntoHiveTable', parseTableArg],
+  ['CreateHiveTableAsSelectCommand', parseTableArg],
+  ['OptimizedCreateHiveTableAsSelectCommand', parseTableArg],
+  ['CreateDataSourceTableAsSelectCommand', parseTableArg],
+  ['SaveIntoDataSourceCommand', parseSaveIntoDataSource],
+]);
 
 /** True for a recognized command that writes its output rows (not MERGE, UPDATE, DELETE or table maintenance). */
 export function isPlainWrite(write: Pick<WriteTarget, 'command' | 'recognized'>): boolean {
@@ -250,12 +252,12 @@ export function isPlainWrite(write: Pick<WriteTarget, 'command' | 'recognized'>)
 }
 
 function isKnownWrite(command: string): boolean {
-  return command in ARG_PARSERS || V2_WRITES.has(command) || V2_TABLE_AS_SELECT.has(command) || DELTA_COMMANDS.has(command);
+  return ARG_PARSERS.has(command) || V2_WRITES.has(command) || V2_TABLE_AS_SELECT.has(command) || DELTA_COMMANDS.has(command);
 }
 
 // [recognized, parsed target or null] for one write-like node.
 function parseWrite(command: string, detail: string): [boolean, Parsed | null] {
-  const argParser = ARG_PARSERS[command];
+  const argParser = ARG_PARSERS.get(command);
   if (argParser) return [true, argParser(splitArgs(argsOf(detail, command)))];
   if (V2_WRITES.has(command)) return [true, parseDeltaTableV2(detail) ?? parseV2Write(detail)];
   if (V2_TABLE_AS_SELECT.has(command)) return [true, parseV2TableAsSelect(splitArgs(argsOf(detail, command)))];
