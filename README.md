@@ -62,10 +62,20 @@ turns them into findings.
 
 Unlike tools that need a cluster-side plugin or a running
 server plus an LLM agent (Spark History Server MCP tools), SparkForensics
-needs nothing installed anywhere else: the event log and a browser tab
-are enough.
+needs nothing on the cluster. The dashboard needs only the event log and a
+browser tab. The CLI and MCP server need Node 18+.
 
 ## Get started
+
+You need a Spark event log. Spark writes one per application when
+`spark.eventLog.enabled=true`, to `spark.eventLog.dir`. You can also download
+one from a History Server's UI or from `GET /api/v1/applications/<appId>/logs`.
+Plain, gzip, zstd, LZ4 and Snappy logs, History Server `.zip` downloads and
+`eventlog_v2_*` rolling folders all work.
+
+No log yet? Use **Try a sample run** on the
+[live demo](https://shuffle-works.github.io/sparkforensics/), or download the
+[sample run](https://shuffle-works.github.io/sparkforensics/sample-runs/sample-run.ndjson.gz).
 
 Run the dashboard locally:
 
@@ -81,122 +91,56 @@ alternative, and loading a run. To work on SparkForensics itself, see
 For a one-shot check with no browser, the kind a CI pipeline can gate on:
 
 ```bash
-npx -p sparkforensics-cli sparkforensics-analyze path/to/eventlog --max-runtime 3600000 --max-skew 3
+npx -p sparkforensics-cli sparkforensics-analyze sample-run.ndjson.gz --max-runtime 3600000 --max-skew 3
 ```
 
-The command ships in the `sparkforensics-cli` package. To install it once
-instead: `npm i -g sparkforensics-cli`, then run `sparkforensics-analyze`
-directly. The `sparkforensics-analyze` alias package also works:
-`npx sparkforensics-analyze`.
+The command prints a JSON report. Exit code `1` means a budget was breached,
+not that the tool crashed. The command ships in the `sparkforensics-cli`
+package. To install it once instead: `npm i -g sparkforensics-cli`, then run
+`sparkforensics-analyze` directly.
 
-That's a headless run against budget thresholds. See [Command-line
-reference](#command-line-reference) below for HTML export, Spark History
-Server fetching, baseline comparisons, and redaction.
+See [Command-line reference](#command-line-reference) below for HTML export,
+Spark History Server fetching, baseline comparisons, and redaction.
 To run a detector check with your own threshold, see
 [Tuning detector thresholds](https://shuffle-works.github.io/sparkforensics/docs/user-guide/getting-started/tuning-thresholds).
 
-## Development
-
-### Install and run
-
-From a checkout:
+To let an LLM agent diagnose runs, start the MCP server. It speaks stdio:
 
 ```bash
-git clone git@github.com:shuffle-works/sparkforensics.git
-cd sparkforensics
-npm install
-npm run dev
+npx sparkforensics-mcp
 ```
 
-Open the URL Vite prints. For a production bundle: `npm run build`, then serve `dist/` with
-any static file server. Asset URLs are relative, so the bundle also works
-under a URL subpath.
+Add it to your MCP client's config, then ask the agent to diagnose a log by
+path:
 
-> **Note:** The app must be served over HTTP: `file://` URLs block Web
-> Worker module imports in Chrome.
-
-### Deploy modes
-
-This app runs in two modes:
-
-- Static mode (e.g. GitHub Pages, or any plain file server): **Choose file**
-  is the normal browser-local path for a single event log. **Choose
-  rolling-log folder** is available only for an `eventlog_v2_*` directory.
-  Deploy the output of `npm run build` from `dist/`. Fetching directly from
-  a Spark History Server is not available: the browser's CORS policy blocks
-  it and a static host can't proxy the request. If a History Server load
-  cannot be used, choose a local event-log file instead.
-- Local-server mode is a small Node companion that serves this app *and*
-  fetches from a Spark History Server on your behalf (server-to-server, so
-  no browser CORS restriction). Useful when the SHS is behind a VPN or
-  isn't CORS-configured.
-
-Run local-server mode with:
-
-```bash
-npx sparkforensics-server
+```json
+{
+  "mcpServers": {
+    "sparkforensics": { "command": "npx", "args": ["sparkforensics-mcp"] }
+  }
+}
 ```
 
-It listens on `http://127.0.0.1:4173` by default (override with `--port` or
-the `PORT` env var) and binds to localhost only. Open the URL in Chrome and
-use the **Fetch from Spark History Server** disclosure on the intake
-screen. The same server serves the MCP tools over streamable HTTP at `/mcp`,
-for clients on the same machine; see
-[Connecting over HTTP](https://shuffle-works.github.io/sparkforensics/docs/user-guide/mcp-tools#connecting-over-http).
+## Requirements and limits
 
-History Server fetching requires local-server mode, a History Server
-reachable from the machine running that server, and a supported base
-application ID (see [Getting started](https://shuffle-works.github.io/sparkforensics/docs/user-guide/getting-started#load-a-run)
-for the full list of accepted forms). Enter an optional attempt separately
-from the base application ID. The local server sends no credentials and
-follows no upstream redirects. Its recoverable errors intentionally omit
-upstream response details; edit the fields or choose a local event-log file
-to recover.
-
-During development from a checkout, `npm run local-server` does the same
-thing without publishing or installing the package.
-
-#### Server configuration
-
-All settings have working defaults. The port (`PORT` or `--port`) and the
-`SPARKFORENSICS_*` environment variables are listed in
-[Server configuration](https://shuffle-works.github.io/sparkforensics/docs/user-guide/getting-started#server-configuration).
-
-### SHS-proxy route test fixture
-
-The `/shs-proxy` route (`packages/core/src/proxy.js`) is covered by
-`packages/server/test/shs-proxy-fixture.test.js`, part of the normal `npm run
-test:server` suite. It loads a real event log from the
-`spark-event-corpus-data` git submodule at `dev/log-corpus/` and asserts
-the route streams it back as a valid ZIP. No Docker, no live Spark
-process, and no live History Server are needed for this.
-
-To verify the full Fetch-from-SHS UI flow by hand, including its
-unreachable-upstream and application-not-found recovery states, point
-`npm run local-server` at a real Spark History Server you have access to
-and use its **Fetch from Spark History Server** disclosure. Automated
-coverage of `/shs-proxy` uses the `spark-event-corpus-data` logs, so no
-Docker image or live Spark process is needed.
-
-### Running tests
-
-```bash
-npm test              # single run
-npm run test:watch    # watch mode
-npm test -- tests/finding-filter.test.js  # single file
-npm run test:core     # packages/core: detectors, analyzer, parser, MCP tools
-npm run test:cli      # packages/cli
-npm run test:mcp      # packages/mcp
-npm run test:server   # packages/server
-```
+- Spark 3.x to 4.x event logs.
+- One application attempt per log. For an application that ran more than
+  once, download one attempt.
+- Chrome and Edge (Chromium) are supported. Firefox and Safari are best
+  effort and untested.
+- Event logging must be on (`spark.eventLog.enabled=true`).
+- In the dashboard, fetching from a Spark History Server needs [local-server mode](#deploy-modes-and-server-configuration).
+- RDD cache figures need `spark.eventLog.logBlockUpdates.enabled=true`.
+- The dashboard needs only the event log and a browser tab. The CLI and MCP
+  server need Node 18+ and nothing on the cluster.
 
 ## Command-line reference
 
 Beyond the plain budget check in [Get started](#get-started), the same
 `sparkforensics-analyze` CLI covers a few other jobs.
 
-Write a self-contained HTML dashboard for the run instead of a JSON/Markdown
-report, viewable offline over `file://` with no server:
+Write a self-contained HTML dashboard for the run in addition to the
+JSON/Markdown report, viewable offline over `file://` with no server:
 
 ```bash
 npx -p sparkforensics-cli sparkforensics-analyze path/to/eventlog --export-html path/to/output-dir
@@ -269,19 +213,25 @@ the share of executor core time that ran tasks, 100 minus the dashboard's
 Unused core time, not its Efficiency tile). `--attempt-id`
 pairs with `--shs-base-url`/`--app-id` for a non-default attempt;
 `--regression-metric` picks which metric `--max-regression-pct` checks
-(default `wallClock`); `--config-patch <platform>` adds the remediations' Spark properties as a
+(default `wallClock`).
+
+`--config-patch <platform>` adds the remediations' Spark properties as a
 paste-ready patch for `spark-submit`, `glue` or `emr-serverless`
-([Config patch](https://github.com/shuffle-works/sparkforensics/blob/main/docs-site/user-guide/getting-started/ci-and-automation.md#config-patch));
+([Config patch](https://github.com/shuffle-works/sparkforensics/blob/main/docs-site/user-guide/getting-started/ci-and-automation.md#config-patch)).
+
 `--conf-keys` and `--conf-redact-regex` shape the JSON
 output's `effectiveConf` block, next to its `metrics` block (both in
 [Getting started](https://github.com/shuffle-works/sparkforensics/blob/main/docs-site/user-guide/getting-started/ci-and-automation.md#metrics-block));
 `--format md` switches output to Markdown (default
 `json`); `--out <path>` writes it to a file instead of stdout (its folder must
-exist, or the command exits `2`). The JSON is one `{ schemaVersion, run, comparison, budgets }`
+exist, or the command exits `2`). The report goes to stdout unless `--out` is
+given, also with `--export-html`.
+
+The JSON is one `{ schemaVersion, run, comparison, budgets }`
 object, described by `packages/cli/schema/cli-envelope.schema.json`
-([JSON output](https://github.com/shuffle-works/sparkforensics/blob/main/docs-site/user-guide/getting-started/ci-and-automation.md#json-output));
-Exit codes:
-`0` pass, `1` a budget was violated, `2` usage error (bad flags, arguments or
+([JSON output](https://github.com/shuffle-works/sparkforensics/blob/main/docs-site/user-guide/getting-started/ci-and-automation.md#json-output)).
+
+Exit codes: `0` pass, `1` a budget was violated, `2` usage error (bad flags, arguments or
 a `--thresholds`/`--budgets` file), `3` a budget was inconclusive (e.g. missing
 evidence for a regression check), `4` the candidate log can't be read or
 parsed, `5` the baseline log can't be read or parsed, `6` internal error. When
@@ -298,6 +248,53 @@ read or parsed gives its own line `4`.
 > (unflagged) TypeScript type-stripping instead: `>=22.18.0` on the Node 22
 > LTS line, or `>=23.6.0` on Node 23+.
 
+## Deploy modes and server configuration
+
+This app runs in two modes:
+
+- Static mode (e.g. GitHub Pages, or any plain file server): **Choose file**
+  is the normal browser-local path for a single event log. **Choose
+  rolling-log folder** is available only for an `eventlog_v2_*` directory.
+  Deploy the output of `npm run build` from `dist/`. Fetching directly from
+  a Spark History Server is not available: the browser's CORS policy blocks
+  it and a static host can't proxy the request. If a History Server load
+  cannot be used, choose a local event-log file instead.
+- Local-server mode is a small Node companion that serves this app *and*
+  fetches from a Spark History Server on your behalf (server-to-server, so
+  no browser CORS restriction). Useful when the SHS is behind a VPN or
+  isn't CORS-configured.
+
+Run local-server mode with:
+
+```bash
+npx sparkforensics-server
+```
+
+It listens on `http://127.0.0.1:4173` by default (override with `--port` or
+the `PORT` env var) and binds to localhost only. Open the URL in Chrome and
+use the **Fetch from Spark History Server** disclosure on the intake
+screen. The same server serves the MCP tools over streamable HTTP at `/mcp`,
+for clients on the same machine; see
+[Connecting over HTTP](https://shuffle-works.github.io/sparkforensics/docs/user-guide/mcp-tools#connecting-over-http).
+
+History Server fetching requires local-server mode, a History Server
+reachable from the machine running that server, and a supported base
+application ID (see [Getting started](https://shuffle-works.github.io/sparkforensics/docs/user-guide/getting-started#load-a-run)
+for the full list of accepted forms). Enter an optional attempt separately
+from the base application ID. The local server sends no credentials and
+follows no upstream redirects. Its recoverable errors intentionally omit
+upstream response details; edit the fields or choose a local event-log file
+to recover.
+
+During development from a checkout, `npm run local-server` does the same
+thing without publishing or installing the package.
+
+### Server configuration
+
+All settings have working defaults. The port (`PORT` or `--port`) and the
+`SPARKFORENSICS_*` environment variables are listed in
+[Server configuration](https://shuffle-works.github.io/sparkforensics/docs/user-guide/getting-started#server-configuration).
+
 ## Learn more
 
 The full documentation is published at
@@ -307,10 +304,55 @@ The full documentation is published at
   the dashboard, run comparison, CI and automation
 - [Understanding findings](https://shuffle-works.github.io/sparkforensics/docs/user-guide/understanding-findings)
 - [MCP tools](https://shuffle-works.github.io/sparkforensics/docs/user-guide/mcp-tools)
+- [Detector catalog](https://shuffle-works.github.io/sparkforensics/docs/detectors/)
+- [Issue tracker](https://github.com/shuffle-works/sparkforensics/issues)
+
+For contributors:
+
 - [Detector table](https://shuffle-works.github.io/sparkforensics/docs/contributor-guide/architecture/detector-contract/threshold-tables#bottleneck-thresholds)
 - [Worker protocol](https://shuffle-works.github.io/sparkforensics/docs/contributor-guide/architecture/worker-protocol)
 - [Streaming/parsing design](https://shuffle-works.github.io/sparkforensics/docs/contributor-guide/architecture/overview#streaming)
 - [Widget layout](https://shuffle-works.github.io/sparkforensics/docs/contributor-guide/architecture/widget-rendering)
+
+Related projects:
+
+- [spark-tuning-reference](https://github.com/shuffle-works/spark-tuning-reference): the Spark tuning reference the docs build on
+- [spark-event-corpus-data](https://github.com/shuffle-works/spark-event-corpus-data): public event logs used as test fixtures
+- [sparkforensics-operator](https://github.com/shuffle-works/sparkforensics-operator): an Airflow operator, `pip install sparkforensics-operator`
+
+## Development
+
+### Install and run
+
+From a checkout. A dev checkout needs Node >=22.18.0 on the Node 22 LTS line, or >=23.6.0 on
+Node 23+ (native TypeScript type-stripping). The `--recurse-submodules` flag
+fetches `dev/log-corpus`, which `npm run test:server` needs:
+
+```bash
+git clone --recurse-submodules https://github.com/shuffle-works/sparkforensics.git
+cd sparkforensics
+npm install
+npm run dev
+```
+
+Open the URL Vite prints. For a production bundle: `npm run build`, then serve `dist/` with
+any static file server. Asset URLs are relative, so the bundle also works
+under a URL subpath.
+
+> **Note:** The app must be served over HTTP: `file://` URLs block Web
+> Worker module imports in Chrome.
+
+### Running tests
+
+```bash
+npm test              # single run
+npm run test:watch    # watch mode
+npm test -- tests/finding-filter.test.js  # single file
+npm run test:core     # packages/core: detectors, analyzer, parser, MCP tools
+npm run test:cli      # packages/cli
+npm run test:mcp      # packages/mcp
+npm run test:server   # packages/server
+```
 
 ## Contributing
 
