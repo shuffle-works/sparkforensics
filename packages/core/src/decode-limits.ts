@@ -5,7 +5,7 @@
 export interface DecodeLimits {
   /** Decompressed bytes one input slice may produce. */
   outputPerPush: number;
-  /** Decompressed bytes one zip entry may produce. */
+  /** Decompressed bytes one zip entry or compressed file may produce. */
   outputPerEntry: number;
   /** Characters in one NDJSON line. */
   lineChars: number;
