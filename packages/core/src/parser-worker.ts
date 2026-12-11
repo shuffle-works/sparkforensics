@@ -98,7 +98,8 @@ export async function streamFile(
   let currentPct = 0;
   // A small slice can inflate to gigabytes: fail once the output one push delivers passes the limit.
   // An external zstd decoder has no per-push cap: the Node decoders gather a frame over many pushes
-  // and deliver its output later, and the browser worker caps each slice itself.
+  // and deliver its output later, and the browser decoder (worker or its in-thread fallback) caps
+  // each slice itself. A plain file has no total cap: a real log can decode to many GiB.
   const guard = createOutputGuard(limits);
   const emit = (inflated: Uint8Array) => {
     guard.add(inflated.length);

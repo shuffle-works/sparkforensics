@@ -11,7 +11,7 @@
 // only after every chunk was fed, which is what streamFile's callers need before they flush.
 //
 // Buffers move by transfer both ways: push() takes ownership of the slice it is given.
-import { InputLimitError, MAX_OUTPUT_PER_PUSH } from './decode-limits.ts';
+import { InputLimitError, MAX_OUTPUT_PER_PUSH, createOutputGuard } from './decode-limits.ts';
 import type { ZstdDecoderFactory } from './parser-worker.ts';
 import type { ZstdWorkerReply, ZstdWorkerRequest } from './zstd-worker.ts';
 
@@ -105,6 +105,7 @@ export function createWorkerZstdDecoders(
     const id = nextId++;
     let started = false;
     let local: ReturnType<ZstdDecoderFactory> | null = null;
+    const localGuard = createOutputGuard({ outputPerPush: maxOutputPerSlice });
     let seq = 0;
     let inFlight = 0;
     let failure: Error | null = null;
@@ -160,7 +161,7 @@ export function createWorkerZstdDecoders(
       started = true;
       ready ??= startWorker();
       if (!(await ready) || !port) {
-        local = fallback(onChunk);
+        local = fallback((chunk) => { localGuard.add(chunk.length); onChunk(chunk); });
         return;
       }
       active = stream;
@@ -170,7 +171,10 @@ export function createWorkerZstdDecoders(
     return {
       async push(chunk, final = false) {
         if (!started) await begin();
-        if (local) return local.push(chunk, final);
+        if (local) {
+          localGuard.beginPush();
+          return local.push(chunk, final);
+        }
         if (failure) throw failure;
         // Transfer the slice's own buffer when it spans all of it; copy a view of a larger one.
         const bytes = chunk.byteOffset === 0 && chunk.byteLength === chunk.buffer.byteLength

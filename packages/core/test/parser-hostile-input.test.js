@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { gzipSync, zipSync } from '../src/vendor/fflate.js';
 import { zstdCompressSync } from 'node:zlib';
+import { Decompress as ZstdDecompress } from '../src/vendor/fzstd.js';
 import { decodeLz4Block, createLz4BlockDecoder } from '../src/lz4-block.ts';
 import { decodeSnappyBlock, createSnappyBlockDecoder } from '../src/snappy-block.ts';
 import { createState, dispatchLine, runParse } from '../src/parser-worker.ts';
@@ -234,6 +235,19 @@ describe('decompressed output limits', () => {
     const zip = zipSync({ 'eventlog.zst': new Uint8Array(zstdCompressSync(new Uint8Array(24 * MIB).fill(10))) });
     const message = errorOf(await parseError(zip, 'logs.zip', { outputPerEntry: 4 * MIB }, undefined, createNativeZstdDecoder));
     expect(message).toMatch(/^Could not read "eventlog\.zst" in the zip archive: Output too large/);
+  });
+
+  it('stops a zstd stream in the in-thread fallback once a slice passes its limit', async () => {
+    const decoders = createWorkerZstdDecoders(
+      () => { throw new Error('workers blocked'); },
+      (onChunk) => new (/** @type {new (onChunk: (chunk: Uint8Array) => void) => { push(chunk: Uint8Array, final?: boolean): void }} */ (/** @type {unknown} */ (ZstdDecompress)))(onChunk),
+      { maxOutputPerSlice: MIB, onFallback: () => {} },
+    );
+    let decoded = 0;
+    const decoder = decoders((chunk) => { decoded += chunk.length; });
+    const bomb = new Uint8Array(zstdCompressSync(new Uint8Array(24 * MIB).fill(10)));
+    await expect(Promise.resolve().then(() => decoder.push(bomb, true))).rejects.toThrow(/Output too large/);
+    expect(decoded).toBeLessThanOrEqual(MIB);
   });
 
   it('reports a limit error from the decompress worker as a limit error, not a codec failure', async () => {
