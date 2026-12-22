@@ -205,3 +205,23 @@ test('shows an honest message instead of fetching task data when the run has non
   expect(getTaskData).not.toHaveBeenCalled();
   store.getState().resetModel();
 });
+
+test('an exported report, which holds only some stages, does not load core usage', async () => {
+  const user = userEvent.setup();
+  const getTaskData = vi.fn();
+  const stages = new Map([[1, { metrics: [5], fieldNames: ['duration'] }]]);
+  store.setState({ ...runState({ taskData: { kind: 'snapshot', stages } }), exportMode: true });
+
+  const view = render(
+    <DocsProvider>
+      <CoreUsageHistogram appModel={buildAppModel([1])} getTaskData={getTaskData} />
+    </DocsProvider>,
+  );
+  await user.click(screen.getByRole('button', { name: /core-usage distribution/i }));
+
+  expect(await screen.findByText(/isn.t available for this run/i)).toBeInTheDocument();
+  expect(getTaskData).not.toHaveBeenCalled();
+  view.unmount();
+  store.setState({ exportMode: false });
+  store.getState().resetModel();
+});

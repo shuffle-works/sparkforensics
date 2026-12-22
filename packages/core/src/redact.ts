@@ -10,7 +10,7 @@
 // Deterministic (sorted assignment), idempotent (pseudonyms map to themselves),
 // and non-mutating (returns a fresh, deep-copied tree).
 
-import { NO_TASK_DATA, type AnalyzedRun } from './analyzed-run.ts';
+import type { AnalyzedRun } from './analyzed-run.ts';
 import { decodeCollections, encodeCollections } from './export-data.ts';
 import { interpretRun } from './run-interpretation.ts';
 import { deserializeModel, FIELDS, serializeModel, type SerializedRun } from './run-serialization.ts';
@@ -384,8 +384,8 @@ export function redactRunModel(
 }
 
 /** The run with every identifier pseudonymized and its interpretation derived from the redacted
- * findings. Task data is dropped: raw task records are never redacted. */
+ * findings. Task data passes through: it holds only numbers. */
 export function redactRun(run: AnalyzedRun): AnalyzedRun {
   const { appModel, catalog, configFindings } = redactRunModel(run.appModel, run.catalog, run.configFindings);
-  return { appModel, catalog, configFindings, interpretation: interpretRun(appModel, catalog, configFindings), taskData: NO_TASK_DATA };
+  return { appModel, catalog, configFindings, interpretation: interpretRun(appModel, catalog, configFindings), taskData: run.taskData };
 }

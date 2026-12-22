@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { selectAppModel, useStore } from '@/store/store';
+import { selectAppModel, store, useStore } from '@/store/store';
 import { buildEvidenceReport, buildHtmlExportData, encodeRunPayload, toFindingsFilter } from '@sparkforensics/core/analysis';
 import { EXPORT_TEMPLATE_FILE, inlineRunPayload } from '@/export/single-file';
 import { CORE_BUILD_ID, WEB_PRODUCER } from '@/build-info';
@@ -67,7 +67,9 @@ export function useEvidenceExport() {
   const downloadHtml = async () => {
     try {
       if (!run) throw new Error('No run is loaded.');
-      const data = buildHtmlExportData(run, { redact, buildId: CORE_BUILD_ID, producer: WEB_PRODUCER });
+      // The run holds only the means to ask its worker; the export takes what was fetched.
+      const fetched = { ...run, taskData: { kind: 'snapshot' as const, stages: store.getState().taskDataCache } };
+      const data = buildHtmlExportData(fetched, { redact, buildId: CORE_BUILD_ID, producer: WEB_PRODUCER });
       const html = inlineRunPayload(await fetchExportTemplate(), encodeRunPayload(data));
       triggerDownload(html, reportFilename(data.app?.id ?? null, 'html', redact), 'text/html');
     } catch (error) {

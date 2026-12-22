@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { createIngestClient, createModelCallbacks, analyzeRun, comparedRun, isShsErrorCode } from '@sparkforensics/core/analysis';
-import { deserializeRun, emptyAppModel, serializeRun } from '@sparkforensics/core/export';
+import { deserializeRun, emptyAppModel, flaggedStageIds, serializeRun } from '@sparkforensics/core/export';
 import { runLabel } from './run-label';
 import * as recentFiles from '@sparkforensics/core/browser';
 import { snapshotOf, store } from './store';
@@ -95,8 +95,7 @@ export function useIngest(opts: Opts = {}) {
     }
 
     try {
-      const flagged = [...new Set(run.catalog.map((f) => f.stageId).filter((id): id is number => id != null))];
-      const prefetched = await client.prefetchFlaggedStages(flagged);
+      const prefetched = await client.prefetchFlaggedStages(flaggedStageIds(run.catalog));
       // The reader may have moved to another run while the worker answered.
       if (store.getState().run === run) {
         store.getState().setTaskDataBatch(prefetched.map(({ stageId, metrics, fieldNames }) => [stageId, { metrics, fieldNames }]));

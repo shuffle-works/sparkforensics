@@ -4,7 +4,7 @@
 //
 // The MCP server factory is a lazy import: it pulls in the MCP SDK, which the CLI package does not
 // install, and only the MCP bin builds a server.
-export { collectRun } from './cli/collect-run.ts';
+export { collectRun, taskSnapshot } from './cli/collect-run.ts';
 export { collectRunPair } from './cli/collect-run-pair.ts';
 export { evaluateBudgets, regressionPairingError } from './cli/budgets.ts';
 export { runDetectorsCommand } from './cli/detectors-command.ts';

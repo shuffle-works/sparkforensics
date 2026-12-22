@@ -66,8 +66,8 @@ sites (`ShuffleIO.tsx`, `PartitionSizing.tsx`, `Spill.tsx`, and the shared
 each Advanced-density only and only when the stage's plan tree resolves.
 The first three have no row-expansion toggle, so the trigger renders as a
 direct sibling in the row body; `StageGroup.tsx` renders it inside
-the expanded Task detail. In an HTML export, which carries no task data, that
-toggle remains only for the stage plan it holds. The same stage's plan is also
+the expanded Task detail. For a stage with no task data, that toggle remains
+only for the stage plan it holds. The same stage's plan is also
 reachable from `StageDetailDialog`.
 
 Plan detection logic belongs in a `packages/core/src/detectors/<type>/detect.ts` entry (`scope:'sql'`)

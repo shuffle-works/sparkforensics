@@ -140,7 +140,7 @@ test('a live-only action reached in an exported dashboard fails loudly', async (
   const { useRecentFiles } = await import('@/export/live-only-stubs/useRecentFiles');
   const { loadCoreUsageHistogram } = await import('@/export/live-only-stubs/core-usage-histogram-data');
   expect(() => useIngest().pickRecent('id')).toThrow('pickRecent is not available in an exported dashboard.');
-  await expect(useIngest().getTaskData(1)).rejects.toThrow('Task data is not part of an exported dashboard.');
+  await expect(useIngest().getTaskData(1)).rejects.toThrow('Task data for stage 1 is not part of this exported dashboard.');
   expect(useRecentFiles(null).recentEntries).toEqual([]);
   expect(() => loadCoreUsageHistogram(emptyAppModel(), useIngest().getTaskData)).toThrow('loadCoreUsageHistogram is not available');
 });

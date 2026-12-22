@@ -9,6 +9,7 @@ import { testStage } from './_shared/model';
 import { interpretationOf } from '@/view/interpretation';
 import { testFinding } from './_shared/finding';
 import { makeRun } from './_shared/run';
+import { useIngest } from '@/export/live-only-stubs/useIngest';
 
 beforeEach(() => {
   store.getState().resetModel();
@@ -151,4 +152,13 @@ test('loadExportPayload reports a payload that fails while hydrating', () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   const damaged = { ...sampleData(), stages: [null] };
   expect(loadExportPayload(encodePayload(damaged))).toContain('missing or unreadable');
+});
+
+test('serves an exported stage\'s task data to the widgets', async () => {
+  const data = { metrics: [100, 200], fieldNames: ['duration'] };
+  hydrateExportStore(sampleData({ taskData: [[1, data]] }));
+  const { getTaskData } = useIngest();
+
+  await expect(getTaskData(1)).resolves.toEqual(data);
+  await expect(getTaskData(2)).rejects.toThrow(/not part of/i);
 });

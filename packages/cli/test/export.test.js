@@ -326,6 +326,43 @@ describe('--export-html (published bin)', () => {
     }
   });
 
+  it.each([
+    ['', []],
+    [' when redacted', ['--redact']],
+    [' beside a baseline', ['--baseline']],
+  ])('puts the flagged stage\'s task durations in the export%s', (_name, flags) => {
+    const lines = [
+      '{"Event":"SparkListenerApplicationStart","App ID":"app-export-tasks","App Name":"t","Timestamp":0}',
+      '{"Event":"SparkListenerStageSubmitted","Stage Info":{"Stage ID":1,"Stage Name":"s1","Number of Tasks":10}}',
+      ...Array.from({ length: 10 }, (_, i) => JSON.stringify({
+        Event: 'SparkListenerTaskEnd', 'Stage ID': 1,
+        'Task Info': { 'Task ID': i, Host: 'secret-host', 'Launch Time': 0, 'Finish Time': i === 9 ? 2000 : 100, Failed: false, Killed: false, Speculative: false },
+        'Task Metrics': {
+          'Executor Run Time': i === 9 ? 2000 : 100, 'JVM GC Time': 0, 'Memory Bytes Spilled': 0, 'Disk Bytes Spilled': 0,
+          'Input Metrics': { 'Bytes Read': (i === 9 ? 20 : 1) * 1048576, 'Records Read': (i === 9 ? 20 : 1) * 1000 },
+        },
+      })),
+      '{"Event":"SparkListenerStageCompleted","Stage Info":{"Stage ID":1,"Stage Name":"s1","Number of Tasks":10,"Completion Time":2000}}',
+      '{"Event":"SparkListenerApplicationEnd","Timestamp":2000}',
+    ];
+    const logDir = mkdtempSync(join(tmpdir(), 'sparkforensics-export-log-'));
+    const logPath = join(logDir, 'eventlog');
+    writeFileSync(logPath, `${lines.join('\n')}\n`);
+    const parentDir = mkdtempSync(join(tmpdir(), 'sparkforensics-export-out-'));
+    const destDir = join(parentDir, 'export-out');
+    try {
+      const extra = flags[0] === '--baseline' ? ['--baseline', logPath] : flags;
+      const { status } = runCli([logPath, ...extra, '--export-html', destDir]);
+      expect(status).toBe(0);
+      expect(parseRunPayload(readFileSync(join(destDir, 'data.js'), 'utf8')).taskData).toEqual([
+        [1, { metrics: [...Array(9).fill(100), 2000], fieldNames: ['duration'] }],
+      ]);
+    } finally {
+      rmSync(logDir, { recursive: true, force: true });
+      rmSync(parentDir, { recursive: true, force: true });
+    }
+  });
+
   it('keeps the default thresholds in the export of a --thresholds run, and says so', () => {
     // Ten tasks, one 20x slower than the rest and reading 20x the data: a P95/median skew finding at the default 3x.
     const lines = [

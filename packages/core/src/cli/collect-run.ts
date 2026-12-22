@@ -4,6 +4,8 @@ import { createState, runParse, runParseFiles, reassembleRollingEntries } from '
 import { nodeParseCodecs } from './native-zstd.ts';
 import { createModelCallbacks } from '../model-assembler.ts';
 import { emptyAppModel } from '../run-serialization.ts';
+import { TASK_FIELD_NAMES } from '../stage-quantiles.ts';
+import type { TaskDataSource } from '../analyzed-run.ts';
 import { routeMessage, type IngestHandlers } from '../ingest.ts';
 import type { ParserEmit, ParserMessage, ParserMessageOf } from '../parser-messages.ts';
 import type { AppModel } from '../types.ts';
@@ -106,13 +108,20 @@ export function isRollingLogDirectory(dirPath: string): boolean {
   return names.some((n: string) => /^events_\d+_/.test(n));
 }
 
+/** A parse's task records, by stage, as the parser keeps them. */
+export type TaskStore = ReadonlyMap<number, Float64Array>;
+
+export function taskSnapshot(taskStore: TaskStore): TaskDataSource {
+  return { kind: 'snapshot', stages: new Map([...taskStore].map(([stageId, metrics]) => [stageId, { metrics, fieldNames: TASK_FIELD_NAMES }])) };
+}
+
 // Shared ingest scaffold for both routeMessage consumers (this file's collectRun over a
 // local file/dir, shs-load.ts's collectShsAppModel over fetched bytes): each caller supplies
 // its own decode step and error type via onDecodeError.
 export function collectViaDispatch(
   run: (state: ReturnType<typeof createState>, emit: ParserEmit, reject: (reason?: unknown) => void) => void,
   onDecodeError: (msg: ParserMessageOf<'error'>) => Error,
-): Promise<{ appModel: AppModel; skippedLines: number }> {
+): Promise<{ appModel: AppModel; skippedLines: number; taskStore: TaskStore }> {
   const appModel = emptyAppModel();
   const cb = createModelCallbacks(appModel, { onProgress() {}, onDone() {}, onError() {} });
 
@@ -121,7 +130,7 @@ export function collectViaDispatch(
       ...cb,
       onDone: (summary) => {
         cb.onDone(summary); // records the parse gaps on the model, as the dashboard's ingest does
-        resolve({ appModel, skippedLines: summary.skippedLines });
+        resolve({ appModel, skippedLines: summary.skippedLines, taskStore: state.taskStore });
       },
       onError: (msg) => reject(onDecodeError(msg)),
     };
@@ -131,7 +140,7 @@ export function collectViaDispatch(
   });
 }
 
-export async function collectRun(inputPath: string): Promise<{ appModel: AppModel; skippedLines: number }> {
+export async function collectRun(inputPath: string): Promise<{ appModel: AppModel; skippedLines: number; taskStore: TaskStore }> {
   const stat = statSync(inputPath);
   // Every file opened for this run, closed once parsing settles on any path (done, parse
   // error, decode error, or a throw past the parser's guards).

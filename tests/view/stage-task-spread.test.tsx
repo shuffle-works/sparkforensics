@@ -55,6 +55,14 @@ test('a run with no task data keeps the disclosure when it holds something else,
   await userEvent.click(toggle()!);
 
   expect(screen.getByText('Stage plan')).toBeInTheDocument();
-  expect(screen.getByText(/isn.t available for this run/i)).toBeInTheDocument();
+  expect(screen.getByText(/isn.t available for this stage/i)).toBeInTheDocument();
   expect(getTaskData).not.toHaveBeenCalled();
+});
+
+test('a snapshot without this stage offers no Task detail', () => {
+  store.setState(runState({ taskData: { kind: 'snapshot', stages: new Map() } }));
+
+  renderSpread();
+
+  expect(toggle()).toBeNull();
 });
