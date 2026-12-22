@@ -217,7 +217,7 @@ in-memory and per-session: it makes switching between files already loaded in
 the current tab instant, and it is gone on reload.
 
 Recent files (`packages/core/src/recent-files.ts`, consumed by
-`src/view/useRecentFiles.ts`, `DropZone.tsx` and `useIngest.ts`)
+`src/view/useRecentFiles.ts`, `useLogIntake.ts`, `DropZone.tsx` and `useIngest.ts`)
 is IndexedDB-backed and cross-session. It persists each file's
 `FileSystemFileHandle` plus light metadata (name, size, `lastModified`, app
 name, issue count, `lastOpenedAt`), capped at 10 entries with the oldest evicted
