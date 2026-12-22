@@ -4,7 +4,7 @@ import {
   readFileSync, writeFileSync, existsSync, realpathSync, statSync,
   mkdtempSync, mkdirSync, rmSync, renameSync, readdirSync, cpSync, appendFileSync,
 } from 'node:fs';
-import { join, dirname, resolve } from 'node:path';
+import { join, dirname, basename, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import nodeModule from 'node:module';
 
@@ -20,6 +20,9 @@ const srcBootstrap = join(pkgDir, '..', 'core', 'src', 'load-node-core.js');
 const bootstrapPath = existsSync(srcBootstrap) ? srcBootstrap : join(pkgDir, 'vendor-core', 'load-node-core.js');
 const { loadNodeCore } = await import(pathToFileURL(bootstrapPath).href);
 const { core, buildId: coreBuildId } = await loadNodeCore(pkgDir);
+const { resolveExportTemplate, EXPORT_SOURCE_HASH_FILE } = /** @type {typeof import('../../core/src/load-vendored.js')} */ (
+  await import(pathToFileURL(join(dirname(bootstrapPath), 'load-vendored.js')).href)
+);
 
 const {
   collectRun, collectRunPair, findShsBaseline, redactBaselineSelection, resolveFromShs, isShsAttemptsError, validateShsRequest, analyzeRun,
@@ -336,12 +339,7 @@ async function writeHtmlExport(destDir, run, { redact }) {
     redact, buildId: coreBuildId, producer: exportProducer(),
   });
 
-  // Published install: packages/cli/export-template/ (populated by
-  // scripts/vendor-export-template.mjs at prepack time). Monorepo dev mode:
-  // fall back to the repo-root dist-export/ build output directly, same
-  // fallback pattern as the core loading's vendor-core/ -> core/src/ resolution.
-  const vendoredTemplate = join(pkgDir, 'export-template');
-  const templateDir = existsSync(vendoredTemplate) ? vendoredTemplate : join(pkgDir, '..', '..', 'dist-export');
+  const templateDir = resolveExportTemplate(pkgDir);
   if (!existsSync(templateDir)) {
     throw new Error(`export template not found at ${templateDir} (run \`npm run build:export\` first)`);
   }
@@ -350,7 +348,7 @@ async function writeHtmlExport(destDir, run, { redact }) {
   mkdirSync(parentDir, { recursive: true });
   const tempDir = mkdtempSync(join(parentDir, '.sparkforensics-export-'));
   try {
-    cpSync(templateDir, tempDir, { recursive: true });
+    cpSync(templateDir, tempDir, { recursive: true, filter: (source) => basename(source) !== EXPORT_SOURCE_HASH_FILE });
     // The dashboard download's encoding too (gzip + base64); decodeRunPayload
     // (hydrate-store.ts) reverses it. runPayloadScript explains why base64
     // needs no escaping.
