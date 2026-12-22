@@ -17,7 +17,7 @@ import { gunzipSync } from 'node:zlib';
 import { collectRun } from '@sparkforensics/core/cli';
 import { auditConfig } from '@sparkforensics/core/analysis';
 import { CORE_VERSION, EXPORT_DATA_SCHEMA_VERSION } from '@sparkforensics/core/export';
-import { coreSourceHash } from '../../core/src/load-vendored.js';
+import { coreSourceHash, EXPORT_SOURCE_HASH_FILE } from '../../core/src/load-vendored.js';
 import { main } from '../bin/sparkforensics-analyze.mjs';
 import { packAndInstall } from '../../../tests/helpers/pack-and-install.js';
 // tests/helpers/ stays at the repo root: shared with analyze.test.js/mcp-tools.test.js.
@@ -194,6 +194,30 @@ function runCli(args) {
   const { stdout, stderr, status } = spawnSync(binPath, args, { encoding: 'utf8' });
   return { stdout, stderr, status };
 }
+
+// prepack leaves a current export-template/ in the checkout.
+describe('--export-html from a checkout', () => {
+  it('warns on stderr only when export-template/ is built from older sources', async () => {
+    const stampPath = join(packageDir, 'export-template', EXPORT_SOURCE_HASH_FILE);
+    const stamp = readFileSync(stampPath, 'utf8');
+    const logDir = mkdtempSync(join(tmpdir(), 'sparkforensics-export-log-'));
+    const logPath = join(logDir, 'eventlog');
+    writeFileSync(logPath, minimalNdjson());
+    const destDir = join(logDir, 'export-out');
+    writeFileSync(stampPath, '0000\n');
+    try {
+      const { status, stdout, stderr } = await runMainInProcess([logPath, '--export-html', destDir]);
+      expect(status).toBe(0);
+      expect(stderr).toMatch(/export-template was built from older sources.*dist-export/);
+      expect(() => parseRun(stdout)).not.toThrow();
+      expect(existsSync(join(destDir, 'index.html'))).toBe(true);
+      expect(existsSync(join(destDir, EXPORT_SOURCE_HASH_FILE))).toBe(false);
+    } finally {
+      writeFileSync(stampPath, stamp);
+      rmSync(logDir, { recursive: true, force: true });
+    }
+  });
+});
 
 describe('--export-html (published bin)', () => {
   it('writes a self-contained export folder with index.html, data.js, and the app id embedded', () => {

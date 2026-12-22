@@ -96,8 +96,8 @@ build config needs a `.changeset/*.md` (`scripts/check-changeset.sh`,
   pinned tuning reference (fix upstream, then `npm run docs:bump`), and
   `docs-content/detection/*.md` (gitignored) is split from the user guide on
   demand by `ensureDetectionDocs` in `scripts/split-detection-docs.mjs`.
-  `vendor-core/` and the CLI's `export-template/` go stale locally
-  (`development-setup.md#generated-and-vendored-files`).
+  The bins warn on stderr about a local `vendor-core/` or export template built
+  from older sources (`development-setup.md#generated-and-vendored-files`).
 - zstd decodes differently in the browser (fzstd) and in Node (native, frame
   by frame): a parser change that depends on chunk shape must hold for both
   (`architecture/worker-protocol.md#zstd-in-the-browser-and-in-node`).
