@@ -27,3 +27,11 @@ test('returns undefined for getTaskData when the run has no task data, without c
   expect(result.current.getTaskData).toBeUndefined();
   expect(getTaskData).not.toHaveBeenCalled();
 });
+
+test('has no task data for a stage a snapshot does not hold', () => {
+  const stages = new Map([[1, { metrics: [5], fieldNames: ['duration'] }]]);
+  store.setState(runState({ taskData: { kind: 'snapshot', stages } }));
+
+  expect(renderHook(() => useLiveTaskData(vi.fn(), 1)).result.current.unavailable).toBe(false);
+  expect(renderHook(() => useLiveTaskData(vi.fn(), 2)).result.current.getTaskData).toBeUndefined();
+});

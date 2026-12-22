@@ -1,8 +1,7 @@
 import { computeCoreTimeSeries } from '@sparkforensics/core/analysis';
 import type { AppModel, TaskData } from '@sparkforensics/core/types';
 
-// Live-only: built from per-task data the parser worker holds, which an HTML export does not
-// carry, so the export build swaps this module for a stub (vite.export.config.ts).
+// Live-only: built from every stage's per-task data, which an HTML export does not carry, so the export build swaps this module for a stub (vite.export.config.ts).
 
 interface TaskInterval {
   launch: number;

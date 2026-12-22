@@ -33,9 +33,11 @@ A run's `taskData` says where its per-task detail comes from. A live parse
 holds `{ kind: 'worker', request }`, and `getTaskData` asks the worker for a
 stage the cache lacks. A restored or drilled-into run has no worker: it holds
 `{ kind: 'snapshot', stages }`, the stages prefetched before it left the screen,
-or `{ kind: 'none' }`. A run read from an export is always `none`. The stage
-dialog, the core-usage histogram and the task spread read it through
-`useLiveTaskData` and say "isn't available for this run" instead of fetching.
+or `{ kind: 'none' }`. Reading an export gives a snapshot of the
+flagged stages, or `none`. The stage dialog and the task spread read it through
+`useLiveTaskData`, and offer no task data for a stage a snapshot does not hold.
+The core-usage histogram needs every stage, so an export says it is not
+available.
 
 `src/store/useIngest.ts` is the only writer during a parse. Each load builds
 into a fresh `AppModel` it owns. On `done` it calls `analyzeRun` (the one place
@@ -123,8 +125,8 @@ impact band, and Fetch Wait and I/O Ratio show raw numbers.
 The HTML export carries the same result. `buildHtmlExportData`
 (`packages/core/src/html-export.ts`), shared by the CLI's `--export-html` and
 the dashboard's download, takes the `AnalyzedRun` and writes it as an
-`ExportRunData` (`SerializedRun` plus provenance, `EXPORT_DATA_SCHEMA_VERSION` 5;
-`taskData` is always null) with a provenance stamp: core version, core
+`ExportRunData` (`SerializedRun` plus provenance, `EXPORT_DATA_SCHEMA_VERSION` 5)
+with the task durations of the flagged stages and a provenance stamp: core version, core
 build id (`coreSourceHash` of the core sources: `coreBuildId` in
 `load-vendored.js` for the CLI, a Vite `define` for the web build, see
 `src/build-info.ts`) and producer, all shown in the export footer. With

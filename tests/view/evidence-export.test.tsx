@@ -14,6 +14,7 @@ import * as reportBuilder from '@sparkforensics/core/analysis';
 import { EXPORT_DATA_SCHEMA_VERSION, type ExportRunData } from '@sparkforensics/core/export';
 import { buildHtmlExportData } from '@sparkforensics/core/analysis';
 import { runState } from './_shared/run';
+import { testFinding } from './_shared/finding';
 
 function seedRun() {
   store.setState(runState({
@@ -183,6 +184,17 @@ test('the downloaded HTML carries its conclusions and provenance, not only the m
   expect(decoded.provenance).toEqual({ coreVersion: expect.any(String), buildId: 'dev', producer: 'sparkforensics-web dev' });
   expect(decoded.interpretation.verdict.title).toEqual(expect.any(String));
   expect(decoded.interpretation.runShape.wallClockMs).toBe(5000);
+});
+
+test('the HTML export carries the task data fetched for the flagged stages, redacted or not', async () => {
+  store.setState(runState({ catalog: [testFinding({ type: 'skew', stageId: 1, impactBand: 'warning' })] }));
+  store.getState().setTaskData(1, { metrics: new Float64Array([100, 7]), fieldNames: ['duration', 'gcTime'] });
+  store.getState().setTaskData(2, { metrics: new Float64Array([50, 0]), fieldNames: ['duration', 'gcTime'] });
+  stubTemplateFetch();
+
+  const decoded = payloadOf(await downloadHtml({ redact: true }));
+
+  expect(decoded.taskData).toEqual([[1, { metrics: [100], fieldNames: ['duration'] }]]);
 });
 
 test('the redact toggle reaches the HTML export: pseudonymized payload and filename', async () => {

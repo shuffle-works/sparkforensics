@@ -160,7 +160,7 @@ describe('StageDetailDialog', () => {
     await user.click(screen.getByRole('button', { name: 'open stage 1' }));
     const dialog = await screen.findByRole('dialog');
 
-    expect(await within(dialog).findByText(/isn.t available for this run/i)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/isn.t available for this stage/i)).toBeInTheDocument();
     expect(getTaskData).not.toHaveBeenCalled();
     expect(within(dialog).queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
     store.getState().resetModel();

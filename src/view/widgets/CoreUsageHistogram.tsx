@@ -5,6 +5,7 @@ import { formatDuration } from '@sparkforensics/core/view-model';
 import type { AppModel, TaskData } from '@sparkforensics/core/types';
 import { loadCoreUsageHistogram } from '@/view/core-usage-histogram-data';
 import { useLiveTaskData } from '@/view/useLiveTaskData';
+import { useStore } from '@/store/store';
 import { CHART_COLORS, ChartFrame } from '../charts/ChartTheme';
 import { downsample } from '../charts/downsample';
 import { DocsLink } from '../DocsContext';
@@ -31,7 +32,11 @@ export function hasCoreUsageHistogram(appModel: AppModel): boolean {
 }
 
 export function CoreUsageHistogram({ appModel, getTaskData }: CoreUsageHistogramProps) {
-  const { unavailable: noTaskData, getTaskData: liveGetTaskData } = useLiveTaskData(getTaskData);
+  const { unavailable, getTaskData: sourceGetTaskData } = useLiveTaskData(getTaskData);
+  // This card needs every stage's tasks, and an export holds only the flagged ones.
+  const exportMode = useStore((s) => s.exportMode);
+  const noTaskData = unavailable || exportMode;
+  const liveGetTaskData = exportMode ? undefined : sourceGetTaskData;
   const [histogram, setHistogram] = useState<number[] | null>(null);
   const [incomplete, setIncomplete] = useState(false);
   // The card's disclosure is the board's; the task-data fetch below is gated on it being open.

@@ -94,9 +94,22 @@ describe('buildExportRunData', () => {
     expect(data.unreadableSqlExecutions).toEqual([4, 9]);
   });
 
-  it('drops the run\'s task data: it is never part of an export', () => {
-    const run = { ...runOf(makeAppModel()), taskData: { kind: /** @type {const} */ ('snapshot'), stages: new Map([[1, { metrics: new Float64Array([1]), fieldNames: ['duration'] }]]) } };
-    expect(buildExportRunData(run, PROVENANCE).taskData).toBeNull();
+  it('carries the task durations of the flagged stages only, as plain numbers', () => {
+    const fieldNames = ['duration', 'gcTime'];
+    /** @param {number[]} metrics */
+    const tasks = (metrics) => ({ metrics: new Float64Array(metrics), fieldNames });
+    /** @type {import('../src/types.ts').Finding[]} */
+    const catalog = [
+      { id: 'skew-1', type: 'skew', stageId: 1, impactBand: 'warning' },
+      { id: 'gc-1', type: 'gc', stageId: 1, impactBand: 'info' },
+      { id: 'skew-3', type: 'skew', stageId: 3, impactBand: 'warning' },
+    ];
+    const stages = new Map([[1, tasks([10, 1, 20, 2])], [2, tasks([30, 3])], [3, tasks([])]]);
+    const run = { ...runOf(makeAppModel(), catalog), taskData: { kind: /** @type {const} */ ('snapshot'), stages } };
+
+    const data = buildExportRunData(run, PROVENANCE);
+
+    expect(throughJson(data).taskData).toEqual([[1, { metrics: [10, 20], fieldNames: ['duration'] }]]);
   });
 
   it('is JSON-round-trippable (Maps become plain arrays, not objects with numeric keys)', () => {

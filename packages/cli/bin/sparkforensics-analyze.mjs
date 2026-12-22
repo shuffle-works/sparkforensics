@@ -24,7 +24,7 @@ const { core, buildId: coreBuildId } = await loadNodeCore(pkgDir);
 const {
   collectRun, collectRunPair, findShsBaseline, redactBaselineSelection, resolveFromShs, isShsAttemptsError, validateShsRequest, analyzeRun,
   buildEvidenceReport, toFindingsFilter, evaluateBudgets, regressionPairingError,
-  renderComparisonMarkdown, COMPARISON_METRIC_KEYS, DEFAULT_NOISE_BAND, buildComparisonOutput, comparedFindings,
+  renderComparisonMarkdown, COMPARISON_METRIC_KEYS, taskSnapshot, DEFAULT_NOISE_BAND, buildComparisonOutput, comparedFindings,
   compileNormalizePatterns, MAX_NORMALIZE_PATTERN_LENGTH, MAX_NORMALIZE_PATTERNS, compileConfIgnorePatterns,
   buildHtmlExportData, encodeRunPayload, runPayloadScript, loadThresholdOverrides,
   parseRegressionBudgetFlag, loadBudgetsFile, combineRegressionBudgets, parseStageRegressionBudgetFlag, parseStageQualities,
@@ -897,7 +897,7 @@ async function runCli(argv, { fetchImpl } = {}) {
   }
 
   // The parsed logs; every branch below assigns them before they are read.
-  let parsedModel;
+  let parsedCandidate;
   let parsedBaselineModel;
   try {
     if (usingShs || usingBaselineShs) {
@@ -914,10 +914,10 @@ async function runCli(argv, { fetchImpl } = {}) {
         // The baseline's failure wins, as it does for local logs (exit 5 outranks 4).
         if (baselineResult.status === 'rejected') throw baselineResult.reason;
         if (candidateResult.status === 'rejected') throw candidateResult.reason;
-        parsedModel = candidateResult.value.appModel;
+        parsedCandidate = candidateResult.value;
         parsedBaselineModel = baselineResult.value.appModel;
       } else {
-        parsedModel = (await candidatePromise).appModel;
+        parsedCandidate = await candidatePromise;
       }
     } else {
       if (usingBaseline) {
@@ -930,9 +930,9 @@ async function runCli(argv, { fetchImpl } = {}) {
           exitCode,
         );
         parsedBaselineModel = (await settled(baseline, EXIT.BASELINE_UNREADABLE)).appModel;
-        parsedModel = (await settled(/** @type {PromiseSettledResult<CollectedRun>} */ (candidate), EXIT.CANDIDATE_UNREADABLE)).appModel;
+        parsedCandidate = await settled(/** @type {PromiseSettledResult<CollectedRun>} */ (candidate), EXIT.CANDIDATE_UNREADABLE);
       } else {
-        parsedModel = (await unreadable(collectRun(positionals[0]), EXIT.CANDIDATE_UNREADABLE)).appModel;
+        parsedCandidate = await unreadable(collectRun(positionals[0]), EXIT.CANDIDATE_UNREADABLE);
       }
     }
   } catch (e) {
@@ -943,6 +943,7 @@ async function runCli(argv, { fetchImpl } = {}) {
     return;
   }
 
+  const { appModel: parsedModel, taskStore } = parsedCandidate;
   const run = analyzeRun(parsedModel, { thresholds });
   const { appModel } = run;
 
@@ -953,7 +954,8 @@ async function runCli(argv, { fetchImpl } = {}) {
       process.stderr.write('--export-html: the exported dashboard uses the default detector thresholds; --thresholds applies to the report only.\n');
     }
     try {
-      await writeHtmlExport(exportHtmlDir, tuned ? analyzeRun(parsedModel) : run, { redact: values.redact ?? false });
+      const exported = tuned ? analyzeRun(parsedModel) : run;
+      await writeHtmlExport(exportHtmlDir, { ...exported, taskData: taskSnapshot(taskStore) }, { redact: values.redact ?? false });
     } catch (e) {
       process.stderr.write(`--export-html failed: ${asCaught(e).message}\n`);
       process.exitCode = EXIT.INTERNAL;

@@ -10,8 +10,8 @@ import { useLiveTaskData } from '@/view/useLiveTaskData';
 /** A stage's task duration spread: the P50/P95/Max line and a "Task detail" disclosure that
  * fetches the stage's tasks and draws their duration histogram. `between` renders between the
  * line and the disclosure, `children` inside the disclosure under the histogram. `p50Stated`
- * drops the P50 figure when the line above states it. An exported report carries no task data, so
- * its disclosure exists only when `children` give it something to show. */
+ * drops the P50 figure when the line above states it. For a stage with no task data, the disclosure
+ * exists only when `children` give it something to show. */
 export function StageTaskSpread({
   stageId,
   appModel,
@@ -30,7 +30,7 @@ export function StageTaskSpread({
   between?: ReactNode;
   children?: ReactNode;
 }) {
-  const { unavailable: noTaskData, getTaskData: liveGetTaskData } = useLiveTaskData(getTaskData);
+  const { unavailable: noTaskData, getTaskData: liveGetTaskData } = useLiveTaskData(getTaskData, stageId);
   const { expanded, data: taskData, error: taskDataError, toggle } = useExpandableRow(
     liveGetTaskData ? () => liveGetTaskData(stageId) : undefined,
   );
@@ -58,7 +58,7 @@ export function StageTaskSpread({
               markers={{ p50: stage?.taskDurationP50, p95: stage?.taskDurationP95 }}
             />
           ) : noTaskData ? (
-            <p className="text-xs text-muted-foreground">Task data isn&rsquo;t available for this run.</p>
+            <p className="text-xs text-muted-foreground">Task data isn&rsquo;t available for this stage.</p>
           ) : taskDataError ? (
             <p className="text-xs text-muted-foreground">Task data unavailable for this stage.</p>
           ) : (

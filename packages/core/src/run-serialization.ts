@@ -28,7 +28,7 @@ export interface SerializedRun extends SerializedModel {
   catalog: Finding[];
   configFindings: Finding[];
   interpretation: RunInterpretation;
-  /** The prefetched stages' task data; null when the run has none to carry. */
+  /** The prefetched stages' task data; null when the run has none to carry. It holds only numbers. */
   taskData: Array<[StageId, TaskData]> | null;
 }
 
@@ -50,7 +50,7 @@ export const FIELDS = {
   catalog: { redaction: 'redact', from: 'catalog' },
   configFindings: { redaction: 'redact', from: 'configFindings' },
   interpretation: { redaction: 'derive', from: 'interpretation' },
-  taskData: { redaction: 'drop', from: 'taskData' },
+  taskData: { redaction: 'keep', from: 'taskData' },
 } as const satisfies Record<keyof SerializedRun, { redaction: RedactionPolicy; from: string }>;
 
 /** Every model field and every run field other than the model, as a path in `FIELDS`. A path
@@ -59,6 +59,11 @@ type RunFieldPath = `appModel.${keyof AppModel}` | Exclude<keyof AnalyzedRun, 'a
 type SerializedPaths = (typeof FIELDS)[keyof SerializedRun]['from'];
 const everyFieldIsSerialized: [RunFieldPath] extends [SerializedPaths] ? true : never = true;
 void everyFieldIsSerialized;
+
+/** The stages a finding points at: the ones whose task data is prefetched and exported. */
+export function flaggedStageIds(catalog: Finding[]): StageId[] {
+  return [...new Set(catalog.map((finding) => finding.stageId).filter((id): id is StageId => id != null))];
+}
 
 function serializedTaskData(source: TaskDataSource, cached: ReadonlyMap<StageId, TaskData> | undefined): SerializedRun['taskData'] {
   if (source.kind === 'snapshot') return [...source.stages];

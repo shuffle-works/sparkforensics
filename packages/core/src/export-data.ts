@@ -1,4 +1,4 @@
-import { serializeRun, type SerializedRun } from './run-serialization.ts';
+import { flaggedStageIds, serializeRun, type SerializedRun } from './run-serialization.ts';
 import type { AnalyzedRun } from './analyzed-run.ts';
 
 /** The export payload format: a serialized run plus its provenance. It carries the interpretation
@@ -29,8 +29,23 @@ export interface ExportRunData extends SerializedRun {
   provenance: ExportProvenance;
 }
 
-/** A run as the HTML export's data.js carries it. Raw per-task TaskData is far too large to
- * inline, so `taskData` is always null and task-detail widgets degrade gracefully in export mode.
+// Per-task data is too large to inline whole: the export carries what its task charts draw, the
+// durations, for the flagged stages.
+function exportedTaskData({ catalog, taskData }: AnalyzedRun): SerializedRun['taskData'] {
+  if (taskData.kind !== 'snapshot') return null;
+  const exported: NonNullable<SerializedRun['taskData']> = [];
+  for (const stageId of flaggedStageIds(catalog)) {
+    const data = taskData.stages.get(stageId);
+    if (!data?.metrics.length) continue;
+    const stride = data.fieldNames.length;
+    const durations: number[] = [];
+    for (let i = data.fieldNames.indexOf('duration'); i < data.metrics.length; i += stride) durations.push(data.metrics[i]);
+    exported.push([stageId, { metrics: durations, fieldNames: ['duration'] }]);
+  }
+  return exported.length > 0 ? exported : null;
+}
+
+/** A run as the HTML export's data.js carries it.
  * Maps and Sets nested deeper than the run's collections (`app.rddInfo`, each stage's
  * `executorMetrics`) stay as they are here; `encodeCollections` tags them for JSON, and
  * `reviveExportCollections` turns them back on load. */
@@ -39,6 +54,7 @@ export function buildExportRunData(run: AnalyzedRun, provenance: ExportProvenanc
     schemaVersion: EXPORT_DATA_SCHEMA_VERSION,
     provenance,
     ...serializeRun({ ...run, taskData: { kind: 'none' } }),
+    taskData: exportedTaskData(run),
   };
 }
 

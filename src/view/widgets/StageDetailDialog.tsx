@@ -108,7 +108,7 @@ interface StageDetailBodyProps {
 }
 
 function StageDetailBody({ stage, appModel, catalog, getTaskData, onShowEvidence, showInfo }: StageDetailBodyProps) {
-  const { unavailable: noTaskData, getTaskData: liveGetTaskData } = useLiveTaskData(getTaskData);
+  const { unavailable: noTaskData, getTaskData: liveGetTaskData } = useLiveTaskData(getTaskData, stage.id);
   const [taskData, setTaskData] = useState<TaskData | null>(null);
   const [taskDataError, setTaskDataError] = useState(false);
   const [taskDataRetryCount, setTaskDataRetryCount] = useState(0);
@@ -178,7 +178,7 @@ function StageDetailBody({ stage, appModel, catalog, getTaskData, onShowEvidence
       >
         {hasTaskHist ? (
           noTaskData ? (
-            <p className="text-xs text-muted-foreground">Per-task duration data isn&rsquo;t available for this run.</p>
+            <p className="text-xs text-muted-foreground">Per-task duration data isn&rsquo;t available for this stage.</p>
           ) : taskData ? (
             <DurationHistogram
               metrics={taskData.metrics}

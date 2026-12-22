@@ -31,7 +31,8 @@ describe('History Server behind HTTPS with a private CA and a bearer token', () 
 
   it('loads the run and lists applications with both', async () => {
     const fetchImpl = buildShsFetch({ caFile: shs.caFile, bearerToken: TOKEN });
-    const { appModel } = await resolveFromShs(shs.baseUrl, APP_ID, undefined, { fetchImpl });
+    const { appModel, taskStore } = await resolveFromShs(shs.baseUrl, APP_ID, undefined, { fetchImpl });
+    expect([...taskStore.keys()]).toEqual([...appModel.stages.keys()]);
     expect(appModel.app?.id).toBe(APP_ID);
     const { runs } = await listRunsShs({ shsBaseUrl: shs.baseUrl }, { fetchImpl });
     expect(runs.map((r) => r.appId)).toEqual([APP_ID]);

@@ -8,8 +8,8 @@ import { deriveEvidenceAvailability } from './evidence-availability.ts';
 import { interpretRun, type RunInterpretation } from './run-interpretation.ts';
 import type { AppModel, Finding, StageId, TaskData } from './types.ts';
 
-/** Where a run's per-task detail comes from. A live parse keeps its worker, a restored run holds
- * the stages it prefetched, and a run read from an export or a CLI/MCP load has none. */
+/** Where a run's per-task detail comes from. A live parse keeps its worker, a restored run and an
+ * HTML export hold a snapshot of some stages, and a CLI or MCP report has none. */
 export type TaskDataSource =
   | { kind: 'worker'; request: (stageId: StageId) => Promise<TaskData> }
   | { kind: 'snapshot'; stages: ReadonlyMap<StageId, TaskData> }

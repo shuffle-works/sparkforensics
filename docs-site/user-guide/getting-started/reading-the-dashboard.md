@@ -161,7 +161,9 @@ carry no docs links: finding tags and "learn more" references show as plain
 text, so look them up in these docs yourself. An exported dashboard shows the
 conclusions worked out when it was exported, and its footer names the tool,
 core version and build that produced it; it has no **Export evidence** menu of
-its own. A file written by an incompatible
+its own. **Task detail** and the duration histogram in Stage details work for
+flagged stages: the file holds their task durations and no other per-task data.
+Core-Usage Distribution needs every stage, so it is not available in an export. A file written by an incompatible
 release opens to a message saying so; export the run again with your current
 release. Turn on
 **Redact identifiers** first if the export is headed outside the environment

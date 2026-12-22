@@ -89,6 +89,13 @@ describe('redactRun', () => {
     expect(Object.keys(redacted).sort()).toEqual(Object.keys(FIELDS).sort());
   });
 
+  it('keeps task data, which holds only numbers', async () => {
+    const stages = new Map([[1, { metrics: new Float64Array([5]), fieldNames: ['duration'] }]]);
+    const run = { ...(await analyzed(LOGS[0])), taskData: { kind: /** @type {const} */ ('snapshot'), stages } };
+
+    expect(redactRun(run).taskData).toEqual(run.taskData);
+  });
+
   it('derives the interpretation from the redacted findings', async () => {
     const run = await analyzed(LOGS[0]);
     const redacted = redactRun(run);
