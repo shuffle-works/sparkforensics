@@ -87,6 +87,7 @@ function failLoad(message: string) {
   clientRef.current = null;
   pendingRef.current = null;
   resetModel();
+  store.setState({ comparison: replacedRun.comparison });
   setActiveFile(replacedRun.activeFileId);
   installRun(deserializeRun(replacedRun.snapshot), replacedRun.runKey);
   toast.error(message);
@@ -166,7 +167,7 @@ export function useIngest(opts: Opts = {}) {
     const snapshot = snapshotOf(current);
     // A load that supersedes an unfinished one still replaces the run that one replaced.
     const replacedRun = snapshot && current.runKey != null
-      ? { snapshot, runKey: current.runKey, activeFileId: current.activeFileId }
+      ? { snapshot, runKey: current.runKey, activeFileId: current.activeFileId, comparison: current.comparison }
       : current.replacedRun;
     clientRef.current?.terminate();
     store.getState().resetModel();

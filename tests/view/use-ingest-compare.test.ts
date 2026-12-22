@@ -296,3 +296,16 @@ test.each([
   });
   expect(store.getState().errorMessage).toMatch(expected);
 });
+
+test('a failed load on a drilled-into run keeps the way back to the paused comparison', () => {
+  store.setState({ sessionCache: new Map([['a::1::2', runSnapshot('A')], ['b::3::4', runSnapshot('B')]]) });
+  store.getState().openComparison('a::1::2', 'b::3::4');
+  const client = { ...makeFakeClient([]), startParse: (_f: File, h: any) => h.onError({ type: 'error', message: 'Not a Spark event log' }) };
+  const { result } = renderHook(() => useIngest({ makeClient: () => client as any }));
+  act(() => result.current.drillIntoRun('a::1::2'));
+
+  act(() => result.current.startLoad(new File(['plain text'], 'notes.txt')));
+
+  expect(selectAppModel(store.getState()).app?.name).toBe('A');
+  expect(store.getState().comparison).toEqual({ active: false, baselineId: 'a::1::2', candidateId: 'b::3::4' });
+});

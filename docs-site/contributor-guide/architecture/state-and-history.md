@@ -55,7 +55,8 @@ terminates the worker and never snapshots, so a half-parsed model can't be
 restored later.
 
 A single-run load also keeps the run it replaces in `replacedRun`: its
-`serializeRun` snapshot, `runKey` and `activeFileId`. This covers runs with no
+`serializeRun` snapshot, `runKey`, `activeFileId` and `comparison` (so **Back to
+comparison** survives a failed load). This covers runs with no
 `activeFileId` (a rolling folder, a History Server fetch), which `sessionCache`
 skips. If the load fails before the new run is ready, `failLoad` installs the
 kept run again and shows the error as a toast. `installRun` and `resetModel`

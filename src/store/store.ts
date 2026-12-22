@@ -22,7 +22,7 @@ interface State extends BoardActions {
   exportProvenance: ExportProvenance | null;
   activeFileId: string | null;
   /** The run a single-run load replaces, kept until the new run is installed so a failed load can put it back. */
-  replacedRun: { snapshot: SerializedRun; runKey: string; activeFileId: string | null } | null;
+  replacedRun: { snapshot: SerializedRun; runKey: string; activeFileId: string | null; comparison: State['comparison'] } | null;
   sessionCache: Map<string, SerializedRun>;
   taskDataCache: Map<StageId, TaskData>;
   parse: { pct: number; lines: number };
