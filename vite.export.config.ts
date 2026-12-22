@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import path from 'node:path';
 import { EXPORT_TEMPLATE_FILE } from './src/export/template-asset';
 import { exportAnalysisGuard } from './scripts/export-analysis-guard.mjs';
+import { EXPORT_SOURCE_HASH_FILE, exportSourceHash } from './packages/core/src/load-vendored.js';
 import type { Plugin } from 'vite';
 
 // Vite names an HTML build output after the source file's own path relative
@@ -61,6 +62,8 @@ function renameExportEntry(templateOnly: boolean) {
       }
       renameSync(exportHtmlPath, path.join(outDir, 'index.html'));
       writeFileSync(path.join(outDir, 'index.html'), html);
+      // Lets `--export-html` from a checkout tell this build from newer sources.
+      writeFileSync(path.join(outDir, EXPORT_SOURCE_HASH_FILE), `${exportSourceHash(__dirname)}\n`);
     },
   };
 }

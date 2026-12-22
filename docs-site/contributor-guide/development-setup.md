@@ -132,12 +132,12 @@ npm run docs:preview   # serves the built docs site locally
 - `packages/{cli,mcp,server}/THIRD-PARTY-LICENSES.txt` (gitignored) and
   `vendor-core/third-party/` are generated at `prepack` by
   `scripts/bundle-third-party.mjs`.
-- The CLI's `export-template/` has no such check. Without it,
+- The CLI's `export-template/` is written only at `prepack`. Without it,
   `--export-html` from source uses the repo-root `dist-export/` from
-  `npm run build:export` (not produced by `npm run build`); a leftover
-  `export-template/` wins over that, so rebuild it with
-  `node scripts/vendor-export-template.mjs` or delete it before trusting a
-  local `--export-html`.
+  `npm run build:export` (not produced by `npm run build`). Each build carries
+  `export-source-hash.txt`, a hash of the sources it was built from. When the
+  template in use does not match the checkout, the CLI warns on stderr, and uses
+  a current `dist-export/` in place of a stale `export-template/`.
 
 ### Core entry points
 

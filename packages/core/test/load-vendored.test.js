@@ -2,7 +2,9 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { coreBuildId, coreSourceHash, resolveVendored, SOURCE_HASH_FILE } from '../src/load-vendored.js';
+import {
+  coreBuildId, coreSourceHash, EXPORT_SOURCE_HASH_FILE, exportSourceHash, resolveExportTemplate, resolveVendored, SOURCE_HASH_FILE,
+} from '../src/load-vendored.js';
 
 // A monorepo-shaped tree: <root>/core/src next to <root>/<pkg>/vendor-core.
 /** @param {string | null | undefined} stamp */
@@ -81,5 +83,88 @@ describe('coreBuildId: the build id an HTML export stamps', () => {
     const root = mkdtempSync(join(tmpdir(), 'sparkforensics-vendored-'));
     dirs.push(root);
     expect(coreBuildId(join(root, 'pkg'))).toBe('dev');
+  });
+});
+
+// A checkout-shaped tree with the export build's sources. A template stamp is 'current' for the
+// sources' hash, any other string as is, or absent when undefined; no key, no directory.
+/** @param {{ vendored?: string, built?: string }} templates @param {{ monorepo?: boolean }} [opts] */
+function exportTree(templates, { monorepo = true } = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'sparkforensics-export-template-'));
+  const pkgDir = join(root, 'packages', 'cli');
+  const srcDir = join(root, 'packages', 'core', 'src');
+  for (const dir of [pkgDir, srcDir, join(root, 'src'), join(root, 'public')]) mkdirSync(dir, { recursive: true });
+  writeFileSync(join(srcDir, 'analyzer.ts'), 'export const v = 2;\n');
+  if (monorepo) writeFileSync(join(srcDir, 'load-vendored.js'), '');
+  writeFileSync(join(root, 'src', 'main.tsx'), 'export {};\n');
+  writeFileSync(join(root, 'index.export.html'), '<!doctype html>');
+  writeFileSync(join(root, 'vite.export.config.ts'), 'export default {};\n');
+  const dirs = { vendored: join(pkgDir, 'export-template'), built: join(root, 'dist-export') };
+  for (const [name, stamp] of Object.entries(templates)) {
+    const dir = dirs[/** @type {'vendored' | 'built'} */ (name)];
+    mkdirSync(dir);
+    if (stamp !== undefined) {
+      writeFileSync(join(dir, EXPORT_SOURCE_HASH_FILE), `${stamp === 'current' ? exportSourceHash(root) : stamp}\n`);
+    }
+  }
+  return { root, pkgDir, ...dirs };
+}
+
+describe('resolveExportTemplate', () => {
+  /** @type {string[]} */
+  const roots = [];
+  afterEach(() => {
+    vi.restoreAllMocks();
+    for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  });
+
+  /** @param {Parameters<typeof exportTree>} args */
+  function resolveIn(...args) {
+    const tree = exportTree(...args);
+    roots.push(tree.root);
+    const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    const resolved = resolveExportTemplate(tree.pkgDir);
+    const warnings = stderr.mock.calls.map(([chunk]) => String(chunk)).join('');
+    vi.restoreAllMocks();
+    return { ...tree, resolved, warnings };
+  }
+
+  it('uses a current template silently, the packed one first', () => {
+    const both = resolveIn({ vendored: 'current', built: 'current' });
+    expect(both).toMatchObject({ resolved: both.vendored, warnings: '' });
+    const builtOnly = resolveIn({ built: 'current' });
+    expect(builtOnly).toMatchObject({ resolved: builtOnly.built, warnings: '' });
+  });
+
+  it('warns and uses a current dist-export when the packed template is stale or unstamped', () => {
+    for (const vendored of ['0000', undefined]) {
+      const tree = resolveIn({ vendored, built: 'current' });
+      expect(tree.resolved).toBe(tree.built);
+      expect(tree.warnings).toMatch(/built from older sources.*Using .*dist-export/);
+    }
+  });
+
+  it('warns and keeps the template it has when none is current', () => {
+    const packed = resolveIn({ vendored: '0000', built: '0000' });
+    expect(packed.resolved).toBe(packed.vendored);
+    expect(packed.warnings).toMatch(/built from older sources.*vendor-export-template/);
+    const built = resolveIn({ built: undefined });
+    expect(built.resolved).toBe(built.built);
+    expect(built.warnings).toMatch(/built from older sources.*npm run build:export/);
+  });
+
+  it('is silent in an installed package, which has no sources to compare', () => {
+    const tree = resolveIn({ vendored: '0000' }, { monorepo: false });
+    expect(tree).toMatchObject({ resolved: tree.vendored, warnings: '' });
+  });
+
+  it('treats a change to any export source as stale', () => {
+    const tree = exportTree({});
+    roots.push(tree.root);
+    for (const source of ['src/main.tsx', 'packages/core/src/analyzer.ts', 'index.export.html', 'vite.export.config.ts', 'public/favicon.svg']) {
+      const before = exportSourceHash(tree.root);
+      writeFileSync(join(tree.root, source), 'changed\n');
+      expect(exportSourceHash(tree.root), source).not.toBe(before);
+    }
   });
 });
