@@ -89,3 +89,9 @@ test('openPlanGraph sets initialScope to "full" when requested', () => {
   store.getState().openPlanGraph(42, { initialScope: 'full' });
   expect(store.getState().planGraph).toEqual({ active: true, stageId: 42, initialScope: 'full' });
 });
+
+test('resetModel clears the previous load progress', () => {
+  store.getState().setParse({ pct: 0.8, lines: 900 });
+  store.getState().resetModel();
+  expect(store.getState().parse).toEqual({ pct: 0, lines: 0 });
+});

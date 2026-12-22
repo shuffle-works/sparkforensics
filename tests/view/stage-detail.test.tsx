@@ -166,6 +166,20 @@ describe('StageDetailDialog', () => {
     store.getState().resetModel();
   });
 
+  it('offers no Retry for a stage a restored run did not keep task data for', async () => {
+    const user = userEvent.setup();
+    const appModel = makeAppModel();
+    const { getTaskData } = renderHarness(appModel);
+    act(() => { store.setState(runState({ appModel, taskData: { kind: 'snapshot', stages: new Map([[2, TASK_DATA]]) } })); });
+    await user.click(screen.getByRole('button', { name: 'open stage 1' }));
+    const dialog = await screen.findByRole('dialog');
+
+    expect(await within(dialog).findByText(/isn.t available for this stage/i)).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+    expect(getTaskData).not.toHaveBeenCalled();
+    store.getState().resetModel();
+  });
+
   it('renders a locality section with a chart image when the stage has locality stats', async () => {
     const user = userEvent.setup();
     const stage = makeStage({

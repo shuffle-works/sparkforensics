@@ -252,3 +252,16 @@ test('cancelParse abandons a mid-parse run without caching a snapshot for it', (
   expect(selectAppModel(store.getState()).app).toBeNull();
   expect(store.getState().status).toBe('idle');
 });
+
+test('a load that replaces the open run snapshots it first', () => {
+  store.setState({
+    ...store.getState(),
+    ...runState({ appModel: { ...emptyAppModel(), app: { name: 'open', id: 'app-9' } as any } }),
+    activeFileId: 'open::1::2', sessionCache: new Map(),
+  });
+  const { result } = renderHook(() => useIngest({ makeClient: fakeClient }));
+
+  act(() => result.current.startLoad(new File(['x'], 'log')));
+
+  expect(store.getState().sessionCache.get('open::1::2')?.app?.name).toBe('open');
+});

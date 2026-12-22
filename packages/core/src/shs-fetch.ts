@@ -9,7 +9,7 @@ import { naturalCompare, reassembleRollingEntries } from './rolling-log-reassemb
 import { listZipEntries, streamZipEntry, type ZipEntry, type ZipSource } from './zip-archive.ts';
 import type { ZstdDecoderFactory } from './parser-worker.ts';
 import type { ParserEmit, ParserMessage } from './parser-messages.ts';
-import { DEFAULT_DECODE_LIMITS, createOutputGuard, decodeFailureMessage, type DecodeLimits } from './decode-limits.ts';
+import { DEFAULT_DECODE_LIMITS, createOutputGuard, decodeFailureMessage, MAX_ARCHIVE_BYTES, type DecodeLimits } from './decode-limits.ts';
 
 export { naturalCompare, reassembleRollingEntries };
 
@@ -126,7 +126,9 @@ function emitShsError(emit: EmitFn, code: string, message?: string): void {
 export async function runParseFromUrl(
   request: unknown,
   state: ParserState,
-  { fetchImpl = fetch, emit = (msg: ParserMessage) => self.postMessage(msg) }: { fetchImpl?: typeof fetch; emit?: EmitFn } = {}
+  {
+    fetchImpl = fetch, emit = (msg: ParserMessage) => self.postMessage(msg), maxArchiveBytes = MAX_ARCHIVE_BYTES,
+  }: { fetchImpl?: typeof fetch; emit?: EmitFn; maxArchiveBytes?: number } = {}
 ): Promise<void> {
   // buildProxyRequestUrl is untyped JS; `request`'s real shape isn't pinned here.
   const url = buildProxyRequestUrl(request as Parameters<typeof buildProxyRequestUrl>[0]);
@@ -162,6 +164,11 @@ export async function runParseFromUrl(
   try {
     total = Number(res.headers.get('content-length')) || null;
     const reader = res.body.getReader();
+    const rejectTooLarge = async () => {
+      emitShsError(emit, 'archive-too-large');
+      await reader.cancel().catch(() => {}); // the error is already reported
+    };
+    if (total && total > maxArchiveBytes) return await rejectTooLarge();
     const chunks = [];
     let received = 0;
     for (;;) {
@@ -169,6 +176,7 @@ export async function runParseFromUrl(
       if (done) break;
       chunks.push(value);
       received += value.length;
+      if (received > maxArchiveBytes) return await rejectTooLarge();
       if (!total || received < total) {
         emit({ type: 'progress', pct: total ? (received / total) * 0.5 : null, linesProcessed: 0 });
       }
@@ -177,7 +185,8 @@ export async function runParseFromUrl(
     let writeOffset = 0;
     for (const chunk of chunks) { zipBytes.set(chunk, writeOffset); writeOffset += chunk.length; }
   } catch {
-    emitShsError(emit, 'local-server-unavailable');
+    // The local server answered, so a body that breaks off is the History Server's download failing.
+    emitShsError(emit, 'upstream-unreachable');
     return;
   }
 

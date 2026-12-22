@@ -11,7 +11,8 @@ export interface LiveTaskData {
 
 /** Gates a widget's `getTaskData` prop on the run's task data source in one place, for the
  * widgets that fetch per-task detail on demand (CoreUsageHistogram,
- * StageDetailDialog, StageTaskSpread). */
+ * StageDetailDialog, StageTaskSpread). Pass `stageId` when the widget reads one stage: a snapshot
+ * holds only some stages. */
 export function useLiveTaskData(
   getTaskData: (id: number) => Promise<TaskData>,
   stageId?: number,

@@ -53,6 +53,11 @@ contract, sends no credentials, follows no upstream redirects, and returns
 only stable safe error codes. It never forwards upstream response text, status details, locations, or
 credentials to the browser.
 
+The drop zone and the open dashboard take in dropped files and folders through
+`useLogIntake` (`src/view/useLogIntake.ts`). On the dashboard, input refused
+before parsing (a folder that is not a rolling log, an unreadable file) shows a
+toast and keeps the open run.
+
 Routing preserves the recovery boundary: local file and folder failures use the
 page-level error route. A typed SHS failure instead resets the model
 to idle and returns to the still-mounted, expanded History Server disclosure,

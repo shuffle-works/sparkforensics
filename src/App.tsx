@@ -5,7 +5,6 @@ import { Toaster } from '@/components/ui/sonner';
 import { AppErrorBoundary } from '@/AppErrorBoundary';
 import { useStore } from '@/store/store';
 import { useIngest } from '@/store/useIngest';
-import { formatDuration } from '@sparkforensics/core/view-model';
 import { compareRuns } from '@sparkforensics/core/analysis';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { CompareLanding } from '@/view/CompareLanding';
@@ -93,14 +92,12 @@ function PlanGraphRouteContainer() {
   );
 }
 
-/** The local-parse screen: what is happening, how far along, roughly how long
- * is left, a reminder that nothing is uploaded, and (single-run loads only) a
- * way out, since a large log can take a while. */
+/** The local-parse screen: what is happening, how far along, a reminder that nothing is
+ * uploaded, and (single-run loads only) a way out, since a large log can take a while. */
 function ParseProgress({ label, onCancel }: { label: string; onCancel?: () => void }) {
   const parse = useStore((s) => s.parse);
   const pctRounded = Math.round(parse.pct * 100);
   const lineStr = parse.lines > 0 ? ` · ${parse.lines.toLocaleString()} lines` : '';
-  const eta = parse.etaMs != null && parse.etaMs > 0 ? `About ${formatDuration(parse.etaMs)} left. ` : '';
   return (
     <main className="flex min-h-screen flex-col items-center justify-center p-10">
       <div className="flex w-full max-w-md flex-col items-center gap-3 text-center">
@@ -110,7 +107,7 @@ function ParseProgress({ label, onCancel }: { label: string; onCancel?: () => vo
         </p>
         <Progress value={parse.pct * 100} className="w-full" />
         <p className="text-xs text-muted-foreground">
-          {eta}Parsing runs in your browser, so the log stays on this machine.
+          Parsing runs in your browser, so the log stays on this machine.
         </p>
         {onCancel ? (
           <Button variant="ghost" size="sm" className="tap-target-comfortable" onClick={onCancel}>

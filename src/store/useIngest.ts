@@ -131,6 +131,7 @@ export function useIngest(opts: Opts = {}) {
   }, []);
 
   const begin = useCallback((onError?: (error: unknown) => void) => {
+    cacheCurrentSnapshot(); // the run this load replaces stays restorable
     clientRef.current?.terminate();
     store.getState().resetModel();
     store.getState().setStatus('parsing');
@@ -142,14 +143,14 @@ export function useIngest(opts: Opts = {}) {
     const parsed = emptyAppModel();
     return createModelCallbacks(parsed, {
       onProgress: (p) =>
-        store.getState().setParse({ pct: p.pct ?? 0, lines: p.linesProcessed, etaMs: null }),
+        store.getState().setParse({ pct: p.pct ?? 0, lines: p.linesProcessed }),
       onDone: () => { void runDone(parsed, client); },
       onError: (e) => {
         if (onError) onError(e);
         else store.getState().setError(String(e.message ?? e));
       },
     });
-  }, [make, runDone]);
+  }, [make, runDone, cacheCurrentSnapshot]);
 
   const startLoad = useCallback((file: File, o?: { handle?: unknown; id?: string }) => {
     const cb = begin();
@@ -237,7 +238,6 @@ export function useIngest(opts: Opts = {}) {
       return 'gone';
     }
 
-    cacheCurrentSnapshot();
     startLoad(file, { handle: resolvedHandle, id });
     return 'started';
   }, [startLoad, cacheCurrentSnapshot]);
@@ -314,7 +314,7 @@ export function useIngest(opts: Opts = {}) {
         }
         const parsed = emptyAppModel();
         const cb = createModelCallbacks(parsed, {
-          onProgress: (p) => store.getState().setParse({ pct: p.pct ?? 0, lines: p.linesProcessed, etaMs: null }),
+          onProgress: (p) => store.getState().setParse({ pct: p.pct ?? 0, lines: p.linesProcessed }),
           // A throw here (snapshotting, or opening the comparison) would otherwise leave the
           // "Parsing run N of 2" screen up forever.
           onDone: () => {

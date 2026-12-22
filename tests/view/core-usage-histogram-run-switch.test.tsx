@@ -41,7 +41,7 @@ function showRun(name: string, activeFileId: string) {
     activeFileId,
     taskDataCache: new Map(),
     errorMessage: null,
-    parse: { pct: 0, lines: 0, etaMs: null },
+    parse: { pct: 0, lines: 0 },
   });
 }
 

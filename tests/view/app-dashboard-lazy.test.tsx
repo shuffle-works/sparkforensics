@@ -48,7 +48,7 @@ beforeEach(() => {
     shsParsing: false,
     errorMessage: null,
     compareLoad: null,
-    parse: { pct: 0, lines: 0, etaMs: null },
+    parse: { pct: 0, lines: 0 },
   });
 });
 

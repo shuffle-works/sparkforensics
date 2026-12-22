@@ -14,7 +14,7 @@ evidence ledger, `skippedLines` and `unreadableSqlExecutions`), the detector
 through `selectAppModel`, `selectCatalog` and `selectConfigFindings`, or
 `run.interpretation` through `src/view/interpretation.ts`. File and parse state:
 `activeFileId`, `sessionCache` (in-memory snapshots, each a `SerializedRun`, for
-instant file-switching), `parse: {pct, lines, etaMs}`,
+instant file-switching), `parse: {pct, lines}`,
 `status: 'idle'|'parsing'|'ready'|'error'`, `shsParsing`, `errorMessage`,
 `errorNonce`. View state: `theme`, `widgetDensity`,
 `comparison`/`compareLoad`/`compareSeed`, `planGraph`. Export-only:
@@ -48,8 +48,8 @@ they use `useIngest()`'s returned actions
 `resetToDropZone`/`cancelParse`, plus the comparison actions
 `prepareComparison`/`startCompareLoad`/`compareWithAnotherRun`/`drillIntoRun`)
 and the store's read state.
-`resetToDropZone` snapshots the current run into `sessionCache` with
-`serializeRun` before resetting; `pickRecent` and `drillIntoRun` install
+`resetToDropZone` and every new load snapshot the current run into
+`sessionCache` with `serializeRun` before resetting; `pickRecent` and `drillIntoRun` install
 `deserializeRun(snapshot)`. `cancelParse` (the parse screen's **Cancel**)
 terminates the worker and never snapshots, so a half-parsed model can't be
 restored later.
@@ -146,8 +146,8 @@ later bundle.
 
 What the bundle may import is checked at build time.
 `vite.export.config.ts` resolves the live-only modules to stand-ins in
-`src/export/live-only-stubs/` (`useIngest`, `useRecentFiles`, `EvidenceExport`,
-`core-usage-histogram-data`), whose controls the exported dashboard hides or
+`src/export/live-only-stubs/` (`useIngest`, `useRecentFiles`, `useLogIntake`,
+`EvidenceExport`, `core-usage-histogram-data`), whose controls the exported dashboard hides or
 replaces with an "isn't available for this run" note. Then
 `exportAnalysisGuard` (`scripts/export-analysis-guard.mjs`) fails the build if
 the graph from `src/export/main-export.tsx` reaches a `packages/core/` module

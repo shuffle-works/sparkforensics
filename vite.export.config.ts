@@ -76,6 +76,7 @@ function renameExportEntry(templateOnly: boolean) {
 const LIVE_ONLY_STUBS: Record<string, string> = {
   'src/store/useIngest.ts': 'src/export/live-only-stubs/useIngest.ts',
   'src/view/useRecentFiles.ts': 'src/export/live-only-stubs/useRecentFiles.ts',
+  'src/view/useLogIntake.ts': 'src/export/live-only-stubs/useLogIntake.ts',
   'src/view/EvidenceExport.tsx': 'src/export/live-only-stubs/EvidenceExport.tsx',
   'src/view/core-usage-histogram-data.ts': 'src/export/live-only-stubs/core-usage-histogram-data.ts',
 };

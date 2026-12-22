@@ -4370,3 +4370,42 @@ describe('reportParseFailure', () => {
     expect(emitted).toEqual([]);
   });
 });
+
+describe('runParseFromUrl download failures', () => {
+  const request = { baseUrl: 'http://shs.example:18080/', appId: 'application_1_1', attemptId: null };
+
+  /** The errors emitted for a proxy response whose body streams `chunks`, then fails with `failure`. */
+  async function errorsFor({
+    chunks = /** @type {Uint8Array[]} */ ([]), failure = /** @type {Error | undefined} */ (undefined), headers = /** @type {Record<string, string>} */ ({}),
+  }) {
+    /** @type {ParserMessage[]} */
+    const emitted = [];
+    const pending = [...chunks];
+    const body = new ReadableStream({
+      pull(controller) {
+        if (pending.length) controller.enqueue(pending.shift());
+        else if (failure) controller.error(failure);
+        else controller.close();
+      },
+    });
+    await runParseFromUrl(request, createState(), {
+      fetchImpl: async () => new Response(body, { headers }),
+      emit: (msg) => emitted.push(msg),
+      maxArchiveBytes: 10,
+    });
+    return emitted.filter((msg) => msg.type === 'error').map((msg) => msg.code);
+  }
+
+  it('blames the upstream when the body fails after a successful response', async () => {
+    expect(await errorsFor({ chunks: [new Uint8Array(4)], failure: new TypeError('network error') }))
+      .toEqual(['upstream-unreachable']);
+  });
+
+  it('rejects a download whose declared length is over the cap', async () => {
+    expect(await errorsFor({ headers: { 'content-length': '11' } })).toEqual(['archive-too-large']);
+  });
+
+  it('stops a download that streams past the cap', async () => {
+    expect(await errorsFor({ chunks: [new Uint8Array(6), new Uint8Array(6)] })).toEqual(['archive-too-large']);
+  });
+});

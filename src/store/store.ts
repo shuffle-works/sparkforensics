@@ -23,7 +23,7 @@ interface State extends BoardActions {
   activeFileId: string | null;
   sessionCache: Map<string, SerializedRun>;
   taskDataCache: Map<StageId, TaskData>;
-  parse: { pct: number; lines: number; etaMs: number | null };
+  parse: { pct: number; lines: number };
   status: 'idle' | 'parsing' | 'ready' | 'error';
   // True only while an SHS/URL fetch is parsing, so the intake stays mounted for
   // in-place progress/recovery instead of the full-page parse route.
@@ -121,7 +121,7 @@ export const store = createStore<State>((set) => ({
   activeFileId: null,
   sessionCache: new Map(),
   taskDataCache: new Map(),
-  parse: { pct: 0, lines: 0, etaMs: null },
+  parse: { pct: 0, lines: 0 },
   status: 'idle',
   shsParsing: false,
   errorMessage: null,
@@ -160,6 +160,7 @@ export const store = createStore<State>((set) => ({
       run: null,
       runKey: null,
       taskDataCache: new Map(),
+      parse: { pct: 0, lines: 0 },
       status: 'idle',
       shsParsing: false,
       errorMessage: null,

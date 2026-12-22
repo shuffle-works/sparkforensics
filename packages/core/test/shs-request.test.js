@@ -114,13 +114,14 @@ describe('SHS request contract', () => {
     expect(result.errors).toEqual({ baseUrl: expect.any(String), appId: expect.any(String), attemptId: expect.any(String) });
   });
 
-  it('recognizes only the five stable safe error codes', () => {
+  it('recognizes only the six stable safe error codes', () => {
     expect([...SHS_ERROR_CODES]).toEqual([
       'local-server-unavailable',
       'upstream-unreachable',
       'application-not-found',
       'access-or-upstream-failure',
       'invalid-event-log',
+      'archive-too-large',
     ]);
     expect(isShsErrorCode('application-not-found')).toBe(true);
     expect(isShsErrorCode('unexpected-server-message')).toBe(false);

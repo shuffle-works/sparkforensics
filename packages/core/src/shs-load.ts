@@ -4,6 +4,7 @@ import { decodeShsArchive } from './parser-worker.ts';
 import { collectViaDispatch, type TaskStore } from './cli/collect-run.ts';
 import { nodeArchiveCodecs } from './cli/native-zstd.ts';
 import { mcpError, toMcpErrorCode } from './mcp-error.ts';
+import { MAX_ARCHIVE_BYTES } from './decode-limits.ts';
 import type { AppModel } from './types.ts';
 
 function envInt(name: string, fallback: number): number {
@@ -11,7 +12,7 @@ function envInt(name: string, fallback: number): number {
   return Number.isFinite(v) && v > 0 ? v : fallback;
 }
 
-export const DEFAULT_MAX_ARCHIVE_BYTES = envInt('SPARKFORENSICS_MAX_ARCHIVE_BYTES', 1024 * 1024 * 1024);
+export const DEFAULT_MAX_ARCHIVE_BYTES = envInt('SPARKFORENSICS_MAX_ARCHIVE_BYTES', MAX_ARCHIVE_BYTES);
 // Same knob the proxy uses: fetchShsEventLog covers the header phase; this
 // covers the body, per chunk, so progressing downloads of any size are fine.
 export const DEFAULT_IDLE_TIMEOUT_MS = envInt('SPARKFORENSICS_SHS_TIMEOUT_MS', 30_000);

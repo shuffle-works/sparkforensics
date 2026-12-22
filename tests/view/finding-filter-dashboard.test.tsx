@@ -64,7 +64,7 @@ beforeEach(() => {
   window.history.replaceState({}, '', '/');
   store.setState({
     run: null, runKey: null, status: 'idle', errorMessage: null,
-    parse: { pct: 0, lines: 0, etaMs: null },
+    parse: { pct: 0, lines: 0 },
     // The filter bar is an Advanced-mode control; the Basic-mode visibility
     // rules have their own tests at the end of this file.
     widgetDensity: 'advanced',

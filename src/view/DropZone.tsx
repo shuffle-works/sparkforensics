@@ -7,8 +7,9 @@ import { RecentList, type RecentFileEntry } from '@/view/RecentList';
 import { type NormalizedShsRequest, type RunSource, useIngest } from '@/store/useIngest';
 import { store, useStore } from '@/store/store';
 import { SAMPLE_RUN_ID } from '@/view/sample-run';
+import { type FileHandleLike, useLogIntake } from '@/view/useLogIntake';
 import * as recentFiles from '@sparkforensics/core/browser';
-import { reassembleRollingEntries, isShsRequestValid, validateShsRequest } from '@sparkforensics/core/analysis';
+import { isShsRequestValid, validateShsRequest } from '@sparkforensics/core/analysis';
 import { cn } from '@/lib/utils';
 import { ALTERNATIVE_LOG_RETRIEVAL_URL } from '@sparkforensics/core/view-model';
 
@@ -48,37 +49,13 @@ const SHS_RECOVERY_MESSAGES = {
   'application-not-found': 'The requested application was not found. Check the application and attempt IDs.',
   'access-or-upstream-failure': 'The History Server could not provide this event log. Check access and try again.',
   'invalid-event-log': 'The response did not contain a supported event log. Choose a local file or try another application.',
+  'archive-too-large': 'This event log is over the 1 GiB download limit. Download the zip from the History Server and choose it as a local file.',
 } as const;
-
-/** Minimal shape this component needs from a persisted FileSystemFileHandle
- * (or a directory entry's file handle): recent-files.ts stores these as
- * opaque `unknown`, so callers narrow only what they actually call. */
-interface FileHandleLike {
-  getFile: () => Promise<File>;
-}
-
-/** Reads all entries of a dropped directory (flat, one level; Spark's
- * rolling `eventlog_v2_*` format never nests) via the paginated
- * readEntries() API, which must be called repeatedly until it returns an
- * empty array. `dirEntry` is a FileSystemDirectoryEntry, a Web API with only
- * partial TS lib coverage, kept as `any` at this one boundary. */
-async function readDirectoryFiles(dirEntry: any): Promise<File[]> {
-  const reader = dirEntry.createReader();
-  const allEntries: any[] = [];
-  for (;;) {
-    const batch: any[] = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
-    if (batch.length === 0) break;
-    allEntries.push(...batch);
-  }
-  const fileEntries = allEntries.filter((entry) => entry.isFile);
-  return Promise.all(
-    fileEntries.map((entry) => new Promise<File>((resolve, reject) => entry.file(resolve, reject))),
-  );
-}
 
 /** Custom drag/drop + click-to-pick + folder-browse + SHS-fetch drop zone. */
 export function DropZone({ onPick, compact = false }: { onPick?: (source: RunSource) => void; compact?: boolean } = {}) {
-  const { startLoad, startLoadFolder, startLoadFromUrl, pickRecent } = useIngest();
+  const { startLoad, startLoadFromUrl, pickRecent } = useIngest();
+  const { loadFile, loadFolder, loadDrop } = useLogIntake({ onPick, onReject: store.getState().setError });
   // A local load supersedes an in-flight SHS fetch automatically: every parse
   // routes through `useIngest`'s `begin()`, which clears this flag, and only
   // `startLoadFromUrl` re-sets it, so local entry points need no wrapping.
@@ -177,56 +154,22 @@ export function DropZone({ onPick, compact = false }: { onPick?: (source: RunSou
         return; // user cancelled the picker
       }
       try {
-        const file = await handle.getFile();
-        if (onPick) onPick({ kind: 'file', id: recentFiles.entryId(file.name, file.size, file.lastModified), label: file.name, file, handle });
-        else startLoad(file, { handle });
+        loadFile(await handle.getFile(), handle);
       } catch {
         store.getState().setError('Could not read the selected file.');
       }
       return;
     }
     fileInputRef.current?.click();
-  }, [startLoad, onPick]);
-
-  // Validate + reassemble a dropped/picked rolling-log folder's files before
-  // handing them to the worker, which parses files in the exact order given
-  // with no reordering/dedup of its own.
-  const loadFolder = useCallback(
-    (files: File[]) => {
-      const names = files.map((f) => f.name);
-      if (!names.some((n) => /^events_\d+_/.test(n))) {
-        store.getState().setError("This isn't a Spark rolling event-log directory. Choose file to load a single event log.");
-        return;
-      }
-      let orderedNames: string[];
-      try {
-        orderedNames = reassembleRollingEntries(names);
-      } catch (e) {
-        store.getState().setError((e as Error).message);
-        return;
-      }
-      const byName = new Map(files.map((f) => [f.name, f]));
-      const orderedFiles = orderedNames.map((n) => byName.get(n)!);
-      if (onPick) {
-        const first = orderedFiles[0];
-        onPick({ kind: 'folder', id: `folder:${first?.name ?? orderedNames[0]}`, label: `${orderedFiles.length}-file rolling log`, files: orderedFiles });
-        return;
-      }
-      startLoadFolder(orderedFiles);
-    },
-    [startLoadFolder, onPick],
-  );
+  }, [loadFile]);
 
   const onFileInputChange = useCallback(
     (e: ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
-      if (file) {
-        if (onPick) onPick({ kind: 'file', id: recentFiles.entryId(file.name, file.size, file.lastModified), label: file.name, file });
-        else startLoad(file);
-      }
+      if (file) loadFile(file);
       e.target.value = '';
     },
-    [startLoad, onPick],
+    [loadFile],
   );
 
   const onFolderInputChange = useCallback(
@@ -238,52 +181,13 @@ export function DropZone({ onPick, compact = false }: { onPick?: (source: RunSou
     [loadFolder],
   );
 
-  // Capture a persistable handle from a drop when the browser supports it,
-  // otherwise fall back to the plain File. A dropped directory (rolling
-  // eventlog_v2_* folder) takes priority over the single-file handling.
-  const handleDrop = useCallback(
-    async (e: DragEvent<HTMLDivElement>) => {
-      const fallbackFile = e.dataTransfer.files[0];
-      const item = e.dataTransfer.items?.[0] as any;
-      const dirEntry = item?.webkitGetAsEntry?.();
-      if (dirEntry && dirEntry.isDirectory) {
-        try {
-          const files = await readDirectoryFiles(dirEntry);
-          loadFolder(files);
-        } catch {
-          store.getState().setError('Could not read the dropped folder.');
-        }
-        return;
-      }
-      if (recentFiles.isSupported() && item?.getAsFileSystemHandle) {
-        try {
-          const handle = (await item.getAsFileSystemHandle()) as (FileHandleLike & { kind: string }) | null;
-          if (handle && handle.kind === 'file') {
-            const file = await handle.getFile();
-            if (onPick) onPick({ kind: 'file', id: recentFiles.entryId(file.name, file.size, file.lastModified), label: file.name, file, handle });
-            else startLoad(file, { handle });
-            return;
-          }
-        } catch {
-          store.getState().setError('Could not read the selected file.');
-          return;
-        }
-      }
-      if (fallbackFile) {
-        if (onPick) onPick({ kind: 'file', id: recentFiles.entryId(fallbackFile.name, fallbackFile.size, fallbackFile.lastModified), label: fallbackFile.name, file: fallbackFile });
-        else startLoad(fallbackFile);
-      }
-    },
-    [startLoad, loadFolder, onPick],
-  );
-
   const onDrop = useCallback(
     (e: DragEvent<HTMLDivElement>) => {
       e.preventDefault();
       setDragOver(false);
-      void handleDrop(e);
+      void loadDrop(e.dataTransfer);
     },
-    [handleDrop],
+    [loadDrop],
   );
 
   // Restores instantly from the in-session snapshot cache when the entry was
