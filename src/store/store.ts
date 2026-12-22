@@ -21,6 +21,8 @@ interface State extends BoardActions {
   /** What produced the loaded export file, shown in its footer; null in the live app. */
   exportProvenance: ExportProvenance | null;
   activeFileId: string | null;
+  /** The run a single-run load replaces, kept until the new run is installed so a failed load can put it back. */
+  replacedRun: { snapshot: SerializedRun; runKey: string; activeFileId: string | null } | null;
   sessionCache: Map<string, SerializedRun>;
   taskDataCache: Map<StageId, TaskData>;
   parse: { pct: number; lines: number };
@@ -60,6 +62,7 @@ interface State extends BoardActions {
   /** Replaces the whole run on screen and starts its task data from the run's source. */
   installRun: (run: AnalyzedRun, runKey: string) => void;
   resetModel: () => void;
+  setReplacedRun: (replacedRun: State['replacedRun']) => void;
   setStatus: (s: State['status']) => void;
   setShsParsing: (v: boolean) => void;
   setParse: (p: State['parse']) => void;
@@ -119,6 +122,7 @@ export const store = createStore<State>((set) => ({
   runKey: null,
   exportProvenance: null,
   activeFileId: null,
+  replacedRun: null,
   sessionCache: new Map(),
   taskDataCache: new Map(),
   parse: { pct: 0, lines: 0 },
@@ -152,6 +156,7 @@ export const store = createStore<State>((set) => ({
     set({
       run,
       runKey,
+      replacedRun: null,
       taskDataCache: new Map(run.taskData.kind === 'snapshot' ? run.taskData.stages : []),
       status: 'ready',
     }),
@@ -159,6 +164,7 @@ export const store = createStore<State>((set) => ({
     set({
       run: null,
       runKey: null,
+      replacedRun: null,
       taskDataCache: new Map(),
       parse: { pct: 0, lines: 0 },
       status: 'idle',
@@ -169,6 +175,7 @@ export const store = createStore<State>((set) => ({
       planGraph: { active: false, stageId: null, initialScope: 'segment' },
       board: initialBoard(),
     }),
+  setReplacedRun: (replacedRun) => set({ replacedRun }),
   setStatus: (status) => set({ status }),
   setShsParsing: (shsParsing) => set({ shsParsing }),
   setParse: (parse) => set({ parse }),

@@ -1,8 +1,10 @@
 import { useCallback } from 'react';
+import { toast } from 'sonner';
 import { createIngestClient, createModelCallbacks, analyzeRun, comparedRun, isShsErrorCode } from '@sparkforensics/core/analysis';
 import { deserializeRun, emptyAppModel, flaggedStageIds, serializeRun } from '@sparkforensics/core/export';
 import { runLabel } from './run-label';
 import * as recentFiles from '@sparkforensics/core/browser';
+import { SHS_RECOVERY_MESSAGES } from './shs-recovery-messages';
 import { snapshotOf, store } from './store';
 import type { AppModel, TaskData } from '@sparkforensics/core/types';
 
@@ -59,7 +61,36 @@ const pendingRef: { current: { handle: unknown; name: string; size: number; last
 // Names a run that has no file identity (a folder or a History Server fetch).
 let runSequence = 0;
 
-const errorMessage = (e: unknown): string => (e as { message?: string } | null)?.message ?? String(e);
+const isShsLoadError = (e: unknown): e is ShsLoadError => {
+  const error = e as Partial<ShsLoadError> | null;
+  return error?.source === 'shs' && isShsErrorCode(error.code);
+};
+
+const errorMessage = (e: unknown): string => {
+  if (isShsLoadError(e)) {
+    const recovery = SHS_RECOVERY_MESSAGES[e.code as keyof typeof SHS_RECOVERY_MESSAGES];
+    return e.message ? `${recovery} ${e.message}` : recovery;
+  }
+  return (e as { message?: string } | null)?.message ?? String(e);
+};
+
+// Ends a single-run load that failed before its run was ready: the run it replaced goes back on
+// screen and the error is a toast. With no replaced run, the error is the page's.
+function failLoad(message: string) {
+  const { replacedRun, resetModel, setActiveFile, installRun, setShsParsing, setError } = store.getState();
+  if (!replacedRun) {
+    setShsParsing(false);
+    setError(message);
+    return;
+  }
+  clientRef.current?.terminate();
+  clientRef.current = null;
+  pendingRef.current = null;
+  resetModel();
+  setActiveFile(replacedRun.activeFileId);
+  installRun(deserializeRun(replacedRun.snapshot), replacedRun.runKey);
+  toast.error(message);
+}
 
 export function useIngest(opts: Opts = {}) {
   const make = opts.makeClient ?? createIngestClient;
@@ -78,7 +109,7 @@ export function useIngest(opts: Opts = {}) {
   }, []);
 
   // Parse completion. A failure before the run is ready (analysis throws on odd log data) ends the
-  // parse with the page error, never an endless "Parsing" screen. After ready the dashboard works,
+  // load through failLoad, never an endless "Parsing" screen. After ready the dashboard works,
   // so a failure in the task-data prefetch or the recent-files bookkeeping is only logged: both
   // are conveniences (stage data loads on demand), and an error screen would discard a good run.
   const runDone = useCallback(async (parsed: AppModel, client: ReturnType<typeof createIngestClient>) => {
@@ -89,8 +120,7 @@ export function useIngest(opts: Opts = {}) {
       store.getState().installRun(run, runKey);
     } catch (e) {
       client.terminate();
-      store.getState().setShsParsing(false);
-      store.getState().setError(`Could not analyze this log: ${errorMessage(e)}`);
+      failLoad(`Could not analyze this log: ${errorMessage(e)}`);
       return;
     }
 
@@ -130,10 +160,17 @@ export function useIngest(opts: Opts = {}) {
     if (s.activeFileId != null && snapshot?.app) s.sessionCache.set(s.activeFileId, snapshot);
   }, []);
 
-  const begin = useCallback((onError?: (error: unknown) => void) => {
-    cacheCurrentSnapshot(); // the run this load replaces stays restorable
+  const begin = useCallback((onError: (error: unknown) => void = (e) => failLoad(errorMessage(e))) => {
+    cacheCurrentSnapshot();
+    const current = store.getState();
+    const snapshot = snapshotOf(current);
+    // A load that supersedes an unfinished one still replaces the run that one replaced.
+    const replacedRun = snapshot && current.runKey != null
+      ? { snapshot, runKey: current.runKey, activeFileId: current.activeFileId }
+      : current.replacedRun;
     clientRef.current?.terminate();
     store.getState().resetModel();
+    store.getState().setReplacedRun(replacedRun);
     store.getState().setStatus('parsing');
     store.getState().setActiveFile(null);
     pendingRef.current = null;
@@ -145,10 +182,7 @@ export function useIngest(opts: Opts = {}) {
       onProgress: (p) =>
         store.getState().setParse({ pct: p.pct ?? 0, lines: p.linesProcessed }),
       onDone: () => { void runDone(parsed, client); },
-      onError: (e) => {
-        if (onError) onError(e);
-        else store.getState().setError(String(e.message ?? e));
-      },
+      onError,
     });
   }, [make, runDone, cacheCurrentSnapshot]);
 
@@ -167,16 +201,14 @@ export function useIngest(opts: Opts = {}) {
   }, [begin]);
 
   const startLoadFromUrl = useCallback((request: NormalizedShsRequest, onShsError: (error: ShsLoadError) => void) => {
-    const cb = begin((error: any) => {
-      // Any failure ends the SHS parse: clear the flag before routing so the
-      // intake stops showing "Fetching…" and re-enables Fetch.
-      store.getState().setShsParsing(false);
-      if (error?.source === 'shs' && isShsErrorCode(error.code)) {
+    // Both routes clear `shsParsing`, so the intake stops showing "Fetching…" and re-enables Fetch.
+    const cb = begin((error) => {
+      if (isShsLoadError(error) && !store.getState().replacedRun) {
         store.getState().resetModel();
         onShsError(error);
         return;
       }
-      store.getState().setError(String(error?.message ?? error));
+      failLoad(errorMessage(error));
     });
     // Mark this parse SHS-sourced (begin() cleared the flag) so the intake stays
     // mounted for in-place progress/recovery.

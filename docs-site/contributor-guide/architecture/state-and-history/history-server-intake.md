@@ -56,11 +56,14 @@ credentials to the browser.
 The drop zone and the open dashboard take in dropped files and folders through
 `useLogIntake` (`src/view/useLogIntake.ts`). On the dashboard, input refused
 before parsing (a folder that is not a rolling log, an unreadable file) shows a
-toast and keeps the open run.
+toast and keeps the open run. Input that fails after parsing starts (a readable file
+that is not an event log) shows a toast too, and the open run comes back
+([replaced runs](../state-and-history.md)).
 
-Routing preserves the recovery boundary: local file and folder failures use the
-page-level error route. A typed SHS failure instead resets the model
+Routing preserves the recovery boundary: with no run to put back, local file and
+folder failures use the page-level error route. A typed SHS failure instead resets the model
 to idle and returns to the still-mounted, expanded History Server disclosure,
 which retains its values and shows safe recovery guidance along with local
-file intake. During an SHS parse, the mounted intake shows progress in place;
+file intake. A compare slot shows the same guidance (`src/store/shs-recovery-messages.ts`)
+in its page-level error. During an SHS parse, the mounted intake shows progress in place;
 successful completion follows the normal dashboard route.

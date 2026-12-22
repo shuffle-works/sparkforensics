@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { RecentList, type RecentFileEntry } from '@/view/RecentList';
 import { type NormalizedShsRequest, type RunSource, useIngest } from '@/store/useIngest';
+import { SHS_RECOVERY_MESSAGES } from '@/store/shs-recovery-messages';
 import { store, useStore } from '@/store/store';
 import { SAMPLE_RUN_ID } from '@/view/sample-run';
 import { type FileHandleLike, useLogIntake } from '@/view/useLogIntake';
@@ -42,15 +43,6 @@ const SAMPLE_RUN_URL = 'sample-runs/sample-run.ndjson.gz';
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1']);
 // Getting-started section that documents starting local-server mode.
 const LOCAL_SERVER_SETUP_URL = 'docs/user-guide/getting-started.html#local-server-mode';
-
-const SHS_RECOVERY_MESSAGES = {
-  'local-server-unavailable': 'The local server is unavailable. Start local-server mode, then try again.',
-  'upstream-unreachable': 'The History Server could not be reached. Check the address and try again.',
-  'application-not-found': 'The requested application was not found. Check the application and attempt IDs.',
-  'access-or-upstream-failure': 'The History Server could not provide this event log. Check access and try again.',
-  'invalid-event-log': 'The response did not contain a supported event log. Choose a local file or try another application.',
-  'archive-too-large': 'This event log is over the 1 GiB download limit. Download the zip from the History Server and choose it as a local file.',
-} as const;
 
 /** Custom drag/drop + click-to-pick + folder-browse + SHS-fetch drop zone. */
 export function DropZone({ onPick, compact = false }: { onPick?: (source: RunSource) => void; compact?: boolean } = {}) {

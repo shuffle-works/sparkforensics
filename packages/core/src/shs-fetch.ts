@@ -159,7 +159,8 @@ export async function runParseFromUrl(
     return;
   }
 
-  let zipBytes;
+  const chunks: Uint8Array[] = [];
+  let received = 0;
   let total;
   try {
     total = Number(res.headers.get('content-length')) || null;
@@ -169,8 +170,6 @@ export async function runParseFromUrl(
       await reader.cancel().catch(() => {}); // the error is already reported
     };
     if (total && total > maxArchiveBytes) return await rejectTooLarge();
-    const chunks = [];
-    let received = 0;
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
@@ -181,14 +180,15 @@ export async function runParseFromUrl(
         emit({ type: 'progress', pct: total ? (received / total) * 0.5 : null, linesProcessed: 0 });
       }
     }
-    zipBytes = new Uint8Array(received);
-    let writeOffset = 0;
-    for (const chunk of chunks) { zipBytes.set(chunk, writeOffset); writeOffset += chunk.length; }
   } catch {
     // The local server answered, so a body that breaks off is the History Server's download failing.
     emitShsError(emit, 'upstream-unreachable');
     return;
   }
+
+  const zipBytes = new Uint8Array(received);
+  let writeOffset = 0;
+  for (const chunk of chunks) { zipBytes.set(chunk, writeOffset); writeOffset += chunk.length; }
 
   const contentType = res.headers.get('content-type') || '';
   if (contentType.startsWith('text/html')) {
