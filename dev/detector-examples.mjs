@@ -117,7 +117,7 @@ function hasLargeSaving({ impactEstimate }) {
 }
 
 // The payload the dashboard's HTML export carries for `path`, the way the CLI's --export-html
-// builds it (that flag needs a built template, which this gate must not). The gzip header's
+// builds it, minus the task data (that flag needs a built template, which this gate must not). The gzip header's
 // timestamp is zeroed, or every run would encode differently.
 async function exportPayload(path) {
   const analyzed = analyzeRun((await collectRun(path)).appModel);
