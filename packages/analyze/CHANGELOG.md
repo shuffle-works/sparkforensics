@@ -1,5 +1,14 @@
 # sparkforensics-analyze
 
+## 0.15.1
+
+### Patch Changes
+
+- 48f6d1f: Exported HTML reports include the task durations of flagged stages, so **Task detail** and the stage dialog's duration histogram work in them.
+- Updated dependencies [48f6d1f]
+- Updated dependencies [2b4d703]
+  - sparkforensics-cli@0.15.1
+
 ## 0.15.0
 
 ### Patch Changes
