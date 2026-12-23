@@ -53,9 +53,17 @@ contract, sends no credentials, follows no upstream redirects, and returns
 only stable safe error codes. It never forwards upstream response text, status details, locations, or
 credentials to the browser.
 
-Routing preserves the recovery boundary: local file and folder failures use the
-page-level error route. A typed SHS failure instead resets the model
+The drop zone and the open dashboard take in dropped files and folders through
+`useLogIntake` (`src/view/useLogIntake.ts`). On the dashboard, input refused
+before parsing (a folder that is not a rolling log, an unreadable file) shows a
+toast and keeps the open run. Input that fails after parsing starts (a readable file
+that is not an event log) shows a toast too, and the open run comes back
+([replaced runs](../state-and-history.md)).
+
+Routing preserves the recovery boundary: with no run to put back, local file and
+folder failures use the page-level error route. A typed SHS failure instead resets the model
 to idle and returns to the still-mounted, expanded History Server disclosure,
 which retains its values and shows safe recovery guidance along with local
-file intake. During an SHS parse, the mounted intake shows progress in place;
+file intake. A compare slot shows the same guidance (`src/store/shs-recovery-messages.ts`)
+in its page-level error. During an SHS parse, the mounted intake shows progress in place;
 successful completion follows the normal dashboard route.

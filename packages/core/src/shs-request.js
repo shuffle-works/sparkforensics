@@ -4,6 +4,7 @@ export const SHS_ERROR_CODES = new Set([
   'application-not-found',
   'access-or-upstream-failure',
   'invalid-event-log',
+  'archive-too-large',
 ]);
 
 const APP_ID_PATTERNS = [

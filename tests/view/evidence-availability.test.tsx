@@ -81,7 +81,7 @@ beforeEach(() => {
     ...runState({ appModel: readyModel() }),
     status: 'ready',
     errorMessage: null,
-    parse: { pct: 0, lines: 0, etaMs: null },
+    parse: { pct: 0, lines: 0 },
   });
 });
 

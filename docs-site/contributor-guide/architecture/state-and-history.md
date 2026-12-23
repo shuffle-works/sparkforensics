@@ -13,8 +13,8 @@ evidence ledger, `skippedLines` and `unreadableSqlExecutions`), the detector
 [Run interpretation](#run-interpretation)) and a `taskData` source. Views read it
 through `selectAppModel`, `selectCatalog` and `selectConfigFindings`, or
 `run.interpretation` through `src/view/interpretation.ts`. File and parse state:
-`activeFileId`, `sessionCache` (in-memory snapshots, each a `SerializedRun`, for
-instant file-switching), `parse: {pct, lines, etaMs}`,
+`activeFileId`, `replacedRun`, `sessionCache` (in-memory snapshots, each a `SerializedRun`, for
+instant file-switching), `parse: {pct, lines}`,
 `status: 'idle'|'parsing'|'ready'|'error'`, `shsParsing`, `errorMessage`,
 `errorNonce`. View state: `theme`, `widgetDensity`,
 `comparison`/`compareLoad`/`compareSeed`, `planGraph`. Export-only:
@@ -48,15 +48,24 @@ they use `useIngest()`'s returned actions
 `resetToDropZone`/`cancelParse`, plus the comparison actions
 `prepareComparison`/`startCompareLoad`/`compareWithAnotherRun`/`drillIntoRun`)
 and the store's read state.
-`resetToDropZone` snapshots the current run into `sessionCache` with
-`serializeRun` before resetting; `pickRecent` and `drillIntoRun` install
+`resetToDropZone` and every new single-run load snapshot the current run into
+`sessionCache` with `serializeRun` before resetting, if it has an `activeFileId`; `pickRecent` and `drillIntoRun` install
 `deserializeRun(snapshot)`. `cancelParse` (the parse screen's **Cancel**)
 terminates the worker and never snapshots, so a half-parsed model can't be
 restored later.
 
+A single-run load also keeps the run it replaces in `replacedRun`: its
+`serializeRun` snapshot, `runKey`, `activeFileId` and `comparison` (so **Back to
+comparison** survives a failed load). This covers runs with no
+`activeFileId` (a rolling folder, a History Server fetch), which `sessionCache`
+skips. If the load fails before the new run is ready, `failLoad` installs the
+kept run again and shows the error as a toast. `installRun` and `resetModel`
+release it, so a finished load, a cancel and a compare load all drop it.
+
 Every parse ends in `ready` or `error`, never in a stuck `parsing`. A throw in
 `runDone` before the run is ready (analysis on odd log data) and a throw while
-opening a compare operand set `errorMessage`; once the run is `ready`, a failed
+opening a compare operand set `errorMessage` (a single-run load that replaced a run
+restores it instead); once the run is `ready`, a failed
 task-data prefetch or recent-files write is logged and the dashboard stays.
 
 Render errors stay local. `ErrorBoundary` (`src/view/ErrorBoundary.tsx`) wraps
@@ -68,7 +77,7 @@ previous run's error.
 card, or a lazy chunk that fails to load, shows a page with **Reload page** and
 **Load another log** (which runs `cancelParse`).
 
-`resetModel()` clears `run`, `runKey` and `taskDataCache`, returns
+`resetModel()` clears `run`, `runKey`, `replacedRun` and `taskDataCache`, returns
 `status` to idle, clears `shsParsing` and `errorMessage`, and closes any comparison or plan-graph view.
 It runs on every new parse, reset-to-drop-zone, cancelled
 parse, typed SHS failure and compare-load parse. The plan-graph model memo cache
@@ -146,8 +155,8 @@ later bundle.
 
 What the bundle may import is checked at build time.
 `vite.export.config.ts` resolves the live-only modules to stand-ins in
-`src/export/live-only-stubs/` (`useIngest`, `useRecentFiles`, `EvidenceExport`,
-`core-usage-histogram-data`), whose controls the exported dashboard hides or
+`src/export/live-only-stubs/` (`useIngest`, `useRecentFiles`, `useLogIntake`,
+`EvidenceExport`, `core-usage-histogram-data`), whose controls the exported dashboard hides or
 replaces with an "isn't available for this run" note. Then
 `exportAnalysisGuard` (`scripts/export-analysis-guard.mjs`) fails the build if
 the graph from `src/export/main-export.tsx` reaches a `packages/core/` module
@@ -208,7 +217,7 @@ in-memory and per-session: it makes switching between files already loaded in
 the current tab instant, and it is gone on reload.
 
 Recent files (`packages/core/src/recent-files.ts`, consumed by
-`src/view/useRecentFiles.ts`, `DropZone.tsx` and `useIngest.ts`)
+`src/view/useRecentFiles.ts`, `useLogIntake.ts`, `DropZone.tsx` and `useIngest.ts`)
 is IndexedDB-backed and cross-session. It persists each file's
 `FileSystemFileHandle` plus light metadata (name, size, `lastModified`, app
 name, issue count, `lastOpenedAt`), capped at 10 entries with the oldest evicted

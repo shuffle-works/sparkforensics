@@ -278,3 +278,34 @@ test('restoring a run whose model counted no skipped lines reads zero', () => {
   act(() => result.current.drillIntoRun('a::1::2'));
   expect(selectAppModel(store.getState()).skippedLines).toBe(0);
 });
+
+test.each([
+  [{ code: 'archive-too-large' }, /^Baseline: This event log is over the 1 GiB download limit\./],
+  [{ code: 'upstream-unreachable' }, /^Baseline: .*download was interrupted/],
+  [{ code: 'invalid-event-log', message: 'The zip archive contains no event log.' }, /^Baseline: .*The zip archive contains no event log\.$/],
+])('a History Server failure in a compare slot says what went wrong: %o', async (error, expected) => {
+  const client = { ...makeFakeClient([]), startParseFromUrl: (_r: any, h: any) => h.onError({ type: 'error', source: 'shs', ...error }) };
+  const { result } = renderHook(() => useIngest({ makeClient: () => client as any }));
+  const source: RunSource = {
+    kind: 'url', id: 'application_1_1', label: 'application_1_1',
+    request: { baseUrl: 'http://shs.example:18080/', appId: 'application_1_1', attemptId: null },
+  };
+  await act(async () => {
+    result.current.startCompareLoad(source, fileSource('b::3::4', 'b.log'));
+    await Promise.resolve();
+  });
+  expect(store.getState().errorMessage).toMatch(expected);
+});
+
+test('a failed load on a drilled-into run keeps the way back to the paused comparison', () => {
+  store.setState({ sessionCache: new Map([['a::1::2', runSnapshot('A')], ['b::3::4', runSnapshot('B')]]) });
+  store.getState().openComparison('a::1::2', 'b::3::4');
+  const client = { ...makeFakeClient([]), startParse: (_f: File, h: any) => h.onError({ type: 'error', message: 'Not a Spark event log' }) };
+  const { result } = renderHook(() => useIngest({ makeClient: () => client as any }));
+  act(() => result.current.drillIntoRun('a::1::2'));
+
+  act(() => result.current.startLoad(new File(['plain text'], 'notes.txt')));
+
+  expect(selectAppModel(store.getState()).app?.name).toBe('A');
+  expect(store.getState().comparison).toEqual({ active: false, baselineId: 'a::1::2', candidateId: 'b::3::4' });
+});

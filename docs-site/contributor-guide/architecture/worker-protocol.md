@@ -37,7 +37,8 @@ itself.
 A History Server failure is always the typed payload
 `{ type: 'error', source: 'shs', code, message? }`, where `code` is one of
 `local-server-unavailable`, `upstream-unreachable`, `application-not-found`,
-`access-or-upstream-failure`, or `invalid-event-log`. Fetch and HTTP failures
+`access-or-upstream-failure`, `invalid-event-log`, or `archive-too-large` (the
+download passes `MAX_ARCHIVE_BYTES`, 1 GiB). Fetch and HTTP failures
 carry only `code`: never an upstream message, URL, status, or response body.
 An `invalid-event-log` from the archive decode can carry a `message` written
 by `decodeShsArchive` (`packages/core/src/shs-fetch.ts`): the zip is

@@ -40,7 +40,7 @@ All settings have working defaults. Override them with environment variables:
 Drop a log file onto the landing page, or click **Choose file** to pick one.
 Parsing runs in a background worker, off the browser's main thread, so a
 multi-hundred-megabyte event stream doesn't freeze the tab. While it runs,
-the progress screen shows how far along it is and roughly how long is left;
+the progress screen shows how far along it is;
 **Cancel** returns to the landing page.
 
 No log of your own yet? Click **Try a sample run** on the landing page to

@@ -1,4 +1,5 @@
 import { Suspense, useCallback, useMemo, useState, type DragEvent, type ReactNode } from 'react';
+import { toast } from 'sonner';
 
 import { selectAppModel, selectCatalog, selectConfigFindings, store, useStore, useWidgetDensity } from '@/store/store';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -49,6 +50,7 @@ import { ReportCard, WidgetGrid, WidgetGridItem } from '@/view/WidgetGrid';
 import { useIngest } from '@/store/useIngest';
 import { useTriageShortcuts } from '@/view/useTriageShortcuts';
 import { useRecentFiles } from '@/view/useRecentFiles';
+import { useLogIntake } from '@/view/useLogIntake';
 import type { TriageTarget } from '@/view/triage-target';
 import type { Finding } from '@sparkforensics/core/types';
 
@@ -286,7 +288,9 @@ function FilteredBoard({
  * owns a lightweight drag-to-load overlay so dropping a new file anywhere
  * over the dashboard starts a fresh parse. */
 function DashboardContent() {
-  const { resetToDropZone, startLoad, getTaskData, compareWithAnotherRun } = useIngest();
+  const { resetToDropZone, getTaskData, compareWithAnotherRun } = useIngest();
+  // A rejected drop only toasts: the open run stays.
+  const { loadDrop } = useLogIntake({ onReject: toast.error });
   const appModel = useStore(selectAppModel);
   const catalog = useStore(selectCatalog);
   // Config-scope findings are part of the installed run, built once by `analyzeRun`; Dashboard
@@ -315,8 +319,7 @@ function DashboardContent() {
     if (exportMode) return;
     e.preventDefault();
     setDragOver(false);
-    const file = e.dataTransfer.files[0];
-    if (file) startLoad(file);
+    void loadDrop(e.dataTransfer);
   };
 
   return (

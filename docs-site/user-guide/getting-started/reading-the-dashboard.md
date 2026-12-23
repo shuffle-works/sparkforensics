@@ -140,7 +140,8 @@ failed and there is no finding to count, **No findings** only when the
 verdict calls the run clean, and **Not fully checked** otherwise. For
 keyboard users, the first Tab stop is **Skip to the verdict**.
 **New analysis** goes back to the landing page to load another run;
-dropping a file onto the dashboard loads it too.
+dropping a file or a rolling-log folder onto the dashboard loads it too.
+If the dropped log can't be loaded, the open run comes back.
 **Compare with another run** keeps this run as the baseline and asks only
 for the other one (see [Run comparison mode](../run-comparison.md)).
 **Plan graph** opens an interactive node-and-edge view of the run's SQL

@@ -51,7 +51,7 @@ beforeEach(() => {
     status: 'idle',
     shsParsing: false,
     errorMessage: null,
-    parse: { pct: 0, lines: 0, etaMs: null },
+    parse: { pct: 0, lines: 0 },
   });
   startLoadFromUrl.mockClear();
   startLoad.mockClear();
@@ -84,25 +84,25 @@ test('parsing status shows a progress bar', () => {
 });
 
 test('parsing status announces live percent and line count via role=status', () => {
-  store.setState({ status: 'parsing', parse: { pct: 0.42, lines: 5000, etaMs: null } });
+  store.setState({ status: 'parsing', parse: { pct: 0.42, lines: 5000 } });
   render(<App />);
   const label = screen.getByRole('status');
   expect(label).toHaveTextContent(`Parsing… 42% · ${(5000).toLocaleString()} lines`);
 });
 
-test('the parsing screen says the log stays local, estimates time left, and can be cancelled', async () => {
+test('the parsing screen says the log stays local and can be cancelled', async () => {
   const user = userEvent.setup();
-  store.setState({ status: 'parsing', parse: { pct: 0.1, lines: 100, etaMs: 20_000 } });
+  store.setState({ status: 'parsing', parse: { pct: 0.1, lines: 100 } });
   render(<App />);
   expect(screen.getByText('Reading the event log')).toBeInTheDocument();
-  expect(screen.getByText(/About 20\.0s left\. Parsing runs in your browser, so the log stays on this machine\./)).toBeInTheDocument();
+  expect(screen.getByText('Parsing runs in your browser, so the log stays on this machine.')).toBeInTheDocument();
 
   await user.click(screen.getByRole('button', { name: 'Cancel' }));
   expect(cancelParse).toHaveBeenCalledTimes(1);
 });
 
 test('a two-run comparison load shows which run is parsing and offers no cancel', () => {
-  store.setState({ status: 'parsing', compareLoad: { current: 2 }, parse: { pct: 0.5, lines: 0, etaMs: null } });
+  store.setState({ status: 'parsing', compareLoad: { current: 2 }, parse: { pct: 0.5, lines: 0 } });
   render(<App />);
   expect(screen.getByRole('status')).toHaveTextContent('Parsing run 2 of 2… 50%');
   expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();

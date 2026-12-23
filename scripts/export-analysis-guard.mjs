@@ -38,6 +38,7 @@ export const ALLOWED_EXPORT_CORE_MODULES = [
 export const LIVE_ONLY_MODULES = [
   'src/store/useIngest.ts',
   'src/view/useRecentFiles.ts',
+  'src/view/useLogIntake.ts',
   'src/view/EvidenceExport.tsx',
   'src/view/core-usage-histogram-data.ts',
 ];

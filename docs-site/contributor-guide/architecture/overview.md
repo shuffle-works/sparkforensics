@@ -52,7 +52,7 @@ Six modules, one of them the rolling-log helper:
 - `packages/core/src/shs-fetch.ts`, the SHS zip-fetch/decompress path:
   `runParseFromUrl`, `decodeShsArchive`, `parseZipArchive`, `sniffCodec`.
 - `packages/core/src/rolling-log-reassembly.ts`, import-free on purpose so the
-  main-thread `DropZone` can use it: `naturalCompare`,
+  main-thread `useLogIntake` can use it: `naturalCompare`,
   `reassembleRollingEntries`.
 - `packages/core/src/zip-archive.ts`, the random-access zip reader both zip paths use:
   `isZip`, `listZipEntries`, `streamZipEntry`.
@@ -142,7 +142,7 @@ completion marker and, periodically, one `*.compact` merge file) are
 reassembled into parse order by `reassembleRollingEntries(names)`: drop the
 marker, drop every non-compact `events_*` file at or below the most recent
 `.compact` file's index, sort the rest numerically, and throw if an index is missing. The zip path
-(`parseZipArchive`) calls it on member names; for a dropped folder, `DropZone`
+(`parseZipArchive`) calls it on member names; for a dropped folder, `useLogIntake`
 (and the CLI's `collectRun`) call it before handing the ordered files to
 `runParseFiles`.
 

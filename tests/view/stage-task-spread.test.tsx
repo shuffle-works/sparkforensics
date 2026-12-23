@@ -66,3 +66,13 @@ test('a snapshot without this stage offers no Task detail', () => {
 
   expect(toggle()).toBeNull();
 });
+
+test('a restored run that did not keep the stage says its task data is not available', async () => {
+  store.setState(runState({ taskData: { kind: 'snapshot', stages: new Map() } }));
+
+  renderSpread(<p>Stage plan</p>);
+  await userEvent.click(toggle()!);
+
+  expect(screen.getByText(/isn.t available for this stage/i)).toBeInTheDocument();
+  expect(getTaskData).not.toHaveBeenCalled();
+});

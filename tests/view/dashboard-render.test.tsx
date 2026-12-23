@@ -108,7 +108,7 @@ beforeEach(() => {
     runKey: null,
     status: 'idle',
     errorMessage: null,
-    parse: { pct: 0, lines: 0, etaMs: null },
+    parse: { pct: 0, lines: 0 },
     widgetDensity: 'basic',
   });
 });

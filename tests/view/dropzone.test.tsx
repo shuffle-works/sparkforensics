@@ -373,7 +373,7 @@ test('shows SHS parsing progress in the mounted intake', () => {
 
 test.each([
   ['local-server-unavailable', /local server.*unavailable/i],
-  ['upstream-unreachable', /could not be reached/i],
+  ['upstream-unreachable', /could not be reached, or the download was interrupted/i],
   ['application-not-found', /was not found/i],
   ['access-or-upstream-failure', /could not provide/i],
   ['invalid-event-log', /did not contain a supported event log/i],

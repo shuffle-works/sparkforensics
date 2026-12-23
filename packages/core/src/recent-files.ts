@@ -16,7 +16,7 @@ export interface RecentFileEntry {
 
 // TS's bundled DOM lib doesn't include the File System Access API's
 // queryPermission/requestPermission on FileSystemFileHandle, and callers
-// elsewhere (useIngest.ts, DropZone.tsx) already treat a persisted handle as
+// elsewhere (useIngest.ts, useLogIntake.ts) already treat a persisted handle as
 // an opaque, minimally-typed value rather than the full FileSystemFileHandle
 // shape (their own local `FileHandleLike`, `{ getFile: () => Promise<File> }`).
 // All-optional so both those looser handles and a real FileSystemFileHandle

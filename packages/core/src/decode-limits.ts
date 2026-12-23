@@ -17,6 +17,8 @@ export const MAX_OUTPUT_PER_ENTRY = 64 * 1024 * 1024 * 1024;
 export const MAX_LINE_CHARS = 256 * 1024 * 1024;
 // The largest block LZ4BlockOutputStream can write. Spark writes 32 KB blocks by default.
 export const MAX_BLOCK_BYTES = 32 * 1024 * 1024;
+// A History Server download is held in memory whole.
+export const MAX_ARCHIVE_BYTES = 1024 * 1024 * 1024;
 
 export const DEFAULT_DECODE_LIMITS: DecodeLimits = {
   outputPerPush: MAX_OUTPUT_PER_PUSH,

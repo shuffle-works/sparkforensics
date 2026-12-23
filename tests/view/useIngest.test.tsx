@@ -8,6 +8,7 @@ import { interpretationOf } from '../../src/view/interpretation';
 import { deserializeRun, serializeRun } from '@sparkforensics/core/export';
 import * as recentFiles from '@sparkforensics/core/browser';
 import { makeRun, runState } from './_shared/run';
+import { toast } from 'sonner';
 
 function fakeClient(doneArg: any = { skippedLines: 0 }) {
   let handlers: any;
@@ -251,4 +252,132 @@ test('cancelParse abandons a mid-parse run without caching a snapshot for it', (
   expect(store.getState().activeFileId).toBeNull();
   expect(selectAppModel(store.getState()).app).toBeNull();
   expect(store.getState().status).toBe('idle');
+});
+
+test('a load that replaces the open run snapshots it first', () => {
+  store.setState({
+    ...store.getState(),
+    ...runState({ appModel: { ...emptyAppModel(), app: { name: 'open', id: 'app-9' } as any } }),
+    activeFileId: 'open::1::2', sessionCache: new Map(),
+  });
+  const { result } = renderHook(() => useIngest({ makeClient: fakeClient }));
+
+  act(() => result.current.startLoad(new File(['x'], 'log')));
+
+  expect(store.getState().sessionCache.get('open::1::2')?.app?.name).toBe('open');
+});
+
+const NOT_A_LOG = 'Not a Spark event log: no application-start event found.';
+
+/** A client whose load the test ends by hand, through the handlers of the latest start call. */
+function pendingClient() {
+  const started: any[] = [];
+  const start = (_input: unknown, h: any) => { started.push(h); };
+  return {
+    ...fakeClient(), startParse: start, startParseFiles: start, startParseFromUrl: start,
+    latest: () => started.at(-1),
+  };
+}
+
+function openRun(activeFileId: string | null, runKey: string) {
+  store.getState().resetModel();
+  store.setState({
+    ...runState({ appModel: { ...emptyAppModel(), app: { name: 'open', id: 'app-9' } as any } }, runKey),
+    status: 'ready', activeFileId, sessionCache: new Map(),
+  });
+}
+
+function expectOpenRunBack(activeFileId: string | null, runKey: string) {
+  const state = store.getState();
+  expect(state.status).toBe('ready');
+  expect(selectAppModel(state).app?.name).toBe('open');
+  expect(state.runKey).toBe(runKey);
+  expect(state.activeFileId).toBe(activeFileId);
+  expect(state.errorMessage).toBeNull();
+  expect(state.replacedRun).toBeNull();
+}
+
+type Ingest = ReturnType<typeof useIngest>;
+const textFile = () => new File(['plain text'], 'notes.txt');
+
+test.each<[string, string | null, string, (ingest: Ingest) => void]>([
+  ['a file over a file run', 'open::1::2', 'open::1::2', (i) => i.startLoad(textFile())],
+  ['a file over a run with no file id', null, 'run-7', (i) => i.startLoad(textFile())],
+  ['a file handle over a run with no file id', null, 'run-7', (i) => i.startLoad(textFile(), { handle: {} })],
+  ['a rolling folder over a file run', 'open::1::2', 'open::1::2', (i) => i.startLoadFolder([textFile()])],
+])('a load that is not an event log puts the replaced run back: %s', (_name, activeFileId, runKey, load) => {
+  const toastError = vi.spyOn(toast, 'error').mockClear();
+  const client = pendingClient();
+  openRun(activeFileId, runKey);
+  const { result } = renderHook(() => useIngest({ makeClient: () => client }));
+
+  act(() => load(result.current));
+  expect(store.getState().status).toBe('parsing');
+  act(() => client.latest().onError({ type: 'error', message: NOT_A_LOG }));
+
+  expectOpenRunBack(activeFileId, runKey);
+  expect(toastError).toHaveBeenCalledWith(NOT_A_LOG);
+});
+
+test('a log that fails analysis puts the replaced run back', () => {
+  const toastError = vi.spyOn(toast, 'error').mockClear();
+  const client = pendingClient();
+  openRun(null, 'run-7');
+  const { result } = renderHook(() => useIngest({ makeClient: () => client }));
+
+  act(() => result.current.startLoad(new File(['x'], 'odd.log')));
+  act(() => {
+    client.latest().onApp({ name: 'odd', id: 'app-1', get resources() { throw new Error('odd log data'); } });
+    client.latest().onDone({ skippedLines: 0 });
+  });
+
+  expectOpenRunBack(null, 'run-7');
+  expect(toastError).toHaveBeenCalledWith(expect.stringContaining('odd log data'));
+});
+
+test('a load that supersedes an unfinished one still puts the replaced run back', () => {
+  vi.spyOn(toast, 'error').mockClear();
+  const client = pendingClient();
+  openRun(null, 'run-7');
+  const { result } = renderHook(() => useIngest({ makeClient: () => client }));
+
+  act(() => result.current.startLoad(new File(['x'], 'first.log')));
+  act(() => result.current.startLoad(textFile()));
+  act(() => client.latest().onError({ type: 'error', message: NOT_A_LOG }));
+
+  expectOpenRunBack(null, 'run-7');
+});
+
+test('the kept run is released when the new run is ready and when the load is cancelled', () => {
+  const client = pendingClient();
+  const { result } = renderHook(() => useIngest({ makeClient: () => client }));
+
+  openRun(null, 'run-7');
+  act(() => result.current.startLoad(new File(['x'], 'next.log')));
+  expect(store.getState().replacedRun?.runKey).toBe('run-7');
+  act(() => {
+    client.latest().onApp({ name: 'next', id: 'app-2' });
+    client.latest().onDone({ skippedLines: 0 });
+  });
+  expect(selectAppModel(store.getState()).app?.name).toBe('next');
+  expect(store.getState().replacedRun).toBeNull();
+
+  openRun(null, 'run-7');
+  act(() => result.current.startLoad(new File(['x'], 'next.log')));
+  act(() => result.current.cancelParse());
+  expect(store.getState().status).toBe('idle');
+  expect(store.getState().run).toBeNull();
+  expect(store.getState().replacedRun).toBeNull();
+});
+
+test('a failed load with no replaced run shows the page error', () => {
+  const client = pendingClient();
+  store.getState().resetModel();
+  const { result } = renderHook(() => useIngest({ makeClient: () => client }));
+
+  act(() => result.current.startLoad(textFile()));
+  act(() => client.latest().onError({ type: 'error', message: NOT_A_LOG }));
+
+  expect(store.getState().status).toBe('error');
+  expect(store.getState().errorMessage).toBe(NOT_A_LOG);
 });

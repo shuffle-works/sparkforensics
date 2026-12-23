@@ -107,7 +107,7 @@ function renderReady(catalog: Finding[], stageIds: number[] = [], widgetDensity:
     activeFileId: 'file-a',
     taskDataCache: new Map(),
     errorMessage: null,
-    parse: { pct: 0, lines: 0, etaMs: null },
+    parse: { pct: 0, lines: 0 },
     // These tests drive card-level routing (focus, flash, pagination) in Advanced
     // view; Basic view's folded evidence is covered at the end of this file.
     widgetDensity,
@@ -237,7 +237,7 @@ test('Strict Mode registration probing preserves a Reference route through commi
     activeFileId: 'file-a',
     taskDataCache: new Map(),
     errorMessage: null,
-    parse: { pct: 0, lines: 0, etaMs: null },
+    parse: { pct: 0, lines: 0 },
   });
   render(
     <StrictMode>

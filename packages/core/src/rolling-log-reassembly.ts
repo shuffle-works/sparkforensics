@@ -1,5 +1,5 @@
 // Rolling event-log directory/zip member-name reassembly. Import-free (plain
-// JS/TS built-ins only) so DropZone.tsx's drag-drop path can use it without
+// JS/TS built-ins only) so useLogIntake.ts's drag-drop path can use it without
 // pulling in the Zod schemas and vendored zstd/gzip decompressors that the rest
 // of shs-fetch.ts depends on. Keep it that way.
 
