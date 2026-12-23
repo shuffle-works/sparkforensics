@@ -1,5 +1,12 @@
 # sparkforensics-web
 
+## 0.33.1
+
+### Patch Changes
+
+- 48f6d1f: Exported HTML reports include the task durations of flagged stages, so **Task detail** and the stage dialog's duration histogram work in them.
+- 4526785: Fix loading and restoring runs in the dashboard. Restored runs offer no Retry for task data they did not keep. When a History Server download fails or passes 1 GiB, the drop zone says why. Each load starts at zero progress. If a drop on an open dashboard is refused or its log fails to load, the open run comes back and a toast says why. A failed History Server fetch in a compare slot says what went wrong.
+
 ## 0.33.0
 
 ### Minor Changes

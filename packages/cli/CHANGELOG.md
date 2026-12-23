@@ -1,5 +1,12 @@
 # sparkforensics-cli
 
+## 0.15.1
+
+### Patch Changes
+
+- 48f6d1f: Exported HTML reports include the task durations of flagged stages, so **Task detail** and the stage dialog's duration histogram work in them.
+- 2b4d703: `--export-html` run from a source checkout warns on stderr when the export template is built from older sources, and prefers a current `dist-export/` over a stale `export-template/`.
+
 ## 0.15.0
 
 ### Minor Changes
